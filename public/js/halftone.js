@@ -1,6 +1,6 @@
 // The front page picture: the counsellor's screen printed as dots. Under the pointer the dots swell into the real screen.
 import { calm } from "./ui.js";
-import { themed } from "./liquid.js";
+import { themed } from "./story.js";
 export function halftone(host, src) {
   const c = document.createElement("canvas"), g = c.getContext("2d"), img = new Image();
   host.prepend(c);

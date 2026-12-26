@@ -325,10 +325,6 @@
 :root[data-theme=quartz] .home .fine{color:var(--mute)}
 :root[data-theme=quartz] .ticket{color:#171a33;border:1px solid var(--line);background:rgba(46,52,135,0.04)}
 :root[data-theme=quartz] .ticket:after{color:var(--violet2)}
-:root[data-theme=quartz] .showcase h2{color:#171a33}
-:root[data-theme=quartz] .showcase>p{color:var(--mute)}
-:root[data-theme=quartz] .lq figcaption b{color:#171a33}
-:root[data-theme=quartz] .lq figcaption span{color:var(--mute)}
 :root[data-theme=quartz] .door{background:rgba(242,243,248,0.64)}
 :root[data-theme=quartz] .door h1{color:#171a33}
 :root[data-theme=quartz] .door p{color:#171a33}

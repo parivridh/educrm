@@ -33,12 +33,6 @@ input,select,textarea{caret-color:var(--violet2)}
 .ht canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
 .ht figcaption{position:absolute;left:14px;bottom:12px;font-size:13px;font-weight:600;color:#fff;background:rgba(10,9,20,.72);border:1px solid var(--line);border-radius:99px;padding:6px 13px;pointer-events:none;backdrop-filter:blur(8px)}
 @keyframes rise-in{from{opacity:0;transform:translateY(26px) scale(.98)}}
-.showcase{padding:40px clamp(20px,5vw,72px) 90px}
-.showcase h2{font:400 clamp(32px,4.2vw,52px)/1.08 Display,serif;color:#fff;text-wrap:balance}.showcase>p{margin-top:8px;font-size:16px;color:var(--mute)}
-.lq{overflow:hidden;margin:6px calc(-1*clamp(20px,5vw,72px)) 0;padding:0 clamp(20px,5vw,72px);cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}.lq.down{cursor:grabbing}
-.lq-row{display:flex;gap:26px;width:max-content;will-change:transform}.lq-row:focus-visible{outline-offset:-4px}
-.lq figure{margin:0;width:min(440px,78vw)}.lq canvas{display:block;width:100%}
-.lq figcaption{margin-top:-18px;pointer-events:none}.lq figcaption b{display:block;font:400 23px/1.2 Display,serif;color:#fff}.lq figcaption span{display:block;margin-top:4px;font-size:14px;color:var(--mute);max-width:38ch}
 @media(max-width:900px){.hero-grid{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:36px}}
 
 /* sign-in */
