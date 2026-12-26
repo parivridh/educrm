@@ -48,7 +48,7 @@ export function helpers(view) {
 const STEPS = [
   [".v-students .list", "My students", "Everyone who needs you, most urgent first."],
   [".v-students .thread", "Activity", "Every channel in one place. Press a ready reply, then send."],
-  [".v-students .side", "Next step", "Choose when to follow up. The arrows above the chat show how close they are to joining."],
+  [".v-students .tabs", "Next step", "The second tab is where you choose when to follow up. The arrows above show how close they are to joining."],
   ["[data-tab=board]", "Pipeline", "All your students by stage."],
   ["#exp", "Export is a trap", "Press it and your screen locks. Your manager is told."],
   ["#who", "You", "Bigger text, shortcuts and sign out live here."],

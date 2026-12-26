@@ -275,12 +275,16 @@ function drawThread() {
   if (!l) { el.innerHTML = `<div class="empty mid"><svg class="doodle" viewBox="0 0 160 110" aria-hidden="true"><path d="M22 30h70a10 10 0 0 1 10 10v24a10 10 0 0 1-10 10H52l-18 16V74H22a10 10 0 0 1-10-10V40a10 10 0 0 1 10-10z"/><path d="M112 46h24a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10h-6v12l-14-12h-4a10 10 0 0 1-10-10"/><path d="M32 46h46M32 58h30"/></svg><p>Pick a student to see every call, message and visit in one place.</p></div>`; return; }
   el.innerHTML = `<h2 class="zone">Activity</h2><header class="th"><button class="back" id="back" aria-label="Back to list">${icon("back")}</button><div><h2>${esc(l.name)}</h2><p class="masked">${icon("lock")}<span class="num">Roll no. ${esc(l.roll)}</span><span class="mail">${hidden(l)}</span></p><p class="tags">${chip(l.course)}${l.lang === "English" ? chip(l.lang) : chip("Prefers " + l.lang, "lang")}${l.city ? chip(l.city) : ""}<span id="topics"></span></p></div>
       <div class="row"><button class="btn dark" id="call">${icon("call")}<span>Call</span></button><button class="btn line" id="video">${icon("video")}<span>Video</span></button></div></header>
-    <nav class="path" id="path" aria-label="Stage"></nav>
+    <nav class="path" id="path" aria-label="Stage"></nav><div class="tabs">${[["chat", "Chat"], ["details", "Next step and details"]].map(([k, n]) => `<button type="button" data-view="${k}" aria-pressed="${$("#view").classList.contains("details") === (k === "details")}">${n}</button>`).join("")}</div>
     <div id="notices"></div><div id="ask"></div><div id="brief"></div><div class="only" role="group" aria-label="Show">${[["all", "All"], ["msg", "Messages"], ["calls", "Calls"], ["notes", "Notes"]].map(([k, n]) => `<button type="button" data-only="${k}" aria-pressed="${k === only}">${n}</button>`).join("")}</div><div class="evwrap"><button type="button" id="latest" class="btn line" hidden>Jump to newest</button><div class="events" id="events" role="region" aria-label="Conversation" tabindex="0"></div><p id="typing" aria-live="polite"></p></div>
     <form class="composer" id="composer"><b class="yours">Your reply</b><div id="suggest"></div><div class="chs" role="radiogroup" aria-label="Send by">${["whatsapp", "sms", "email", "chat", "note"].map((c) => `<label title="${CH[c]}"><input type="radio" name="ch" value="${c}" ${c === channel ? "checked" : ""}><span>${icon(c)}<em>${CH[c]}</em></span></label>`).join("")}</div>
       <div class="cw"><textarea id="text" rows="1" maxlength="1000" placeholder="Write to ${esc(l.name.split(" ")[0])}" aria-label="Message"></textarea><button class="btn dark send" aria-label="Send">${icon("send")}</button></div><p class="err" id="cerr" role="alert"></p><div id="after"></div><p class="hint"><span id="hint"></span><span id="count"></span></p></form>`;
   $("#back").onclick = () => { open = null; drawThread(); paintStudents(); };
   drawPath();
+  $$(".tabs [data-view]", el).forEach((b) => (b.onclick = () => {
+    $("#view").classList.toggle("details", b.dataset.view === "details");
+    $$(".tabs [data-view]", el).forEach((x) => x.setAttribute("aria-pressed", x === b));
+  }));
   $("#call").onclick = () => ring("call"); $("#video").onclick = () => ring("video");
   $$("[name=ch]").forEach((r) => (r.onchange = () => { channel = r.value; hint(); }));
   $$("[data-only]").forEach((b) => (b.onclick = () => { only = b.dataset.only; $$("[data-only]").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawEvents(); }));

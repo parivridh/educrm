@@ -37,3 +37,30 @@
 :root:root .desk .th .tags{flex-wrap:wrap;overflow:visible}
 .path li button{padding:0 2px 0 12px;font-size:11.5px}
 .path{gap:8px;padding:8px 10px}
+
+/* Calmer: two columns. The chat has the room; "Next step and details" is a tab, and the extras are put away. */
+.tabs{display:flex;gap:22px;padding:0 16px;border-bottom:1px solid var(--rule,var(--line))}
+.desk .tabs button{padding:10px 0 8px;border:0;border-radius:0;background:none;font:600 13.5px UI,sans-serif;color:var(--soft,var(--mute));cursor:pointer}
+.desk .tabs button[aria-pressed=true]{color:var(--text,var(--ink));box-shadow:inset 0 -3px 0 var(--blue,#0b5cab)}
+@media(max-width:760px){.tabs{display:none}}
+@media(min-width:761px){
+  :root:root .desk .v-students{grid-template-columns:270px minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr);row-gap:0!important}
+  :root:root .desk .v-students>.list{grid-column:1;grid-row:1/3}
+  :root:root .desk .v-students>.thread{grid-column:2;grid-row:1/3}
+  :root:root .desk .v-students>.side{display:none}
+  :root:root .desk .v-students.details>.thread{grid-row:1;border-bottom:0!important}
+  :root:root .desk .v-students.details>.thread>:not(.zone,.th,.path,.tabs,#notices){display:none!important}
+  :root:root .desk .v-students.details>.side{display:block;grid-column:2;grid-row:2;max-height:none;min-height:0;overflow:auto;padding:14px 24px 30px;border-top:0!important}
+  .desk .v-students.details>.side>*{max-width:620px}
+  .desk .side .zone{display:none!important}
+  /* headings give way to their "?" button */
+  :root:root .desk .v-students :is(.list,.thread)>.zone{position:absolute;right:4px;top:4px;z-index:3;padding:2px;font-size:0;background:none!important;border:0!important}
+  .desk .v-students .zone i{display:none}
+  .desk .v-students>:is(.list,.thread){position:relative}
+}
+.desk .th #topics,.desk .only,.desk #next,.desk #score,.desk .lead .said,.desk #hint:not(.warn){display:none!important}
+.desk .th{padding-top:18px}
+/* more room for the conversation */
+.desk .th{padding:8px 16px!important}.desk .th h2{font-size:21px!important;margin:0}.desk .th p{margin:2px 0 0!important}
+.desk .path{padding:5px 10px}.desk .tabs button{padding:6px 0 5px}
+:root:root .desk .v-students .zone button{font-size:12px}
