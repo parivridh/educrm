@@ -1,5 +1,6 @@
 // The front page picture: the counsellor's screen printed as dots. Under the pointer the dots swell into the real screen.
 import { calm } from "./ui.js";
+import { themed } from "./liquid.js";
 export function halftone(host, src) {
   const c = document.createElement("canvas"), g = c.getContext("2d"), img = new Image();
   host.prepend(c);
@@ -52,7 +53,7 @@ export function halftone(host, src) {
   // One pass on arrival, so it is clear that the picture answers back.
   const show = () => { const from = performance.now(); (function pass(t) { const k = (t - from) / 2200; if (touched || !c.isConnected) return; if (k >= 1) { want = 0; return wake(); } aim(W * (0.12 + 0.76 * k), H * (0.5 + 0.22 * Math.sin(k * 5))); requestAnimationFrame(pass); })(from); };
   img.onload = () => { build(); if (!calm) setTimeout(show, 900); };
-  img.src = src;
+  img.src = themed(src);
   new ResizeObserver(build).observe(host);
-  new MutationObserver(build).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  new MutationObserver(() => { if (img.src.endsWith(themed(src))) build(); else img.src = themed(src); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 }
