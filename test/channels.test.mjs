@@ -24,8 +24,8 @@ test("with demo mode off, the demo PIN opens nothing, and a new office starts em
   assert.equal((await boss("POST", "/unlock", { user: "ananya", pin: "246810" })).status, 400);
   assert.equal((await boss("POST", "/unlock", { user: "ananya", pin: "135791" })).status, 200); assert.equal((await login(id, dev, "ananya", { pin: "135791" })).status, 200);
   const o = (await post("/api/office", { name: "Sunita Rao" })).json, d = await device(o.id, o.boot), door = (await raw("GET", `/api/${o.id}/door/${d.id}`)).json;
-  assert.match(o.pin, /^\d{6}$/); assert.deepEqual(door.staff.map((s) => [s.name, s.role]), [["Sunita Rao", "manager"]]); assert.equal(door.pin, "");
-  const t = (await login(o.id, d, door.staff[0].id, { pin: o.pin })).json.token; assert.deepEqual((await signed(o.id, d, t, "GET", "/state")).json.leads, []);
+  assert.match(o.pin, /^\d{6}$/); assert.equal(o.username, "sunita.rao"); assert.deepEqual(door.staff, [], "the sign-in page does not say who works here"); assert.equal(door.pin, "");
+  const t = (await login(o.id, d, o.username, { pin: o.pin })).json.token; assert.deepEqual((await signed(o.id, d, t, "GET", "/state")).json.leads, []);
 });
 test("Meta's handshake needs the right token", async () => {
   const ask = (t) => raw("GET", `/hooks/${id}/whatsapp?hub.mode=subscribe&hub.verify_token=${t}&hub.challenge=12345`);

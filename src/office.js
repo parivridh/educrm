@@ -33,6 +33,8 @@ const closed = (stage) => stage === "Enrolled" || stage === LOST;
 const letters = (t) => String(t || "").toLowerCase().replace(/[^a-z]/g, "");
 const match = (list, v) => letters(v) && list.find((x) => letters(x) === letters(v)); // "b com" is "B.Com"
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/, NAME = /^\p{L}[\p{L}\p{M} .'’-]+$/u;
+// The username is made from the name: Ananya Rao signs in as ananya.rao.
+const handle = (name) => name.toLowerCase().replace(/[^\p{L}\p{M}\d]+/gu, ".").replace(/^\.|\.$/g, "");
 class Refuse extends Error { constructor(status, error, extra) { super(error); this.status = status; this.extra = extra; } }
 
 // Home and office routers hand out changing IPv6 addresses inside one /64, so compare that.
@@ -230,7 +232,7 @@ export class Office extends DurableObject {
     }
   }
   bosses(a) { return a.role === "manager" || a.role === "lead"; }
-  staffRow(u) { return { id: u.id, name: u.name, role: u.role, langs: JSON.parse(u.langs), focus: JSON.parse(u.focus), locked: u.locked, paused: u.lock_reason === OFFICE_LOCK, lock_reason: u.lock_reason, fails: u.fails, online: this.online(u.id) }; }
+  staffRow(u) { return { id: u.id, name: u.name, username: handle(u.name), role: u.role, langs: JSON.parse(u.langs), focus: JSON.parse(u.focus), locked: u.locked, paused: u.lock_reason === OFFICE_LOCK, lock_reason: u.lock_reason, fails: u.fails, online: this.online(u.id) }; }
   online(id, except) { return this.ctx.getWebSockets("u:" + id).some((w) => w !== except && !w.deserializeAttachment()?.shut); }
   get staffed() { return this.ctx.getWebSockets().some((w) => { const a = w !== this.closing && w.deserializeAttachment(); return a?.role && !a.shut; }); }
   tellStaff(id) { this.push(this.bosses, () => ({ t: "staff", u: this.staffRow(this.user(id)) })); }
@@ -293,7 +295,7 @@ export class Office extends DurableObject {
     this.meta("boot", sha(boot));
     const pin = this.demo ? this.seed() : this.firstManager(name);
     if (this.days) await this.ctx.storage.setAlarm(Date.now() + this.days * DAY);
-    return { id, boot, pin };
+    return { id, boot, pin, username: handle(this.staff().find((u) => u.role === "manager").name) };
   }
   get days() { return Number(this.env.DEMO_DAYS ?? 14); } // how long a demo office lives; 0 keeps it for good
   async alarm() {
@@ -325,6 +327,8 @@ export class Office extends DurableObject {
   }
 
   user(id) { return this.one("SELECT * FROM users WHERE id=?", id); }
+  // Whoever the sign-in page means: by username, or by id for the shortcuts of the demo.
+  called(v) { const name = v.toLowerCase(); return this.user(v) || this.staff().find((u) => handle(u.name) === name); }
   staff() { return this.all("SELECT * FROM users WHERE role!='left'").sort((a, b) => a.name.localeCompare(b.name)); }
   // Adds one line to a student's timeline. `change` then saves the student, and `touch` tells the screens.
   event(l, ch, dir, who, text, { sim = false, ts = Date.now(), pid = null } = {}) {
@@ -628,7 +632,8 @@ export class Office extends DurableObject {
 
     if (method === "GET" && path.startsWith("/door/")) {
       const d = this.one("SELECT * FROM devices WHERE id=?", path.slice(6));
-      return { now, device: d?.status || "unknown", founder: !!d?.founder && this.demo && !this.fixedNets.length, network: this.onNetwork(ctx), ...(d?.status === "approved" ? { staff: this.staff().sort((a, b) => RANK.indexOf(a.role) - RANK.indexOf(b.role)).map((u) => ({ id: u.id, name: u.name, role: u.role, locked: u.locked })), pin: this.demo ? DEMO_PIN : "" } : { staff: [] }) };
+      return { now, device: d?.status || "unknown", founder: !!d?.founder && this.demo && !this.fixedNets.length, network: this.onNetwork(ctx), // Only a demo office says who works here, so that visitors can try each role.
+        ...(d?.status === "approved" && this.demo ? { staff: this.staff().sort((a, b) => RANK.indexOf(a.role) - RANK.indexOf(b.role)).map((u) => ({ id: u.id, name: u.name, username: handle(u.name), role: u.role, locked: u.locked })), pin: DEMO_PIN } : { staff: [], pin: "" }) };
     }
     if (method === "POST" && path === "/device") {
       this.limit("dev" + ctx.ip, 20, 5 * MIN);
@@ -661,11 +666,11 @@ export class Office extends DurableObject {
         return;
       }
       if (!this.onNetwork(ctx)) {
-        this.log({ name: this.user(str(b.user))?.name || "Unknown", device: d.label }, "Blocked: outside the office network", "", ctx.request.headers.get("x-demo-outside") === "1" ? "Simulated home network" : ctx.ip, "high");
+        this.log({ name: this.called(str(b.user))?.name || "Unknown", device: d.label }, "Blocked: outside the office network", "", ctx.request.headers.get("x-demo-outside") === "1" ? "Simulated home network" : ctx.ip, "high");
         throw new Refuse(403, "You are not on the office network.", { gate: "network" });
       }
-      const u = this.user(str(b.user));
-      if (!u || u.role === "left") throw new Refuse(403, "Unknown person.");
+      const u = this.called(str(b.user)), wrong = "Wrong username or PIN.";
+      if (!u || u.role === "left") { this.log({ name: "Unknown", device: d.label }, "Wrong username", "", "", "warn"); throw new Refuse(403, wrong); }
       if (this.shut_(u.role)) {
         this.log({ ...u, device: d.label }, "Blocked: outside office hours", "", "", "warn");
         throw new Refuse(403, this.shut_(u.role), { gate: "network" });
@@ -676,7 +681,7 @@ export class Office extends DurableObject {
         this.run("UPDATE users SET fails=fails+1 WHERE id=?", u.id);
         this.log({ ...u, device: d.label }, "Wrong PIN", "", `${u.fails + 1} of 5`, u.fails >= 2 ? "high" : "warn");
         this.tellStaff(u.id);
-        throw new Refuse(403, "Wrong PIN.");
+        throw new Refuse(403, wrong);
       }
       if (u.fails) this.run("UPDATE users SET fails=0 WHERE id=?", u.id);
       // Demo offices ask for two more things after the PIN: a manager's Allow and a one-time code from a phone.
@@ -836,7 +841,7 @@ export class Office extends DurableObject {
       this.need(me, "manager");
       const name = str(b.name, 40), role = RANK.includes(b.role) ? b.role : "counsellor", all = this.staff();
       if (!NAME.test(name)) throw new Refuse(400, "Please enter the person’s name.");
-      if (this.one("SELECT 1 FROM users WHERE name=? COLLATE NOCASE", name)) throw new Refuse(400, "Someone with this name is already on the list. Add an initial.");
+      if (this.all("SELECT name FROM users").some((u) => handle(u.name) === handle(name))) throw new Refuse(400, "Someone with this name is already on the list. Add an initial.");
       if (all.length >= 500) throw new Refuse(400, "This office is full.");
       const id = uid(), some = (list, v) => JSON.stringify(role === "counsellor" ? list.filter((x) => Array.isArray(v) && v.includes(x)) : []);
       this.checkPin(b.pin);

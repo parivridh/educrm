@@ -1,20 +1,7 @@
-// Finishing touches, all our own code: boxes for the PIN and a send button that throws its plane. Decoration only.
-import { $$, calm } from "./ui.js";
-
-function slots(input) {
-  if (input.parentElement.classList.contains("slots")) return;
-  const box = document.createElement("span"); box.className = "slots";
-  input.before(box); box.innerHTML = "<i></i>".repeat(6); box.append(input);
-  const fill = () => $$("i", box).forEach((b, i) => { b.classList.toggle("on", i < input.value.length); b.classList.toggle("cur", i === Math.min(5, input.value.length)); });
-  input.addEventListener("input", fill); requestAnimationFrame(fill);
-}
-const dress = () => $$(".pin #pin").forEach(slots);
+// A finishing touch: a send button that throws its plane. Decoration only.
+import { calm } from "./ui.js";
 
 export function start() {
-  let due = 0;
-  const soon = () => (due ||= requestAnimationFrame(() => { due = 0; dress(); }));
-  new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
-  soon();
   if (calm) return;
   document.addEventListener("submit", (e) => {
     const plane = e.target.id === "composer" && e.target.querySelector("textarea").value.trim() && e.target.querySelector(".send .i");

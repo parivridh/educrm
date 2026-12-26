@@ -18,6 +18,14 @@ test("a new device cannot sign in, and the setup code works once", async () => {
   assert.equal((await login(o.id, await device(o.id), "vikram")).status, 403);
   assert.equal((await login(o.id, await device(o.id, o.boot), "vikram")).status, 403);
 });
+test("people sign in with a username, and a wrong one gets the same answer as a wrong PIN", async () => {
+  const o = await setup(), wrong = (r) => [r.status, r.json];
+  assert.equal((await login(o.id, o.dev, "Ananya.Rao")).json.user.id, "ananya");
+  const nobody = await login(o.id, o.dev, "nobody.here"), pin = await login(o.id, o.dev, "ananya.rao", { pin: "111111" });
+  assert.equal(nobody.status, 403); assert.deepEqual(wrong(nobody), wrong(pin), "a stranger cannot find out who works here");
+  const v = await o.who("vikram"); assert.ok((await v("GET", "/state")).json.audit.some((a) => a.action === "Wrong username"), "the manager can see that someone tried");
+  assert.equal((await v("POST", "/staff", { name: "Ananya  Rao", role: "counsellor", pin: "975310" })).status, 400, "two people cannot share a username");
+});
 test("a stolen login is useless on another device", async () => {
   const o = await setup(), token = (await login(o.id, o.dev, "ananya")).json.token, thief = await device(o.id);
   assert.equal((await signed(o.id, thief, token, "GET", "/state")).status, 401);

@@ -44,7 +44,7 @@ function real() {
     e.preventDefault(); const b = $("#real .btn"), name = e.target.name.value; b.disabled = true;
     try {
       const o = await createOffice(name);
-      modal(`<h2>Your PIN is <b class="pin1">${esc(o.pin)}</b></h2><p>Write it down now. It is shown only this once.</p><a class="btn dark wide" href="/w/${o.id}">I have written it down</a>`, (d) => d.addEventListener("cancel", (x) => x.preventDefault()));
+      modal(`<h2>Your PIN is <b class="pin1">${esc(o.pin)}</b></h2><p>Your username is <b>${esc(o.username)}</b>. Write both down now. The PIN is shown only this once.</p><a class="btn dark wide" href="/w/${o.id}">I have written it down</a>`, (d) => d.addEventListener("cancel", (x) => x.preventDefault()));
     } catch (x) { toast(x.message, "bad"); b.disabled = false; }
   };
 }
