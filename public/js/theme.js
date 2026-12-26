@@ -11,16 +11,14 @@ function set(t) {
 }
 const label = (b) => { const t = root.dataset.theme === "quartz" ? "Night" : "Day"; b.innerHTML = "<i></i>" + t; b.setAttribute("aria-label", "Switch to " + t + " theme"); };
 function place() {
-  const box = document.querySelector(".bar .tools, .home-top");
+  const box = document.querySelector(".home-top");
   if (!box || box.querySelector(".theme")) return;
   const b = document.createElement("button"); b.type = "button"; b.className = "theme"; label(b);
   b.onclick = () => { const t = root.dataset.theme === "quartz" ? "night" : "quartz"; try { localStorage.setItem("theme", t); } catch { /* private window */ } set(t); };
   box.prepend(b);
-  if (box.classList.contains("home-top")) {
-    const a = document.createElement("button"); a.type = "button"; a.className = "bigger"; a.textContent = "Aa"; a.setAttribute("aria-label", "Bigger text");
-    a.onclick = () => { try { localStorage.setItem("big", flag("big") ? "0" : "1"); } catch { /* private window */ } comfort(); };
-    box.append(a, b);
-  }
+  const a = document.createElement("button"); a.type = "button"; a.className = "bigger"; a.textContent = "Aa"; a.setAttribute("aria-label", "Bigger text");
+  a.onclick = () => { try { localStorage.setItem("big", flag("big") ? "0" : "1"); } catch { /* private window */ } comfort(); };
+  box.append(a, b);
 }
 set(read() === "night" ? "night" : "quartz"); // Day (data-theme "quartz") is the main look
 addEventListener("theme:pick", (e) => { try { localStorage.setItem("theme", e.detail); } catch { /* private window */ } set(e.detail); });

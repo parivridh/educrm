@@ -1,14 +1,6 @@
-// Finishing touches, all our own code: selectors that slide, boxes for the PIN and a send button that throws its plane. Decoration only.
+// Finishing touches, all our own code: boxes for the PIN and a send button that throws its plane. Decoration only.
 import { $$, calm } from "./ui.js";
 
-// A highlight that slides to whatever is chosen, in the tabs and in the "send by" row.
-function slide(box, chosen) {
-  let t = box.querySelector(":scope > .thumb");
-  if (!t) { t = document.createElement("i"); t.className = "thumb"; t.setAttribute("aria-hidden", "true"); box.prepend(t); requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("go"))); }
-  if (!chosen?.offsetWidth) { t.style.opacity = 0; return; }
-  t.style.opacity = 1; t.style.width = chosen.offsetWidth + "px"; t.style.height = chosen.offsetHeight + "px";
-  t.style.transform = `translate(${chosen.offsetLeft}px, ${chosen.offsetTop}px)`;
-}
 function slots(input) {
   if (input.parentElement.classList.contains("slots")) return;
   const box = document.createElement("span"); box.className = "slots";
@@ -16,17 +8,13 @@ function slots(input) {
   const fill = () => $$("i", box).forEach((b, i) => { b.classList.toggle("on", i < input.value.length); b.classList.toggle("cur", i === Math.min(5, input.value.length)); });
   input.addEventListener("input", fill); requestAnimationFrame(fill);
 }
-function dress() {
-  $$(".bar nav").forEach((n) => slide(n, n.querySelector("[aria-current=page]")));
-  $$(".chs").forEach((n) => slide(n, n.querySelector("input:checked")?.closest("label")));
-  $$(".pin #pin").forEach(slots);
-}
+const dress = () => $$(".pin #pin").forEach(slots);
 
 export function start() {
   let due = 0;
   const soon = () => (due ||= requestAnimationFrame(() => { due = 0; dress(); }));
-  new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-current"] });
-  document.addEventListener("change", soon, true); addEventListener("resize", soon); document.fonts?.ready.then(soon); soon();
+  new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
+  soon();
   if (calm) return;
   document.addEventListener("submit", (e) => {
     const plane = e.target.id === "composer" && e.target.querySelector("textarea").value.trim() && e.target.querySelector(".send .i");

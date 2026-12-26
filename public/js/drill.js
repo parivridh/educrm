@@ -27,7 +27,7 @@ let running = false;
 export const drilling = () => running;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function drill(S) {
+export async function drill(S, toLog) {
   if (running) return;
   const el = document.createElement("dialog"); el.className = "drill"; el.setAttribute("aria-label", "Break-in drill");
   el.innerHTML = `<button class="x" id="dx" aria-label="Close">${icon("close")}</button>
@@ -61,8 +61,8 @@ export async function drill(S) {
   $("#dh", el).textContent = all ? `${stopped} attacks. All refused.` : `${ATTACKS.length - stopped} of ${ATTACKS.length} attacks got through`;
   $("#dp", el).textContent = found ? `This screen holds ${found} readable numbers or emails.` : `We also searched everything this screen knows about ${S.leads.length} students. It holds no phone number or email, not even one digit of one.`;
   $("#de", el).innerHTML = `<button class="btn main" id="dl">See it in the log</button><button class="btn line" id="da">Attack again</button>`;
-  $("#dl", el).onclick = () => { close(); const v = $("#view"), log = $("#log"); if (v && log) v.scrollTo({ top: log.offsetTop - 70, behavior: calm ? "auto" : "smooth" }); };
-  $("#da", el).onclick = () => { close(); drill(S); }; $("#dl", el).focus({ preventScroll: true });
+  $("#dl", el).onclick = () => { close(); toLog(); };
+  $("#da", el).onclick = () => { close(); drill(S, toLog); }; $("#dl", el).focus({ preventScroll: true });
 }
 
 // A red bolt flies in from the edge and breaks on the shield.

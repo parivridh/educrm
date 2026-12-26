@@ -1,0 +1,326 @@
+// The inbox: everyone on the left, the longest wait first, and one student on the right with every call, message and visit in one place.
+import { $, $$, esc, icon, CH, cameBy, ago, until, clock, day, toast, modal } from "./ui.js";
+import { flip, enter, shutter, wipe } from "./anim.js";
+import { startCall } from "./call.js";
+import { gist } from "./brief.js";
+import * as A from "./api.js";
+import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, followUps, SAVED, fill } from "./insights.js";
+import { outcome, visit, undoable, tally } from "./counsel.js";
+import { avatar, waited } from "./today.js";
+
+const SHOWN = 120; // rows on screen at once
+let app, open = null, thread = [], shelf = "all", only = "all", pane = "chat", pending = null, peeks = {}, channel = "whatsapp", busy = false, loadSeq = 0, seen = new Set(), typer, told = 0, ai = {};
+const drafts = new Map(); // half-typed replies
+const over = (l) => l.stage === "Enrolled" || l.stage === app.S.lost, first = (l) => l.name.split(" ")[0], lead = () => app.lead(open);
+const SHELVES = [["all", "All", () => true], ["waiting", "Waiting", (l) => !!l.wait], ["today", "Today", (l) => !over(l) && dueToday(l)], ["late", "Overdue", (l) => !over(l) && isLate(l)]];
+
+export const setup = (tools) => { app = tools; };
+export const current = () => open;
+export function forget() { pending?.now(); drafts.clear(); peeks = {}; open = null; thread = []; shelf = only = "all"; pane = "chat"; ai = {}; }
+export const drop = () => { pending?.drop(); pending = null; };
+
+// ---------- what the server says while the page is open ----------
+export function heard(m, old) {
+  if (m.t === "peek") { peeks[m.id] = m.names; if (m.id === open) drawNotices(); return; }
+  if (m.t === "type") return m.id === open && typing(true);
+  if (m.t === "gone") { if (open === m.id) { open = null; drawThread(); } return; }
+  if (m.t === "leads") { if (m.leads.some((l) => l.id === open)) load(open); return; }
+  if (m.t === "state") { if (open && lead()?.touched !== old) load(open); return; }
+  if (m.lead.id !== open) return;
+  if (old && (old.phone !== m.lead.phone || old.email !== m.lead.email) && $(".ib-facts .num")) { $(".ib-facts .num span").textContent = hidden(m.lead); shutter($(".ib-facts .num")); }
+  if (old && old.name !== m.lead.name && $("#nm")) $("#nm").textContent = m.lead.name;
+  if (m.redo) return load(open);
+  const news = (m.ev || []).filter((e) => !thread.some((x) => x.id === e.id));
+  if (news.length) { thread.push(...news); if (news.some((e) => e.dir === "in")) typing(false); drawEvents(); }
+}
+
+// ---------- the list ----------
+const here = (l) => !!(l.online && l.wait); // on their page this second, waiting for us
+export function queue() {
+  const on = SHELVES.find((x) => x[0] === shelf)[2];
+  return app.S.leads.filter((l) => (l.stage !== app.S.lost && on(l)) || l.id === open)
+    .sort((a, b) => here(b) - here(a) || (b.wait > 0) - (a.wait > 0) || (a.wait || 0) - (b.wait || 0) || over(a) - over(b) || (a.due || 9e15) - (b.due || 9e15));
+}
+export function drawInbox(host, isFirst) {
+  if (!$(".ib", host)) {
+    host.innerHTML = `<div class="ib"><section class="ib-list" aria-label="Students"><div id="shelves" class="lt" role="group" aria-label="Which students"></div><div id="rows"></div></section><section class="ib-one" id="thread"></section></div>`;
+    $("#rows").onclick = (e) => { const r = e.target.closest("[data-id]"); if (r) pick(r.dataset.id); };
+    $("#shelves").onclick = (e) => { const b = e.target.closest("[data-shelf]"); if (b) { shelf = b.dataset.shelf; paint(); $("#rows").scrollTop = 0; } };
+    drawThread(); isFirst = true;
+    if (!open && innerWidth >= 1000) pick(queue()[0]?.id);
+  }
+  paint(isFirst);
+}
+const row = (l) => {
+  const said = l.wait ? l.ask || (l.wch === "walkin" ? "Came to the office" : l.wch === "call" || l.wch === "video" ? "Tried to call" : "Waiting for an answer") : l.stop ? "Asked for no contact" : l.due && !over(l) ? `Follow-up ${until(l.due).replace(" late", " overdue")}` : l.lost || (l.stage === "Enrolled" ? "Enrolled" : "Nothing planned");
+  return `<button class="ib-row ${l.id === open ? "on" : ""} ${l.wait ? "wait" : ""}" data-id="${l.id}">${avatar(l.name)}<b>${esc(l.name)}</b><time class="${l.wait ? waitLevel(l.wait) : ""}">${here(l) ? "Online" : l.wait ? waited(l.wait) : l.touched ? ago(l.touched).replace(" ago", "") : ""}</time><span class="${!l.wait && isLate(l) && !over(l) ? "bad" : ""}">${esc(said)}</span><small><i class="sd s${app.S.stages.indexOf(l.stage)}"></i>${esc(l.stage)}, ${esc(l.course)}${!over(l) && !l.stop && score(l, app.S.stages).label === "Hot" ? `<i class="hotmark">Hot</i>` : ""}</small></button>`;
+};
+function paint(isFirst) {
+  const rows = queue(), mine = app.S.leads.filter((l) => l.stage !== app.S.lost); if (!$("#rows")) return;
+  $("#shelves").innerHTML = SHELVES.map(([k, n, on]) => `<button data-shelf="${k}" aria-pressed="${k === shelf}">${n}<em>${mine.filter(on).length}</em></button>`).join("");
+  const head = (l, i) => (shelf !== "all" || (i && !l.wait === !rows[i - 1].wait) ? "" : `<h2>${l.wait ? "Waiting for a reply" : "Everyone else"}</h2>`);
+  flip($("#thread").parentElement, ".ib-row", () => ($("#rows").innerHTML = rows.slice(0, SHOWN).map((l, i) => head(l, i) + row(l)).join("") + (rows.length > SHOWN ? `<p class="none">These are the first ${SHOWN} of ${rows.length}. Press Ctrl K to find anyone.</p>` : "") || `<p class="none">${shelf === "all" ? "No students yet. New enquiries appear here by themselves." : "Nobody here. Good."}</p>`), isFirst);
+  drawSide();
+}
+
+// ---------- one student ----------
+// What the screen says about contact details it is never given.
+const hidden = (l) => (l.phone && l.email ? "contacts hidden" : l.phone ? "number hidden" : l.email ? "email hidden" : "no number or email");
+// Answer where the student is: their open page first, then the channel they last wrote on.
+const channelFor = (l) => (l.stop && !l.chat ? "note" : l.online || l.stop ? "chat" : ["whatsapp", "sms", "email"].includes(l.wch) ? l.wch : "whatsapp");
+export async function pick(id, focus) {
+  if (!id || !app.lead(id)) return;
+  if (id !== open) { pending?.now(); only = "all"; pane = "chat"; }
+  open = id; thread = []; seen = new Set(); channel = channelFor(lead());
+  if (app.tab() !== "inbox") app.go("inbox"); else { paint(); drawThread(); }
+  if (await load(id)) { shutter($(".ib-facts .num")); if (focus) $("#text")?.focus({ preventScroll: true }); }
+}
+// Opening a student is the only request that returns their messages, and it is always logged.
+async function load(id) {
+  const seq = ++loadSeq;
+  try {
+    const r = await A.api("GET", "/lead/" + id); if (seq !== loadSeq || open !== id) return;
+    thread = [...r.events, ...thread.filter((e) => e.id > (r.events.at(-1)?.id || 0))]; app.merge(r.lead); drawEvents(); paint();
+    return true;
+  } catch (e) { app.trouble(e); }
+}
+function drawThread() {
+  const el = $("#thread"), l = open && lead(); if (!el) return;
+  el.parentElement.classList.toggle("reading", !!l);
+  if (!l) { el.innerHTML = `<div class="ib-empty">${icon("inbox")}<b>Pick a student on the left</b><p>You will see every call, message and visit here.</p></div>`; return; }
+  el.innerHTML = `<header class="ib-head"><button class="ib-back" id="back" aria-label="Back to the list">${icon("back")}</button>${avatar(l.name)}<div><h2 id="nm">${esc(l.name)}</h2><p class="ib-facts"><span>${esc(l.roll)}</span><span class="num">${icon("lock")}<span>${hidden(l)}</span></span><span>${esc(l.course)}</span>${l.city ? `<span>${esc(l.city)}</span>` : ""}${l.lang === "English" ? "" : `<span title="Prefers ${esc(l.lang)}">${esc(l.lang)}</span>`}</p></div>
+      <div class="ib-acts"><button class="btn line" id="call">${icon("call")}<span>Call</span></button><button class="btn line icon1" id="video" title="Video call" aria-label="Video call">${icon("video")}</button><button class="btn line" id="later">${icon("clock")}<span>Follow up</span></button></div></header>
+    <nav class="ib-path" id="path" aria-label="Stage"></nav>
+    <div class="ib-tabs"><div class="lt">${[["chat", "Conversation"], ["details", "Details"]].map(([k, n]) => `<button type="button" data-pane="${k}">${n}</button>`).join("")}</div><select id="only" aria-label="What to show">${[["all", "Show everything"], ["msg", "Messages only"], ["calls", "Calls and visits"], ["notes", "Notes only"]].map(([k, n]) => `<option value="${k}" ${k === only ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+    <div id="notices"></div>
+    <div class="ib-chat"><div id="brief"></div><div class="ib-log"><div class="events" id="events" role="region" aria-label="Conversation" tabindex="0"></div><button type="button" id="latest" class="btn line" hidden>Jump to newest</button><p id="typing" aria-live="polite"></p></div>
+      <form class="ib-send" id="composer"><div id="suggest"></div><div class="ib-box"><textarea id="text" rows="1" maxlength="1000" aria-label="Message"></textarea><button class="btn main send" aria-label="Send">${icon("send")}<span>Send</span></button></div>
+        <div class="ib-by"><div role="radiogroup" aria-label="Send by">${["whatsapp", "sms", "email", "chat", "note"].map((c) => `<label title="${CH[c]}"><input type="radio" name="ch" value="${c}" ${c === channel ? "checked" : ""}><span data-ch="${c}">${icon(c)}<em>${CH[c]}</em></span></label>`).join("")}</div><p id="hint"></p><span id="count"></span></div><p class="err" id="cerr" role="alert"></p><div id="after"></div></form></div>
+    <div class="ib-details" id="side"></div>`;
+  const show = (k) => { pane = k; el.dataset.pane = k; $$("[data-pane]", el).forEach((b) => b.setAttribute("aria-pressed", b.dataset.pane === k)); };
+  show(pane); $$(".ib-tabs [data-pane]", el).forEach((b) => (b.onclick = () => show(b.dataset.pane)));
+  $("#back").onclick = () => { open = null; drawThread(); paint(); };
+  $("#call").onclick = () => ring("call"); $("#video").onclick = () => ring("video"); $("#later").onclick = () => later(lead());
+  $("#only").onchange = (e) => { only = e.target.value; show("chat"); drawEvents(); };
+  $$("[name=ch]", el).forEach((r) => (r.onchange = () => { channel = r.value; hint(); }));
+  const ev = $("#events"), latest = $("#latest"), away = () => ev.scrollHeight - ev.scrollTop - ev.clientHeight;
+  let stick = true;
+  ev.onscroll = () => { latest.hidden = away() < 160; stick = away() < 40; };
+  // Notices and drafts change the height of the conversation. Someone reading the newest message stays on it.
+  new ResizeObserver(() => { if (stick) ev.scrollTop = ev.scrollHeight; latest.hidden = away() < 160; }).observe(ev);
+  latest.onclick = () => (ev.scrollTop = ev.scrollHeight);
+  ev.onclick = (e) => { const b = e.target.closest("[data-pin]"); if (b) app.act(() => A.api("POST", `/lead/${l.id}/pin`, { event: +b.dataset.pin }), +b.dataset.pin ? "Pinned" : "Unpinned"); };
+  composer(l); drawEvents(); drawSide(); letters();
+}
+
+// ---------- writing ----------
+function composer(l) {
+  const box = $("#text");
+  box.value = drafts.get(l.id) || "";
+  box.oninput = () => {
+    drafts.set(l.id, box.value); letters(); slash();
+    box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 120) + "px"; $("#cerr").textContent = "";
+    if (channel === "chat" && lead()?.online && Date.now() - told > 2500) { told = Date.now(); app.line()?.send({ t: "type", id: open }); }
+  };
+  box.onkeydown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const pickd = box.value.startsWith("/") && $("#suggest button"); pickd ? pickd.click() : $("#composer").requestSubmit(); }
+    if (e.key === "Escape") box.blur();
+  };
+  $("#composer").onsubmit = (e) => {
+    e.preventDefault();
+    const text = box.value.trim(), via = channel; if (!text || busy || pending) return;
+    if (!app.embedded && ["whatsapp", "sms"].includes(via) && lateHour()) return app.sure("It is late", `It is ${clock(Date.now())}. ${esc(first(l))}’s phone will buzz now. Send it anyway?`, "Send anyway", async () => deliver(l, via, text));
+    if (app.embedded || via === "note" || via === "chat") return deliver(l, via, text);
+    box.value = ""; drafts.delete(l.id); $("#cerr").textContent = "";
+    pending = undoable($("#after"), `Sending to ${first(l)} by ${CH[via]}`,
+      () => { pending = null; deliver(l, via, text); },
+      () => { pending = null; drafts.set(l.id, text); if (open === l.id && $("#text")) { $("#text").value = text; $("#text").focus(); } });
+  };
+}
+async function deliver(l, via, text) {
+  busy = true;
+  try {
+    await A.api("POST", `/lead/${l.id}/send`, { channel: via, text });
+    drafts.delete(l.id); if (open === l.id && $("#text")?.value.trim() === text) { $("#text").value = ""; $("#text").style.height = "auto"; }
+    if ($("#cerr")) $("#cerr").textContent = ""; letters();
+    if (via !== "note") { count("sent", l.id); offerNext(l.id); }
+  } catch (err) {
+    if (["locked", "network", "device"].includes(err.gate) || err.status === 401) app.trouble(err);
+    else { drafts.set(l.id, text); if (open === l.id && $("#cerr")) { $("#text").value = text; $("#cerr").textContent = err.message; } else toast(err.message, "bad"); }
+  }
+  busy = false;
+}
+const count = (kind, id) => tally(app.S.me.id, (t) => { t[kind]++; if (!t.who.includes(id)) t.who.push(id); });
+// After a reply, the next person who is waiting is one press away.
+function offerNext(done) {
+  const el = $("#after"), n = app.S.me.role === "counsellor" && queue().find((l) => l.wait && l.id !== done); if (!el) return;
+  el.innerHTML = n ? `<button type="button" class="btn line nextup">Next: ${esc(first(n))}, waiting ${esc(waited(n.wait).toLowerCase())}</button>` : "";
+  if (n) $(".nextup", el).onclick = () => pick(n.id, true);
+}
+function letters() {
+  const el = $("#count"), v = $("#text")?.value || ""; if (!el) return;
+  el.textContent = !v || v.startsWith("/") ? "" : channel === "sms" ? `${v.length} letters, ${smsParts(v)} SMS` : v.length > 700 ? `${v.length} of 1000` : "";
+}
+// Ready answers for the questions students ask most. The counsellor can edit before sending.
+const ANSWERS = [
+  [/hostel/i, "Hostel is optional and billed separately from tuition. Shall I send you the room options?"],
+  [/last date|deadline|apply/i, "I can check the last date for {course} and help you apply today. Shall we start?"],
+  [/two parts|instal|pay|fee/i, "I can explain the fees and the payment options. Would you like a quick call?"],
+  [/scholar|90%|marks/i, "Your marks may qualify for a scholarship. Can you share your Class 12 percentage?"],
+  [/visit|campus|tour/i, "You are welcome to visit. Does a morning or an afternoon suit you better?"],
+  [/placement|job/i, "Happy to talk about placements, and your parents can join too. When is a good time to call?"],
+  [/document|need for/i, "Usually we need your marksheets, an ID proof and a photo. I will send the exact list for {course}."],
+  [/\bcall|\bring\b|phone/i, "Sure. I can call you right here on this page, for free. Is now a good time?"],
+  [/thank/i, "You are welcome. Shall I help you start the {course} application?"],
+  [/test|exam|entrance/i, "I will confirm the test format for {course} and send you the details today."],
+];
+function suggestions() {
+  const l = lead(), last = l?.wait && [...thread].reverse().find((e) => e.dir === "in"), course = l?.course === "Not decided" ? "your course" : l?.course;
+  const hit = last ? ANSWERS.filter(([r]) => r.test(last.text)).map((a) => a[1].replace("{course}", course)) : [];
+  return last && !hit.length && !thread.some((e) => e.dir === "out") ? [`Hi${l.guest ? "" : " " + first(l)}, thanks for reaching out. How can I help you with ${course}?`] : hit.slice(0, 2);
+}
+// What the AI wrote is used only while the conversation is still the one it read.
+const drafted = () => (ai.id === open && ai.at === thread.length ? ai : {});
+const put = (text) => { const t = $("#text"); t.value = text; t.dispatchEvent(new Event("input")); t.focus(); };
+function drawSuggest() {
+  const el = $("#suggest"); if (!el || el.dataset.slash) return;
+  const draft = !lead()?.stop && drafted().reply, list = [...(draft ? [draft] : []), ...suggestions()].slice(0, 2);
+  if (el.dataset.k === list.join()) return;
+  el.dataset.k = list.join();
+  el.innerHTML = list.map((t) => `<button type="button" title="${t === draft ? "Written by AI. Check it before you send." : "Press to use this reply. You can change it before you send."}">${t === draft ? "<b>AI</b> " : ""}<span>${esc(t)}</span></button>`).join("");
+  $$("button", el).forEach((b, i) => (b.onclick = () => put(list[i])));
+  enter($$("button", el), { y: 6 });
+}
+// Typing / brings up the saved replies, already filled in with this student's name and course.
+function slash() {
+  const el = $("#suggest"), v = $("#text").value, l = lead();
+  if (!v.startsWith("/")) { if (el.dataset.slash) { delete el.dataset.slash; el.dataset.k = ""; drawSuggest(); } return; }
+  const list = SAVED.filter(([k, t]) => (k + " " + t).toLowerCase().includes(v.slice(1).toLowerCase())).slice(0, 4);
+  el.dataset.slash = 1; el.dataset.k = "/";
+  el.innerHTML = list.map(([k, t]) => `<button type="button"><b>/${k}</b> <span>${esc(fill(t, l))}</span></button>`).join("");
+  $$("button", el).forEach((b, i) => (b.onclick = () => put(fill(list[i][1], l))));
+}
+// Says what a message costs and whether it really travels, before it is sent.
+const COST = { whatsapp: "About ₹0.12 a reply, after 1,000 free each month.", sms: "The phone company charges for each SMS.", email: "Free to send.", note: "Only staff can see notes." };
+function hint() {
+  const el = $("#hint"), l = lead(), form = $("#composer"); if (!el || !l) return;
+  // A student who asked for no contact is left alone until they write again.
+  const was = form.classList.contains("quiet"), box = $("#text"), say = (t, warn) => { el.textContent = el.title = t; el.classList.toggle("warn", !!warn); };
+  form.classList.toggle("quiet", !!l.stop); $$("[name=ch]", form).forEach((r) => (r.disabled = !!l.stop && r.value !== "note" && !(r.value === "chat" && l.chat)));
+  for (const b of $$("#call,#video")) b.disabled = !!l.stop && !(l.chat && l.online);
+  $("#later").disabled = !!l.stop;
+  if (l.stop ? $("[name=ch]:checked", form)?.disabled : was) { channel = channelFor(l); $$("[name=ch]", form).find((r) => r.value === channel).checked = true; }
+  box.placeholder = channel === "note" ? "Write a note that only staff can see" : `Write to ${first(l)}. Type / for saved replies`;
+  if (l.guest && channel === "chat") return say(`Someone typed this number on the website. Make sure it is ${first(l)} before you share anything.`, true);
+  if (l.stop) return say(l.chat ? "They asked for no contact. Someone opened a new chat with their number, and you may answer it there." : `${first(l)} asked for no contact. You can only add a note. If they write again, you can reply.`);
+  const win = channel === "whatsapp" && whatsappWindow(thread);
+  say(win && !win.open ? win.text : channel === "chat" ? (l.online ? "Free, and they are on their page right now." : l.chat ? "Free. They will see it when they open their page." : "This student has not opened the web chat yet.") : (win ? win.text + " " : "") + COST[channel], win && !win.open); letters();
+}
+function typing(yes) {
+  const el = $("#typing"); if (!el) return;
+  clearTimeout(typer); el.textContent = yes ? `${first(lead())} is typing…` : "";
+  if (yes) typer = setTimeout(() => typing(false), 3500);
+}
+
+// ---------- the conversation ----------
+const CALLS = ["call", "video", "walkin"];
+function drawEvents() {
+  const el = $("#events"), l = lead(); if (!el || !l) return;
+  const fits = (e) => only === "all" || (only === "msg" ? ![...CALLS, "system", "note"].includes(e.ch) : only === "calls" ? CALLS.includes(e.ch) : e.ch === "note"), asks = l.wait && [...thread].reverse().find((e) => e.dir === "in");
+  let d = "", html = "";
+  for (const e of thread.filter(fits)) {
+    if (day(e.ts) !== d) html += `<h3>${(d = day(e.ts))}</h3>`;
+    const by = esc(e.dir === "in" ? e.who.split(" ")[0] : e.who), foot = `${CH[e.ch]} · ${by} · ${clock(e.ts)}${e.sim ? " · simulated" : ""}`, pin = e.ch === "note" ? `<button type="button" data-pin="${l.pin === e.id ? 0 : e.id}">${l.pin === e.id ? "Unpin" : "Pin to top"}</button>` : "";
+    html += e.dir === "sys" && e.ch === "system" ? `<p class="ib-sys">${esc(e.text)} · ${by} · ${clock(e.ts)}</p>`
+      : CALLS.includes(e.ch) ? `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-fact">${icon(e.ch)}<p>${esc(e.text)}</p><footer>${foot}</footer></article>`
+      : `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-ev ${e.ch === "note" ? "note" : e.dir} ${e === asks ? "asks" : ""}"><p>${esc(e.text)}</p><footer>${icon(e.ch)}${foot}${e === asks ? `<b>Waiting ${waited(l.wait).toLowerCase()} for an answer</b>` : ""}${pin}</footer></article>`;
+  }
+  el.innerHTML = html || `<p class="none">Nothing of this kind yet.</p>`;
+  drawBrief(); drawSuggest(); drawNotices(); hint(); el.scrollTop = el.scrollHeight;
+  const news = $$("[data-ev]", el).filter((x) => !seen.has(x.dataset.ev));
+  enter(news.slice(-6), { y: 12, step: 35 });
+  news.forEach((x) => seen.add(x.dataset.ev));
+}
+// Anything to know before answering: a pinned note, or a colleague on the same student.
+function drawNotices() {
+  const el = $("#notices"), l = lead(); if (!el || !l) return;
+  const pin = l.pin && thread.find((e) => e.id === l.pin), others = peeks[l.id] || [];
+  el.innerHTML = (others.length ? `<p class="peek1">${icon("people")}<span><b>${esc(others.join(" and "))}</b> ${others.length > 1 ? "have" : "has"} this student open too.</span></p>` : "") + (pin ? `<p>${icon("note")}<span>${esc(pin.text)}</span><button type="button" data-unpin>Unpin</button></p>` : "");
+  const off = $("[data-unpin]", el); if (off) off.onclick = () => app.act(() => A.api("POST", `/lead/${l.id}/pin`, { event: 0 }), "Unpinned");
+}
+// One line to catch up on a longer conversation. The rules are always there. The AI is asked only when someone presses the button.
+function drawBrief() {
+  const el = $("#brief"), l = lead(), S = app.S; if (!el || !l) return;
+  const a = drafted(), text = a.summary || (thread.length > 2 && gist(l, thread)) || ""; if (el.dataset.k === text + S.ai) return;
+  el.dataset.k = text + S.ai;
+  el.innerHTML = text ? `<p title="${esc(text)}"><b>${a.summary ? "AI summary" : "In short"}</b> ${esc(text)}</p>${S.ai && !a.summary ? `<button class="btn line" id="askai">Summarise with AI</button>` : ""}${a.summary ? `<small>No number, email or known name was sent. Check it before you rely on it.</small>` : ""}` : "";
+  if (a.summary) wipe($("#brief p"));
+  if ($("#askai")) $("#askai").onclick = async (e) => {
+    const id = open, at = thread.length; e.target.disabled = true; e.target.textContent = "Reading…";
+    const r = await app.act(() => A.api("POST", `/lead/${id}/brief`));
+    if (r?.summary) ai = { id, at, ...r };
+    else if (r) { if (r.off === "none") S.ai = false; toast(r.off === "used" ? "Today’s free AI is used up. This summary follows plain rules." : "The AI did not answer. This summary follows plain rules."); }
+    if (open === id) { el.dataset.k = ""; drawBrief(); drawSuggest(); }
+  };
+}
+
+// ---------- stage, follow-up and details ----------
+// Where the student has got to, as a row of arrows. Pressing one moves them there.
+function drawPath() {
+  const el = $("#path"), l = open && lead(); if (!el || !l) return;
+  const { stages, lost } = app.S, at = stages.indexOf(l.stage), next = stages[at + 1];
+  el.innerHTML = l.stage === lost ? `<p class="bad">Not joining. ${esc(l.lost)}</p>` : `<ol>${stages.map((x, i) => `<li class="s${i} ${i < at ? "past" : i === at ? "now" : ""}"><button type="button" data-to="${esc(x)}"${i === at ? ' aria-current="step"' : ""}>${i < at ? icon("check") : ""}<span>${esc(x)}</span></button></li>`).join("")}</ol>${next ? `<button type="button" class="btn line" data-to="${esc(next)}">Move to ${esc(next)}</button>` : ""}`;
+  $$("[data-to]", el).forEach((b) => (b.onclick = () => app.moveTo(l.id, b.dataset.to)));
+}
+const setDue = (l, t, ok = "Follow-up set") => app.act(() => A.api("POST", `/lead/${l.id}/due`, { due: t }), ok);
+const slots = (l, close) => { $$("[data-due]").forEach((b) => (b.onclick = () => { close?.(); setDue(l, +b.dataset.due); })); const w = $("#when"); if (w) w.onchange = () => { const t = new Date(w.value).getTime(); if (t > Date.now()) { w.blur(); close?.(); setDue(l, t); } }; };
+const times = () => `<div class="pickt">${followUps().map(([k, t]) => `<button type="button" class="btn line" data-due="${t}">${k}</button>`).join("")}</div><label class="when1">Or pick a time<input type="datetime-local" id="when"></label>`;
+function later(l) { modal(`<h2>When will you get back to ${esc(first(l))}?</h2><p>They come back to the top of your Home page at that time.</p>${times()}`, (d, close) => slots(l, close)); }
+const date = (t) => new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+function drawSide() {
+  drawPath(); hint();
+  const el = $("#side"), l = open && lead(), S = app.S, boss = S.me.role === "manager"; if (!el || !l) return;
+  if (el.contains(document.activeElement) && document.activeElement.matches("select,input")) return;
+  const h = score(l, S.stages), asked = topics(thread.filter((e) => e.dir === "in").map((e) => e.text).join(" "));
+  el.innerHTML = `<section><h3>Next follow-up</h3>${l.stop ? `<p>None. They asked for no contact.</p>` : `<p class="lead1 ${isLate(l) ? "bad" : ""}">${l.due ? `${day(l.due) === "Today" ? "Today" : new Date(l.due).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, ${clock(l.due)}` : "Not planned"}</p>${times()}${over(l) ? "" : `<button class="btn line" id="visit">${icon("walkin")}Book a campus visit</button>`}`}</section>
+    <section><h3>Student</h3><dl><dt>Course</dt><dd>${esc(l.course)}</dd><dt>Language</dt><dd>${esc(l.lang)}</dd>${l.city ? `<dt>City</dt><dd>${esc(l.city)}</dd>` : ""}<dt>Came by</dt><dd>${esc(cameBy(l.source))}</dd>${asked.length ? `<dt>Asked about</dt><dd>${esc(asked.join(", "))}</dd>` : ""}
+      <dt>Counsellor</dt><dd>${S.me.role === "counsellor" ? esc(app.staffName(l.owner)) : `<select id="own" aria-label="Counsellor">${S.staff.filter((s) => s.role === "counsellor").map((s) => `<option value="${s.id}" ${s.id === l.owner ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>`}<small>${esc(l.why)}</small></dd>
+      <dt>Agreed to contact</dt><dd>${l.stop ? `<span class="bad">Withdrawn on ${date(l.stop)}</span>` : l.consent?.when ? `${date(l.consent.when)}<small>${esc(l.consent.how)}</small>` : "Not recorded"}</dd></dl><button class="btn line" id="edit">Edit details</button></section>
+    ${over(l) ? "" : `<section><h3>Chance of joining</h3><p class="lead1"><span class="heat1 ${h.label.toLowerCase()}">${h.label}</span>${h.points} out of 100</p><ul class="why1">${h.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>`}
+    <section><h3>More</h3><div class="links">${over(l) ? "" : `<button id="nojoin">Mark as not joining</button>`}<button id="past">See every change</button>${boss ? `<button id="looked">See who opened this student</button>` : ""}${l.stop ? "" : `<button id="nocall">They asked for no contact</button>`}${boss ? `<button id="wipe" class="bad">Erase this student</button>` : ""}</div></section>`;
+  slots(l);
+  const on = (id, fn) => { const b = $("#" + id, el); if (b) b.onclick = fn; };
+  on("visit", () => { const via = channelFor(l) === "note" ? "whatsapp" : channelFor(l); visit(first(l), via, async (text, at) => { await deliver(l, via, text); await setDue(l, at, "Visit booked"); }); });
+  on("looked", () => app.go("security", { part: "log", lead: l.id })); on("edit", () => edit(l)); on("nojoin", () => app.moveTo(l.id, S.lost));
+  on("nocall", () => app.sure(`Did ${esc(first(l))} ask for no contact?`, `Nobody here can message or call them after this. Only ${esc(first(l))} can start it again, by writing to you.`, "Yes, stop all contact", () => A.api("POST", `/lead/${l.id}/stop`), "Saved. They will be left alone."));
+  on("wipe", () => app.sure(`Erase ${esc(l.name)}?`, "Do this only when the student has asked for it. Their name, number, email and every message are deleted for good. Nobody can bring them back.", "Erase for good", () => A.api("POST", `/lead/${l.id}/erase`), "Erased"));
+  on("past", async () => {
+    const r = await app.act(() => A.api("GET", `/lead/${l.id}/history`)); if (!r) return;
+    const show = (x, v) => (!v ? "nothing" : x.field === "Follow-up" || x.field === "Contact stopped" ? `${day(+v)}, ${clock(+v)}` : v);
+    modal(`<h2>Every change</h2>${r.rows.length ? `<ul class="past">${r.rows.map((x) => `<li><b>${esc(x.field)}</b><span>${x.was === "Hidden" ? "changed (never shown)" : `<s>${esc(show(x, x.was))}</s> to ${esc(show(x, x.now))}`}</span><em>${esc(x.who)}, ${day(x.ts)}, ${clock(x.ts)}</em></li>`).join("")}</ul>` : "<p>Nothing has been changed yet.</p>"}`);
+  });
+  const own = $("#own", el); if (own) own.onchange = () => { own.blur(); app.act(() => A.api("POST", "/assign", { lead: l.id, to: own.value }), `Moved to ${app.staffName(own.value)}`); };
+}
+function edit(l) {
+  const S = app.S, sel = (n, o, v) => `<select name="${n}">${[...new Set([v, ...o])].map((x) => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
+  modal(`<h2>${esc(l.name)}</h2><form class="form"><label>Name<input name="name" required minlength="2" maxlength="60" value="${esc(l.name)}" autocomplete="off"></label><div class="two"><label>Course${sel("course", S.courses, l.course)}</label><label>Language${sel("lang", S.langs, l.lang)}</label></div><label>City<input name="city" maxlength="40" value="${esc(l.city)}" autocomplete="off"></label>
+    ${l.stop ? "" : `<label>New phone number<input name="phone" inputmode="tel" autocomplete="off" placeholder="${l.phone ? "On file, hidden" : "None yet"}"></label><label>New email<input name="email" autocomplete="off" placeholder="${l.email ? "On file, hidden" : "None yet"}"></label><p class="fine">Leave these two empty to keep what we have. You can replace a number, but not see the old one.</p>`}<button class="btn main wide">Save</button><p class="err" role="alert"></p></form>`, (d, close) => {
+    $("form", d).onsubmit = async (e) => { e.preventDefault(); try { await A.api("POST", `/lead/${l.id}/edit`, Object.fromEntries(new FormData(e.target))); close(); toast("Saved"); } catch (x) { x.gate ? (close(), app.trouble(x)) : ($(".err", d).textContent = x.message); } };
+  });
+}
+export const ring = (ch = "call") => { const l = lead(); if (!l || $("#call")?.disabled) return; startCall({ lead: l, channel: ch, line: app.line(), relay: () => A.api("GET", "/ice").then((r) => r.ice, () => []), fail: (t) => toast(t, "bad"), finish: async (r, done) => {
+  if (!(await app.act(() => A.api("POST", `/lead/${l.id}/call`, r), done))) return;
+  count("calls", l.id);
+  if (!app.embedded) outcome(first(l), async (how, note, due) => {
+    await app.act(() => A.api("POST", `/lead/${l.id}/send`, { channel: "note", text: `Call outcome: ${how}${note ? ". " + note : ""}` }), "Saved");
+    if (due) await setDue(l, due, "Follow-up set for tomorrow, 10 am");
+  });
+} }); };
+
+// The keys that work on this page.
+export function key(k) {
+  if (k === "j" || k === "k") { const q = queue(), i = q.findIndex((l) => l.id === open), n = q[i < 0 ? 0 : Math.min(q.length - 1, Math.max(0, i + (k === "j" ? 1 : -1)))]; if (n && n.id !== open) pick(n.id); return true; }
+  if (k === "r") { $("#text")?.focus(); return true; }
+  if (k === "n") { const r = $('[name=ch][value="note"]'); if (r) { r.click(); $("#text").focus(); } return true; }
+  if (k === "c") { ring("call"); return true; }
+}

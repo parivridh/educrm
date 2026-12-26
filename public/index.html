@@ -13,15 +13,17 @@
 <meta name="theme-color" content="#f8f4ef">
 <link rel="icon" href="/icon.svg">
 <link rel="preload" href="/fonts/ui.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
-<link rel="stylesheet" href="/look.css">
-<link rel="stylesheet" href="/quartz.css">
-<link rel="stylesheet" href="/day.css">
-<link rel="stylesheet" href="/story.css">
-  <link rel="stylesheet" href="/picks.css">
-<link rel="stylesheet" href="/plus.css">
-<link rel="stylesheet" href="/fine.css">
-<link rel="stylesheet" href="/crm.css"><link rel="stylesheet" href="/table.css">
+<style>
+@import url("/style.css") layer(old);
+@import url("/look.css") layer(old);
+@import url("/quartz.css") layer(old);
+@import url("/day.css") layer(old);
+@import url("/story.css") layer(old);
+@import url("/picks.css") layer(old);
+@import url("/plus.css") layer(old);
+@import url("/fine.css") layer(old);
+</style>
+<link rel="stylesheet" href="/app.css">
 <script src="/js/theme.js"></script>
 </head>
 <body><div id="app"></div><div id="toasts" role="status" aria-live="polite"></div>

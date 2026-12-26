@@ -56,7 +56,7 @@ async function play(id) {
   phone.className = "phone"; phone.innerHTML = `<iframe id="phone" title="The student's phone" src="/e/${esc(id)}"></iframe><span>Meera’s phone</span>`; stage.append(phone);
   try {
     await say(1, "One college, two screens", "Ananya talks to students. Vikram is her manager. Nothing here is a recording.");
-    await find("left", ".lead", 20000); await find("right", "#hero h2", 20000); await pause(2600);
+    await find("left", ".do", 20000); await find("right", "[data-tab=security]", 20000); await pause(2600);
 
     await say(2, "A student asks a question", "Meera types her number on her own phone. Remember it.");
     phone.classList.add("up"); await pause(700);
@@ -66,17 +66,17 @@ async function play(id) {
     await find("phone", ".stu");
 
     await say(3, "The number is hidden, even from Ananya", "She was picked because she speaks Kannada. She sees who to answer, never the number.");
-    await until("left", ".next", "Meera"); await pause(1500); await press("left", ".next"); await find("left", ".ev"); await pause(3800);
+    await until("left", ".top1", "Meera"); await pause(1500); await press("left", ".top1 .btn"); await find("left", ".ib-ev"); await pause(3800);
 
     await say(4, "One tap to answer", "The app suggests a reply. Ananya checks it, sends it, and it lands on Meera’s phone.");
-    await press("left", "#suggest button"); await pause(900); await press("left", ".composer .send"); await find("phone", ".b.out"); await pause(2200);
+    await press("left", "#suggest button"); await pause(900); await press("left", "#composer .send"); await find("phone", ".b.out"); await pause(2200);
 
     await say(5, "Typing it in the chat does not help", "Meera sends her number herself. Ananya’s screen still will not show it.");
-    await write("phone", "#t", "Thanks! Call me on " + number, 26); await press("phone", "#c .btn.dark"); await until("left", ".ev", "number hidden"); await pause(3000);
+    await write("phone", "#t", "Thanks! Call me on " + number, 26); await press("phone", "#c .btn.dark"); await until("left", ".ib-ev", "number hidden"); await pause(3000);
     phone.classList.remove("up"); ghost.classList.remove("on"); await pause(500);
 
     await say(6, "Then she gets greedy", "Ananya tries to give Meera her own number, half of it in words.");
-    await write("left", "#text", "Message me on one two three four five 67890", 30); await press("left", ".composer .send");
+    await write("left", "#text", "Message me on one two three four five 67890", 30); await press("left", "#composer .send");
     await find("right", ".alarm"); await pause(3600); await press("right", "#ack"); await pause(500);
 
     await say(7, "So she tries to take everything", "One press on Export, and every student would be hers.");
@@ -84,15 +84,15 @@ async function play(id) {
     await say(7, "Her screen locks and empties", "Nothing left the server. Vikram has her name, her computer and the time."); await pause(4600);
 
     await say(8, "Only Vikram can let her back in", "Signing in again does not help her.");
-    await press("right", "#ack"); await pause(700); await press("right", "[data-unlock]"); await find("left", ".lead", 12000); await pause(1800);
+    await press("right", "#ack"); await pause(700); await press("right", "[data-unlock]"); await find("left", ".do", 12000); await pause(1800);
 
     await say(9, "Could someone delete the record?", "Vikram plays the thief, on a copy of the log. He deletes the theft.");
-    const log = await find("right", "#log"); doc("right").querySelector("#view").scrollTo({ top: log.offsetTop - 70, behavior: calm ? "auto" : "smooth" }); await pause(900);
+    await press("right", "[data-tab=security]"); await press("right", ".lt [data-part=log]"); await pause(900);
     await press("right", "#cheat"); await pause(500); await press("right", "[data-how=remove]"); ghost.classList.remove("on"); await until("right", "#cv", "Caught"); await pause(2800);
     (await find("right", ".modal .x")).click();
 
     await say(10, "Do not take our word for it", "Twelve real attacks, sent to this office right now.");
-    doc("right").querySelector("#view").scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" }); await pause(500);
+    await press("right", ".lt [data-part=overview]");
     await press("right", "#drill"); ghost.classList.remove("on"); await find("right", "#dl", 25000); await pause(1500);
     finish(true);
   } catch (e) { if (!(e instanceof Stop)) { console.warn(e.message); finish(true); } }

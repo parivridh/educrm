@@ -1,7 +1,7 @@
 /* The extras. Colours come from variables only, so they follow both themes. */
 .sr,.skip{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .skip:focus{position:fixed;left:12px;top:12px;width:auto;height:auto;clip:auto;z-index:99;background:var(--card);color:var(--ink);padding:10px 16px;border-radius:12px;border:2px solid var(--tq)}
-:focus-visible{outline:3px solid var(--tq)!important;outline-offset:2px}
+:focus-visible:not(.app *,.pal-q){outline:3px solid var(--tq)!important;outline-offset:2px}
 
 /* counsellor list */
 .today{margin:0 12px 4px;font-size:12px;font-weight:600;color:var(--tq2)}.today:empty{display:none}

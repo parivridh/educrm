@@ -5,19 +5,21 @@ const put = (k, v, where = "localStorage") => { try { window[where].setItem(k, v
 
 // Keyed by the words of the heading they sit beside.
 const HELP = {
-  "Pick a student": "Everyone who needs you, the most urgent first. Press a name to open them. The box at the top picks one for you.",
-  "Read and reply": "Calls, WhatsApp, email and chat in one thread. Press a ready reply, check it, then press send.",
-  "Plan the next step": "Choose when to follow up, and mark how close they are to joining.",
+  "Do these next": "Everyone who needs you, the longest wait first. Start at the top and work down.",
+  "Needs you": "Only what a manager has to decide. When this is empty, you are done.",
+  "Your team": "Each counsellor’s students. Press a name to see only theirs.",
+  "Inbox": "Calls, WhatsApp, email and chat in one place. Pick a student, press a ready reply, check it, then press Send.",
+  "Students": "Everyone in one list. Use the tabs or the filters, or tick several students and act on them together.",
+  "Calendar": "Every follow-up you promised. Press a day to see who is due.",
   "People": "Everyone who can sign in. Manage lets you unlock someone or close their account.",
   "Devices": "Only computers on this list can open student data.",
-  "Safety checklist": "A green tick means that protection is on right now.",
-  "Audit log": "Every view and action. Press Check for tampering to prove nobody has changed it.",
-  "Who is carrying what": "Each counsellor’s students. Press a name to see only theirs.",
+  "Safety check": "A tick means that protection is on right now.",
+  "Activity log": "Every view and action. Press Check for tampering to prove nobody has changed it.",
   "Waiting longest": "Students who need an answer. Tick several to move them together.",
   "From enquiry to enrolment": "How many students reach each step.",
   "Where students come from": "Press a town to see what its students want to study.",
   "What this costs a year": "Slide to your number of counsellors.",
-  "Pipeline": "Every student by stage. Drag a card, or press the arrow under it.",
+  "Pipeline": "Every student by stage. Drag a card, or press the arrow on it.",
 };
 function explain(title) {
   modal(`<h2>${esc(title)}</h2><p>${esc(HELP[title])}</p><button class="btn dark wide" data-x>Got it</button>`);
@@ -28,35 +30,35 @@ const button = (title) => {
   return b;
 };
 function sprinkle(root) {
-  for (const h of root.querySelectorAll("h2, h3")) {
+  for (const h of root.querySelectorAll("h1, h2, h3")) {
     if (h.querySelector(".tip")) continue;
     const words = [...h.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
     const title = Object.keys(HELP).find((k) => words.startsWith(k));
     if (title) h.append(button(title));
   }
-  const tools = root.querySelector(".boardtools");
-  if (tools && !tools.querySelector(".tip")) tools.append(button("Pipeline"));
 }
 // Screens are redrawn often, so the buttons are put back whenever that happens.
 export function helpers(view) {
   if (window.top !== window) return;
-  sprinkle(view);
-  new MutationObserver(() => sprinkle(view)).observe(view, { childList: true, subtree: true });
+  const page = view.parentElement; sprinkle(page);
+  new MutationObserver(() => sprinkle(page)).observe(view, { childList: true, subtree: true });
 }
 
 // The tour: one bright box at a time, with two lines about it.
 const STEPS = [
-  [".v-students .list", "My students", "Everyone who needs you, most urgent first."],
-  [".v-students .thread", "Activity", "Every channel in one place. Press a ready reply, then send."],
-  [".v-students .tabs", "Next step", "The second tab is where you choose when to follow up. The arrows above show how close they are to joining."],
-  ["[data-tab=board]", "Pipeline", "All your students by stage."],
+  [".hm-do", "Do these next", "Everyone who needs you, the longest wait first. Press Reply and you are in the chat."],
+  [".hm .tl", "Today in four numbers", "Press one to see those students."],
+  [".hm-need", "Needs you", "Only what a manager has to decide."],
+  ["[data-tab=inbox]", "Inbox", "Calls, WhatsApp, email and chat, all in one place."],
+  ["[data-tab=students]", "Students", "Everyone in one list. Filter it, or tick several and act on them together."],
+  ["[data-tab=pipeline]", "Pipeline", "How close each student is to joining. Drag a card to move it."],
+  ["[data-tab=security]", "Security", "Who can get in, and everything anyone has done."],
   ["#exp", "Export is a trap", "Press it and your screen locks. Your manager is told."],
-  ["#who", "You", "Bigger text, shortcuts and sign out live here."],
+  ["#who", "You", "Day or Night, bigger text, shortcuts and sign out."],
 ];
 export function tour() {
   if (window.top !== window) return;
   const seen = (sel) => { const e = $(sel); return e && e.getClientRects().length ? e : null; };
-  $(".v-students .lead")?.click();
   const d = document.createElement("dialog"); d.className = "coach"; d.innerHTML = `<div class="spot"></div><div class="say"></div>`; document.body.append(d);
   let n = 0, list = [];
   const end = () => { removeEventListener("resize", draw); d.close(); d.remove(); };

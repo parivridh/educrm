@@ -6,9 +6,9 @@ const go = (el, frames, o) => (calm ? null : el.animate(frames, { easing: OUT, f
 // Re-draws a list, then glides kept items to their new place and flags new ones.
 export function flip(root, selector, render, first = false) {
   const before = new Map($$(selector, root).map((e) => [e.dataset.id, e.getBoundingClientRect()]));
-  const tops = $$("#rows,.cards", root).map((e) => e.scrollTop);
+  const tops = $$("#rows,.pl-cards", root).map((e) => e.scrollTop);
   render();
-  $$("#rows,.cards", root).forEach((e, i) => (e.scrollTop = tops[i] || 0));
+  $$("#rows,.pl-cards", root).forEach((e, i) => (e.scrollTop = tops[i] || 0));
   if (calm) return;
   $$(selector, root).forEach((e, i) => {
     const b = before.get(e.dataset.id), n = e.getBoundingClientRect();

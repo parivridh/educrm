@@ -3,12 +3,12 @@
 :root{--edge:#8b87f0;--soft:#c7d2fe;--inkfill:#17153a;--cream:#fff}
 :root[data-theme=quartz]{--edge:#4f46e5}
 :is(.btn,.tool,.who,.theme,.qtabs button,.chips button,.chipsrow button,.quick button,.only button,.jumps button,.bigger,.bar nav button,.adv,.heat,.chip,.ticket,.ht,.ht figcaption,input,select,textarea,.modal,.lead,.board section,.board .card,.road .stop,.door,.boxes input,.three li,.bignums li,.swap li,.faq,.dare li,.gates span,.hr-bills li,.st-card,.st-card img,.st-desk,.st-row,.st-msg,.door .people span,#next button):not(.alarm *,.locked *){border-radius:3px!important}
-.btn:not(.alarm *,.locked *,.quiet){text-transform:uppercase;letter-spacing:.11em;font-size:12px!important;font-weight:700}
-.btn.big:not(.alarm *){font-size:13px!important}
-.btn:is(.main,.dark):not(.alarm *,.locked *){background:#eef0fa!important;color:#12112b!important;border:0!important;box-shadow:0 12px 24px -18px #000!important}
-:root[data-theme=quartz] .btn:is(.main,.dark):not(.alarm *,.locked *){background:var(--inkfill)!important;color:var(--cream)!important;box-shadow:0 12px 24px -16px var(--inkfill)!important}
-.btn.line:not(.alarm *,.locked *){background:transparent!important;border:1px solid var(--edge)!important;box-shadow:none!important}
-.btn.line:not(.alarm *,.locked *):hover{background:#8b87f022!important}
+.btn:not(.alarm *,.locked *,.quiet,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){text-transform:uppercase;letter-spacing:.11em;font-size:12px!important;font-weight:700}
+.btn.big:not(.alarm *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){font-size:13px!important}
+.btn:is(.main,.dark):not(.alarm *,.locked *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){background:#eef0fa!important;color:#12112b!important;border:0!important;box-shadow:0 12px 24px -18px #000!important}
+:root[data-theme=quartz] .btn:is(.main,.dark):not(.alarm *,.locked *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){background:var(--inkfill)!important;color:var(--cream)!important;box-shadow:0 12px 24px -16px var(--inkfill)!important}
+.btn.line:not(.alarm *,.locked *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){background:transparent!important;border:1px solid var(--edge)!important;box-shadow:none!important}
+.btn.line:not(.alarm *,.locked *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *):hover{background:#8b87f022!important}
 .btn:is(.main,.dark):hover{filter:brightness(1.12)}
 :is(.bar nav button,.qtabs button)[aria-current=page],.qtabs button[aria-pressed=true],.qtabs button.on{background:var(--inkfill)!important;color:var(--cream)!important;box-shadow:inset 0 -2px 0 var(--edge)!important}
 .jumps button:hover{background:transparent!important;box-shadow:inset 0 -2px 0 var(--edge)}

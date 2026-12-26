@@ -16,10 +16,23 @@ const P = {
   system: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', search: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.500L20 20"/>',
+  home: '<path d="M4 11l8-7 8 7v8.500a1 1 0 0 1-1 1h-4.500V15h-5v5.500H5a1 1 0 0 1-1-1z"/>',
+  inbox: '<path d="M4 13l2.500-8h11L20 13v6H4z"/><path d="M4 13h4.500l1 2.500h5l1-2.500H20"/>',
+  people: '<circle cx="9" cy="8" r="3.500"/><path d="M3 19.500c.5-3.500 2.800-5.500 6-5.500s5.500 2 6 5.500M15.500 5a3.500 3.500 0 0 1 0 6.500M17.500 14.500c2 .7 3.200 2.500 3.500 5"/>',
+  calendar: '<rect x="4" y="5.500" width="16" height="14.500" rx="1.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>',
+  pipeline: '<path d="M5 4.500h3.500v15H5zM10.300 4.500h3.500v10h-3.500zM15.600 4.500h3.500V11h-3.500z"/>',
+  chart: '<path d="M4 20h16M7 16.500V11M12 16.500V5.500M17 16.500V8.500"/>',
+  file: '<path d="M6 3.500h8l4 4v13H6z"/><path d="M14 3.500v4h4"/>',
+  clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
+  check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>',
+  moon: '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>',
   play: '<path d="M8 5.500v13l10.5-6.500z"/>',
   shield: '<path d="M12 3l7.5 3v5.500c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.500V6z"/>', down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', up: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>', send: '<path d="M4 12l16-7-6 15-3-6z"/>', plus: '<path d="M12 5v14M5 12h14"/>',
 };
 export const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ""}</svg>`;
+// How a student first reached us, in words.
+export const cameBy = (source) => CH[source] || (source === "import" ? "Old list" : source);
 export const CH = { whatsapp: "WhatsApp", sms: "SMS", email: "Email", call: "Call", chat: "Web chat", video: "Video", walkin: "Walk-in", form: "Enquiry form", note: "Note", system: "Update" };
 
 export function ago(ts, now = Date.now()) {

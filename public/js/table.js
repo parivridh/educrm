@@ -1,31 +1,35 @@
 // The all-students table: views, filters, columns and bulk actions. No export, on purpose.
-import { $, $$, esc, ago, day, clock, toast, modal } from "./ui.js";
+import { $, esc, icon, ago, day, clock, until, cameBy, toast, modal } from "./ui.js";
 import * as A from "./api.js";
-import { score, isLate, dueToday, followUps, SAVED, fill } from "./insights.js";
+import { score, isLate, waitLevel, dueToday, noNext, followUps, SAVED, fill } from "./insights.js";
+import { avatar, waited } from "./today.js";
 
 const keep = (k, d) => { try { return JSON.parse(localStorage.getItem("tb-" + k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem("tb-" + k, JSON.stringify(v)); } catch { /* private window */ } };
 const blank = () => ({ q: "", stage: "", course: "", source: "", owner: "", rules: [], any: false, view: "All students" });
-let S, open, f = blank(), sort = ["touched", -1], page = 0, picked = new Set(), shown = [], panel = "";
+let S, app, f = blank(), sort = ["touched", -1], page = 0, picked = new Set(), shown = [], panel = "";
+// Another page asks for a view or a stage, such as { view: "Overdue" } or { stage: "Applied" }.
+export const show = (how) => { if (how.view || how.stage) f = { ...blank(), ...how }; page = 0; panel = ""; };
 
 const owner = (l) => S.staff.find((s) => s.id === l.owner)?.name || "Nobody";
 const pts = (l) => score(l, S.stages).points;
 const COLS = [
-  ["stage", "Stage", (l) => `<span class="pill s${S.stages.indexOf(l.stage)}">${esc(l.stage)}</span>`, (l) => S.stages.indexOf(l.stage)],
-  ["score", "Score", (l) => { const h = score(l, S.stages); return `<span class="meter ${h.label.toLowerCase()}" title="${esc(h.why.join(", "))}"><i style="width:${h.points}%"></i></span><b>${h.points}</b>`; }, pts],
-  ["rank", "Strength", (l, rank) => `Top ${rank.get(l.id)}%`, pts],
+  ["stage", "Stage", (l) => `<span class="stg"><i class="sd s${S.stages.indexOf(l.stage)}"></i>${esc(l.stage)}</span>`, (l) => S.stages.indexOf(l.stage)],
+  ["score", "Chance", (l) => { const h = score(l, S.stages); return `<span class="heat1 ${h.label.toLowerCase()}" title="${esc(h.why.join(", "))}">${h.label}</span>${h.points}`; }, pts],
+  ["rank", "Rank", (l, rank) => `Top ${rank.get(l.id)}%`, pts],
   ["course", "Course", (l) => esc(l.course), (l) => l.course],
-  ["source", "Source", (l) => esc(l.source), (l) => l.source],
-  ["city", "City", (l) => esc(l.city || "—"), (l) => l.city || ""],
+  ["source", "Came by", (l) => esc(cameBy(l.source)), (l) => l.source],
+  ["city", "City", (l) => esc(l.city || "–"), (l) => l.city || ""],
   ["owner", "Counsellor", (l) => esc(owner(l)), owner],
-  ["touched", "Last activity", (l) => (l.touched ? ago(l.touched) : "—"), (l) => l.touched || 0],
+  ["touched", "Last activity", (l) => (l.wait ? `<span class="tag ${waitLevel(l.wait)}">Waiting ${waited(l.wait).toLowerCase()}</span>` : l.touched ? ago(l.touched) : "–"), (l) => l.touched || 0],
   ["created", "Added", (l) => day(l.created), (l) => l.created],
-  ["due", "Follow-up", (l) => (l.due ? `<span class="${isLate(l) ? "late" : ""}">${day(l.due)}, ${clock(l.due)}</span>` : "—"), (l) => l.due || 9e15],
+  ["due", "Follow-up", (l) => (!l.due ? "–" : isLate(l) ? `<span class="bad">${until(l.due).replace(" late", " overdue")}</span>` : `${day(l.due)}, ${clock(l.due)}`), (l) => l.due || 9e15],
 ];
 let cols = keep("cols", ["stage", "score", "course", "source", "owner", "touched", "due"]);
 let per = keep("per", 25);
-const FIELDS = [["name", "Name", (l) => l.name], ["roll", "Roll number", (l) => l.roll], ["stage", "Stage", (l) => l.stage], ["course", "Course", (l) => l.course], ["source", "Source", (l) => l.source], ["city", "City", (l) => l.city || ""], ["lang", "Language", (l) => l.lang], ["owner", "Counsellor", owner], ["heat", "Hot, warm or cold", (l) => score(l, S.stages).label]];
-const VIEWS = { "All students": () => true, Untouched: (l) => l.stage === "New", Hot: (l) => score(l, S.stages).label === "Hot", "Due today": (l) => dueToday(l), Late: (l) => isLate(l) };
+const FIELDS = [["name", "Name", (l) => l.name], ["roll", "Roll number", (l) => l.roll], ["stage", "Stage", (l) => l.stage], ["course", "Course", (l) => l.course], ["source", "Came by", (l) => cameBy(l.source)], ["city", "City", (l) => l.city || ""], ["lang", "Language", (l) => l.lang], ["owner", "Counsellor", owner], ["heat", "Hot, warm or cold", (l) => score(l, S.stages).label]];
+const live = (l) => l.stage !== "Enrolled" && l.stage !== S.lost;
+const VIEWS = { "All students": () => true, Waiting: (l) => live(l) && !!l.wait, Overdue: (l) => live(l) && isLate(l), "Due today": (l) => live(l) && dueToday(l), Hot: (l) => live(l) && score(l, S.stages).label === "Hot", "Not contacted yet": (l) => l.stage === "New", "No next step": (l) => noNext(l, S.lost) };
 
 const test = (l, [field, op, val]) => {
   if (!val) return true;
@@ -34,20 +38,22 @@ const test = (l, [field, op, val]) => {
 };
 function rows() {
   const mine = keep("views", {}), q = f.q.toLowerCase();
-  const base = VIEWS[f.view] || (() => true), live = f.rules.filter((r) => r[2]);
+  const base = VIEWS[f.view] || (() => true), rules = f.rules.filter((r) => r[2]);
   const get = COLS.find((c) => c[0] === sort[0])?.[3] || ((l) => l.name);
   if (!VIEWS[f.view] && !mine[f.view]) f.view = "All students";
   return S.leads.filter((l) => base(l) && (!q || `${l.name} ${l.roll} ${l.course} ${l.city}`.toLowerCase().includes(q))
     && (!f.stage || l.stage === f.stage) && (!f.course || l.course === f.course) && (!f.source || l.source === f.source) && (!f.owner || l.owner === f.owner)
-    && (!live.length || (f.any ? live.some((r) => test(l, r)) : live.every((r) => test(l, r)))))
+    && (!rules.length || (f.any ? rules.some((r) => test(l, r)) : rules.every((r) => test(l, r)))))
     .sort((a, b) => { const x = get(a), y = get(b); return (x > y ? 1 : x < y ? -1 : 0) * sort[1]; });
 }
 
+const arrow = (k) => (sort[0] === k ? (sort[1] > 0 ? " ↑" : " ↓") : "");
 const opts = (list, now, all) => `<option value="">${all}</option>` + list.map(([v, n]) => `<option value="${esc(v)}" ${v === now ? "selected" : ""}>${esc(n)}</option>`).join("");
+const pairs = (get, name = (v) => v) => [...new Set(S.leads.map(get).filter(Boolean))].map((v) => [v, name(v)]).sort((a, b) => (a[1] > b[1] ? 1 : -1));
 const uniq = (get) => [...new Set(S.leads.map(get).filter(Boolean))].sort().map((v) => [v, v]);
 
-export function drawTable(host, state, onOpen) {
-  S = state; open = onOpen;
+export function drawTable(host, state, tools) {
+  S = state; app = tools;
   if (!$(".tbl", host)) { host.innerHTML = `<div class="tbl"></div>`; page = 0; }
   const boss = S.me.role !== "counsellor", mine = keep("views", {});
   const all = rows(), pages = Math.max(1, Math.ceil(all.length / per)); page = Math.min(page, pages - 1);
@@ -57,37 +63,32 @@ export function drawTable(host, state, onOpen) {
   const use = COLS.filter((c) => cols.includes(c[0]) && (boss || c[0] !== "owner"));
   const at = document.activeElement?.dataset?.k, caret = at ? document.activeElement.selectionStart : null;
   $(".tbl", host).innerHTML = `
-    <div class="tb-views">${[...Object.keys(VIEWS), ...Object.keys(mine)].map((v) => `<button data-view="${esc(v)}" aria-pressed="${v === f.view}">${esc(v)} <em>${VIEWS[v] ? S.leads.filter(VIEWS[v]).length : ""}</em></button>`).join("")}</div>
-    <div class="tb-bar">
-      <input type="search" data-k="q" placeholder="Search name, roll number, course, city" value="${esc(f.q)}" aria-label="Search students">
-      <select data-k="stage" aria-label="Stage">${opts(uniq((l) => l.stage), f.stage, "Any stage")}</select>
-      <select data-k="course" aria-label="Course">${opts(uniq((l) => l.course), f.course, "Any course")}</select>
-      <select data-k="source" aria-label="Source">${opts(uniq((l) => l.source), f.source, "Any source")}</select>
-      ${boss ? `<select data-k="owner" aria-label="Counsellor">${opts(S.staff.filter((s) => s.role === "counsellor").map((s) => [s.id, s.name]), f.owner, "Anyone")}</select>` : ""}
-      <button class="btn line" data-do="filters" aria-expanded="${panel === "filters"}">Filters${f.rules.length ? ` (${f.rules.length})` : ""}</button>
-      <button class="btn line" data-do="cols" aria-expanded="${panel === "cols"}">Columns</button>
-      <button class="btn line" data-do="save">Save view</button>
-      ${mine[f.view] ? `<button class="btn line" data-do="drop">Delete view</button>` : ""}
-    </div>
-    ${panel === "cols" ? `<div class="tb-panel">${COLS.filter((c) => boss || c[0] !== "owner").map((c) => `<label><input type="checkbox" data-col="${c[0]}" ${cols.includes(c[0]) ? "checked" : ""}> ${c[1]}</label>`).join("")}</div>` : ""}
-    ${panel === "filters" ? `<div class="tb-panel rules">${f.rules.map((r, i) => `<div><select data-rule="${i}" data-part="0" aria-label="Field">${FIELDS.map((x) => `<option value="${x[0]}" ${x[0] === r[0] ? "selected" : ""}>${x[1]}</option>`).join("")}</select><select data-rule="${i}" data-part="1" aria-label="Test">${[["is", "is"], ["not", "is not"], ["has", "contains"]].map(([v, n]) => `<option value="${v}" ${v === r[1] ? "selected" : ""}>${n}</option>`).join("")}</select><input data-rule="${i}" data-part="2" data-k="rule${i}" list="vals${i}" value="${esc(r[2])}" aria-label="Value"><datalist id="vals${i}">${uniq(FIELDS.find((x) => x[0] === r[0])[2]).map(([v]) => `<option value="${esc(v)}">`).join("")}</datalist><button class="btn line" data-cut="${i}" aria-label="Remove condition">✕</button></div>`).join("")}
-      <div><button class="btn line" data-do="add">Add condition</button><select data-k="any" aria-label="Match"><option value="">Match all</option><option value="1" ${f.any ? "selected" : ""}>Match any</option></select><button class="btn line" data-do="clear">Clear</button></div></div>` : ""}
-    ${picked.size ? `<div class="tb-bulk"><b>${picked.size} ticked</b>
-      <select data-bulk="stage" aria-label="Change stage">${opts(S.stages.map((s) => [s, s]), "", "Change stage…")}</select>
-      <select data-bulk="due" aria-label="Set follow-up">${opts(followUps().map(([k, t]) => [String(t), k]), "", "Set follow-up…")}</select>
+    <nav class="lt" aria-label="Views">${[...Object.keys(VIEWS), ...Object.keys(mine)].map((v) => `<button data-view="${esc(v)}" aria-pressed="${v === f.view}">${esc(v)}<em>${VIEWS[v] ? S.leads.filter(VIEWS[v]).length : ""}</em></button>`).join("")}</nav>
+    ${picked.size ? `<div class="tools1 tb-bulk"><b>${picked.size} ticked</b>
+      <button class="btn main" data-do="send">Send a message</button>
+      <select data-bulk="stage" aria-label="Move to a stage">${opts(S.stages.map((s) => [s, s]), "", "Move to…")}</select>
+      <select data-bulk="due" aria-label="Set a follow-up">${opts(followUps().map(([k, t]) => [String(t), k]), "", "Follow up…")}</select>
       ${boss ? `<select data-bulk="owner" aria-label="Give to">${opts(S.staff.filter((s) => s.role === "counsellor").map((s) => [s.id, s.name]), "", "Give to…")}</select>` : ""}
-      <button class="btn main" data-do="send">Send message</button><button class="btn line" data-do="none">Untick all</button></div>` : ""}
-    <div class="tb-wrap"><table><thead><tr><th><input type="checkbox" data-do="all" aria-label="Tick this page" ${shown.length && shown.every((l) => picked.has(l.id)) ? "checked" : ""}></th><th><button data-sort="name">Student</button></th>${use.map((c) => `<th><button data-sort="${c[0]}">${c[1]}${sort[0] === c[0] ? (sort[1] > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}</tr></thead>
-    <tbody>${shown.map((l) => `<tr class="${l.stage === "New" ? "untouched" : ""}"><td><input type="checkbox" data-tick="${l.id}" aria-label="Tick ${esc(l.name)}" ${picked.has(l.id) ? "checked" : ""}></td><td><button class="nm" data-open="${l.id}"><b>${esc(l.name)}</b><small>${esc(l.roll)}</small></button></td>${use.map((c) => `<td>${c[2](l, rank)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${use.length + 2}" class="none">Nobody matches. Clear a filter to see more.</td></tr>`}</tbody></table></div>
-    <div class="tb-foot"><span>${all.length} students. Red edge means nobody has touched them yet. There is no download button, on purpose.</span>
-      <label>Rows <select data-k="per">${[10, 25, 50, 100].map((n) => `<option ${n === per ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-      <button class="btn line" data-do="prev" ${page ? "" : "disabled"}>Back</button><span>${page + 1} / ${pages}</span><button class="btn line" data-do="next" ${page < pages - 1 ? "" : "disabled"}>Next</button></div>`;
+      <button class="btn line" data-do="none">Untick all</button></div>`
+    : `<div class="tools1"><label class="field1">${icon("search")}<input type="search" data-k="q" placeholder="Filter by name, roll number, course or city" value="${esc(f.q)}" aria-label="Filter students"></label>
+      <select data-k="stage" aria-label="Stage">${opts(S.stages.concat(S.lost).map((s) => [s, s]), f.stage, "Any stage")}</select>
+      <select data-k="course" aria-label="Course">${opts(uniq((l) => l.course), f.course, "Any course")}</select>
+      ${boss ? `<select data-k="owner" aria-label="Counsellor">${opts(S.staff.filter((s) => s.role === "counsellor").map((s) => [s.id, s.name]), f.owner, "Any counsellor")}</select>` : `<select data-k="source" aria-label="Came by">${opts(pairs((l) => l.source, cameBy), f.source, "Came by any way")}</select>`}
+      <button class="btn line" data-do="filters" aria-expanded="${panel === "filters"}">More filters${f.rules.length ? ` (${f.rules.length})` : ""}</button>
+      <button class="btn line" data-do="cols" aria-expanded="${panel === "cols"}">Columns</button></div>`}
+    ${panel === "cols" ? `<div class="tb-panel"><p>Show these columns</p>${COLS.filter((c) => boss || c[0] !== "owner").map((c) => `<label><input type="checkbox" data-col="${c[0]}" ${cols.includes(c[0]) ? "checked" : ""}>${c[1]}</label>`).join("")}</div>` : ""}
+    ${panel === "filters" ? `<div class="tb-panel rules"><p>Show students where <select data-k="any" aria-label="Match"><option value="">all</option><option value="1" ${f.any ? "selected" : ""}>any</option></select> of these fit</p>${f.rules.map((r, i) => `<div><select data-rule="${i}" data-part="0" aria-label="Field">${FIELDS.map((x) => `<option value="${x[0]}" ${x[0] === r[0] ? "selected" : ""}>${x[1]}</option>`).join("")}</select><select data-rule="${i}" data-part="1" aria-label="Test">${[["is", "is"], ["not", "is not"], ["has", "contains"]].map(([v, n]) => `<option value="${v}" ${v === r[1] ? "selected" : ""}>${n}</option>`).join("")}</select><input data-rule="${i}" data-part="2" data-k="rule${i}" list="vals${i}" value="${esc(r[2])}" placeholder="Type or choose" aria-label="Value"><datalist id="vals${i}">${uniq(FIELDS.find((x) => x[0] === r[0])[2]).map(([v]) => `<option value="${esc(v)}">`).join("")}</datalist><button class="btn line" data-cut="${i}" aria-label="Remove this line">✕</button></div>`).join("")}
+      <div><button class="btn line" data-do="add">Add a line</button><button class="btn line" data-do="save">Save as a view</button><button class="btn line" data-do="clear">Clear all</button></div></div>` : ""}
+    <div class="scroll"><table><thead><tr><th><input type="checkbox" data-do="all" aria-label="Tick this page" ${shown.length && shown.every((l) => picked.has(l.id)) ? "checked" : ""}></th><th><button data-sort="name">Student${arrow("name")}</button></th>${use.map((c) => `<th><button data-sort="${c[0]}">${c[1]}${arrow(c[0])}</button></th>`).join("")}</tr></thead>
+    <tbody>${shown.map((l) => `<tr data-open="${l.id}" class="${picked.has(l.id) ? "on" : ""}"><td><input type="checkbox" data-tick="${l.id}" aria-label="Tick ${esc(l.name)}" ${picked.has(l.id) ? "checked" : ""}></td><td><button class="person" data-open="${l.id}">${avatar(l.name)}<span><b>${esc(l.name)}</b><em>${esc(l.roll)}</em></span></button></td>${use.map((c) => `<td>${c[2](l, rank)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${use.length + 2}" class="none">Nobody fits. Clear a filter to see more.</td></tr>`}</tbody></table></div>
+    <footer class="tb-foot"><span>${all.length} student${all.length === 1 ? "" : "s"}${mine[f.view] ? `. <button data-do="drop">Delete this view</button>` : ""}</span><label>Show <select data-k="per" aria-label="Rows on a page">${[10, 25, 50, 100].map((n) => `<option ${n === per ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      ${pages > 1 ? `<button class="btn line" data-do="prev" ${page ? "" : "disabled"}>Back</button><span>${page + 1} of ${pages}</span><button class="btn line" data-do="next" ${page < pages - 1 ? "" : "disabled"}>Next</button>` : ""}</footer>`;
   if (at) { const e = $(`[data-k="${at}"]`, host); e?.focus(); if (caret != null) e?.setSelectionRange?.(caret, caret); }
   wire(host);
 }
 
 function wire(host) {
-  const again = () => drawTable(host, S, open), root = $(".tbl", host);
+  const again = () => drawTable(host, S, app), root = $(".tbl", host);
   root.oninput = (e) => {
     const d = e.target.dataset, v = e.target.value;
     if (d.k === "q") { f.q = v; page = 0; again(); }
@@ -107,9 +108,10 @@ function wire(host) {
     again();
   };
   root.onclick = (e) => {
-    const b = e.target.closest("button"); if (!b) return;
+    const b = e.target.closest("button"), line = !b && !e.target.closest("input,select,label") && e.target.closest("tr[data-open]");
+    if (line || b?.dataset.open) return app.pick((line || b).dataset.open);
+    if (!b) return;
     const d = b.dataset;
-    if (d.open) return open(d.open);
     if (d.view) { const m = keep("views", {})[d.view]; f = m ? { ...blank(), ...m, view: d.view } : { ...blank(), view: d.view }; page = 0; }
     else if (d.sort) sort = [d.sort, sort[0] === d.sort ? -sort[1] : 1];
     else if (d.cut) f.rules.splice(+d.cut, 1);
@@ -147,8 +149,8 @@ async function bulk(kind, v, label, again) {
 function compose(again) {
   const list = S.leads.filter((l) => picked.has(l.id)), can = list.filter((l) => !l.stop);
   if (!can.length) return toast("Everyone ticked has asked not to be contacted.", "bad");
-  modal(`<h2>Message ${can.length} students</h2><p>${list.length - can.length ? `${list.length - can.length} asked us to stop, so they are skipped.` : "Nobody ticked has asked us to stop."}</p>
-    <form class="form"><label>Template<select name="t">${SAVED.map(([k], i) => `<option value="${i}">${esc(k)}</option>`).join("")}</select></label>
+  modal(`<h2>Message ${can.length} student${can.length === 1 ? "" : "s"}</h2><p>${list.length - can.length ? `${list.length - can.length} asked us to stop, so they are skipped.` : "Nobody ticked has asked us to stop."}</p>
+    <form class="form"><label>Start from<select name="t">${SAVED.map(([k], i) => `<option value="${i}">${esc(k[0].toUpperCase() + k.slice(1))}</option>`).join("")}</select></label>
     <label>Send by<select name="ch"><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option><option value="email">Email</option></select></label>
     <label>Message<textarea name="m" rows="4" required maxlength="900">${esc(SAVED[0][1])}</textarea></label><p class="peek"></p>
     <button class="btn main">Send to ${can.length}</button></form>`, (dlg, close) => {

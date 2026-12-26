@@ -1,0 +1,54 @@
+// Reports, on short pages of their own: how it is going, where students come from, the team, and the cost.
+import { $, $$, esc, CH, cameBy } from "./ui.js";
+import { enter } from "./anim.js";
+import { pins } from "./pins.js";
+import { isLate } from "./insights.js";
+import * as B from "./boss.js";
+
+let part = "overview";
+export const start = () => (part = "overview");
+const box = (title, sub, body, cls = "") => `<section class="bx ${cls}"><header><h2>${title}</h2>${sub ? `<span>${sub}</span>` : ""}</header>${body}</section>`;
+const column = (list, label) => { const top = Math.max(1, ...list.map((x) => x[1])); return `<div class="cl" role="img" aria-label="${label}">${list.map(([name, v, full]) => `<div title="${full || name}: ${v}"><b>${v || ""}</b><i style="height:${(v / top) * 100}%"></i><em>${name}</em></div>`).join("")}</div>`; };
+const middle = (list) => (list.length ? [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] : null);
+
+export function drawReports(host, S, app, first) {
+  const parts = [["overview", "Overview"], ["where", "Where from"], ["team", "Team"], ...(S.me.role === "manager" ? [["cost", "Cost"]] : [])];
+  if ($("input:active", host)) return;
+  if ($(".rp", host)?.dataset.part !== part) host.innerHTML = `<div class="rp" data-part="${part}"><nav class="lt" aria-label="Reports">${parts.map(([k, n]) => `<button data-part="${k}" aria-current="${k === part ? "page" : "false"}">${n}</button>`).join("")}</nav><div class="rp-in"></div></div>`, (first = true);
+  $$(".lt button", host).forEach((b) => (b.onclick = () => { part = b.dataset.part; app.redraw(); host.scrollTop = 0; }));
+  const el = $(".rp-in", host), seats = +($("#money input")?.value || Math.max(20, S.staff.filter((s) => s.role === "counsellor").length));
+  ({ overview, where, team, cost })[part](el, S, B.stats(app.redraw), seats);
+  if (first) enter($$(":scope > *", el), { y: 10, step: 40 });
+}
+
+function overview(el, S, st) {
+  const n = S.leads.length, reach = S.stages.map((s, i) => (i ? S.leads.filter((l) => S.stages.indexOf(l.stage) >= i).length : n)), lost = S.leads.filter((l) => l.stage === S.lost);
+  const why = S.reasons.map((r) => [r, lost.filter((l) => l.lost === r).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]), won = reach.at(-1), wait = S.leads.filter((l) => l.wait).length;
+  const day = (i) => new Date(Date.now() - (13 - i) * 864e5);
+  el.innerHTML = `<div class="tl flat">${[["Students", n, `${lost.length} not joining`], ["Enrolled", won, `${n ? Math.round((won / n) * 100) : 0}% of all enquiries`], ["First reply", st ? B.span(middle(Object.values(st.reply))) : "…", "the usual wait for a first answer"], ["Waiting now", wait, "for a reply"]].map(([k, v, t]) => `<div><span>${k}</span><b>${v}</b><em>${t}</em></div>`).join("")}</div>
+    ${box("From enquiry to enrolment", "How many students got this far", B.bars(S.stages.map((s, i) => [s === "New" ? "Enquired" : s, reach[i] / Math.max(1, n), `${reach[i]} <small>${n ? Math.round((reach[i] / n) * 100) : 0}%</small>`, `s${i}`])))}
+    ${box("New enquiries", "Last 14 days", st ? column(st.days.map((v, i) => [String(day(i).getDate()), v, day(i).toLocaleDateString("en-IN", { day: "numeric", month: "short" })]), "New enquiries each day") : `<p class="fine">Counting…</p>`)}
+    ${why.length ? box("Why students are lost", "", B.bars(why.map(([r, k]) => [r, k / why[0][1], k, "dim"]))) : ""}`;
+}
+function where(el, S) {
+  const src = {}, course = {};
+  for (const l of S.leads) { const k = cameBy(l.source); src[k] = (src[k] || 0) + 1; const c = (course[l.course] ||= [0, 0]); c[0]++; if (l.stage === "Enrolled") c[1]++; }
+  const list = Object.entries(src).sort((a, b) => b[1] - a[1]);
+  el.innerHTML = box("Where students come from", "Press a town to see what its students want to study", `<div id="pins"></div>`, "wide") + box("How they first reached us", "", B.bars(list.map(([k, v]) => [k, v / list[0][1], v])))
+    + box("Courses", "Enrolled, out of everyone who asked", B.bars(Object.entries(course).sort((a, b) => b[1][0] - a[1][0]).map(([k, [all, won]]) => [k, won / all, `${won} of ${all}`, "good"])));
+  pins($("#pins"), S.leads, S.staff);
+}
+function team(el, S, st) {
+  const cs = S.staff.filter((s) => s.role === "counsellor"), sum = {}, slow = Math.max(1, ...cs.map((c) => st?.reply[c.id] || 0));
+  for (const l of S.leads) for (const [c, k] of Object.entries(l.n)) if (c !== "note" && c !== "system") sum[c] = (sum[c] || 0) + k;
+  const chans = Object.entries(sum).sort((a, b) => b[1] - a[1]), hours = st ? st.hours.map((v, h) => [h % 3 ? "" : `${h % 12 || 12}${h < 12 ? "am" : "pm"}`, v, `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`]).slice(7, 23) : [];
+  el.innerHTML = box("Counsellors", "", `<div class="scroll"><table><thead><tr><th>Name</th><th>Students</th><th>Applied</th><th>Enrolled</th><th>Overdue follow-ups</th><th>Uses most</th></tr></thead><tbody>${cs.map((c) => { const m = S.leads.filter((l) => l.owner === c.id), late = m.filter((l) => isLate(l)).length, most = Object.entries(st?.used[c.id] || {}).sort((a, b) => b[1] - a[1])[0]; return `<tr><td><b>${esc(c.name)}</b></td><td>${m.length}</td><td>${m.filter((l) => l.stage === "Applied").length}</td><td>${m.filter((l) => l.stage === "Enrolled").length}</td><td class="${late ? "bad" : ""}">${late}</td><td>${most ? `${CH[most[0]]}, ${most[1]} sent` : "–"}</td></tr>`; }).join("")}</tbody></table></div>`, "wide")
+    + box("How fast they reply", "The usual wait for a first answer", st ? B.bars(cs.map((c) => [c.name, (st.reply[c.id] || 0) / slow, B.span(st.reply[c.id])])) : `<p class="fine">Counting…</p>`)
+    + box("Messages and calls", "By channel", B.bars(chans.map(([c, k]) => [CH[c], k / chans[0][1], k])))
+    + box("When students write in", "Have people on when the bars are tall. India time", st ? column(hours, "Messages from students by hour of the day") : `<p class="fine">Counting…</p>`, "wide");
+}
+function cost(el, S, st, seats) {
+  el.innerHTML = box("What this costs a year", "Slide to your number of counsellors", `<div id="money"></div>`, "wide")
+    + box("Hosting bill today: ₹0", "The free plan stops at its limit. It never sends a bill", B.bars([["Requests", S.use.req, 1e5], ["Database reads", S.use.read, 5e6], ["Database writes", S.use.written, 1e5], ...(S.ai ? [["AI summaries", S.use.ai || 0, 1e4]] : [])].map(([k, v, m]) => [k, v / m, `${((v / m) * 100).toFixed(2)}%`, "good"])), "wide");
+  B.money($("#money"), seats);
+}

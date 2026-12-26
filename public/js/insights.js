@@ -44,7 +44,7 @@ export function whatsappWindow(thread, now = Date.now()) {
   const last = [...thread].reverse().find((e) => e.ch === "whatsapp" && e.dir === "in");
   if (!last) return null;
   const left = last.ts + DAY - now;
-  return left <= 0 ? { open: false, text: "WhatsApp’s 24-hour window is closed. Only an approved template would go through." } : { open: true, text: `WhatsApp window closes in ${left > HOUR ? `${Math.floor(left / HOUR)} h ` : ""}${Math.floor((left % HOUR) / 6e4)} min.` };
+  return left <= 0 ? { open: false, text: "Templates only after 24 h" } : { open: true, text: `WhatsApp window closes in ${left > HOUR ? `${Math.floor(left / HOUR)} h ` : ""}${Math.floor((left % HOUR) / 6e4)} min.` };
 }
 
 export const lateHour = (now = Date.now()) => { const h = new Date(now).getHours(); return h >= 21 || h < 8; };
