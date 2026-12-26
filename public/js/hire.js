@@ -1,10 +1,10 @@
-// The front page cost section: scrolling hires counsellors. The slider moves by itself, the office fills
+// The front page cost section, a slideshow: each slide hires more counsellors. The slider moves by itself, the office fills
 // with people, the other bills climb and ours stays at nothing. With animations off it is the plain slider.
 import { $, $$, calm } from "./ui.js";
-import { glide } from "./glide.js";
+import { deck } from "./glide.js";
 import { money, rupees, RIVALS } from "./boss.js";
 const MAX = 300, NOTE = "A year at each product’s published monthly price for each user, checked 26 December 2026. EduCRM runs on the host’s free plan up to about 300 counsellors, then about $5 a month for the whole office.";
-const INK = ["#4f46e5", "#0d9488", "#ea580c", "#db2777", "#7c3aed", "#16a34a"];
+const INK = ["#54509f", "#1f7a74", "#b0612f", "#9c3b68", "#b8923f", "#3f7d55"];
 const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 export function hire(host) {
@@ -19,13 +19,13 @@ export function hire(host) {
   const slide = $(".hr-slide", host), canvas = $("canvas", host), g = canvas.getContext("2d"), crowd = $(".hr-crowd", host);
   const count = $(".hr-count b", host), word = $(".hr-count span", host), bills = $$(".hr-bills li", host), save = $(".hr-stamp b", host);
   const START = 0.04, END = 0.8; // the stretch of the scroll over which people are hired
-  let W = 0, H = 0, cols = 1, cell = 1, shown = -1, redraw = () => {};
+  let W = 0, H = 0, cols = 1, cell = 1, shown = -1, show = { redraw: () => {} };
   function size() {
     const d = Math.min(devicePixelRatio || 1, 2); W = crowd.clientWidth; H = crowd.clientHeight;
     canvas.width = W * d; canvas.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
     // The widest grid of people, each a little taller than wide, that still fits.
     for (cols = 10; cols < 120; cols++) { cell = W / cols; if (Math.ceil(MAX / cols) * cell * 1.3 <= H) break; }
-    shown = -1; redraw();
+    shown = -1; show.redraw();
   }
   function people(f) {
     g.clearRect(0, 0, W, H);
@@ -50,9 +50,9 @@ export function hire(host) {
     save.textContent = rupees(n * RIVALS[1][1] * 12);
     host.classList.toggle("hot", heat > 0.12 && n < MAX); host.classList.toggle("full", n === MAX);
   }
-  // Dragging the slider moves the page to the same place, so the two never disagree.
-  slide.oninput = () => window.scrollTo({ top: host.offsetTop + (START + ((slide.value - 1) / (MAX - 1)) * (END - START)) * (host.offsetHeight - innerHeight), behavior: "instant" });
-  redraw = glide(host, draw, 0.35);
+  const when = (n) => START + ((n - 1) / (MAX - 1)) * (END - START);
+  show = deck(host, $(".hr-pin", host), draw, [1, 10, 50, 150, MAX].map(when), () => 1100);
+  slide.oninput = () => show.set(when(+slide.value));
   new ResizeObserver(size).observe(crowd);
-  new MutationObserver(() => (shown = -1, redraw())).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  new MutationObserver(() => (shown = -1, show.redraw())).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 }

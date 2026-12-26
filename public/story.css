@@ -1,7 +1,7 @@
 /* The front page story. It holds the screen still while the page scrolls under it. */
 .home{overflow:clip}
-.story{height:420vh;position:relative}
-.st-pin{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column;gap:12px;padding:20px clamp(16px,5vw,72px) 14px;overflow:clip}
+.story{height:100vh;height:100svh;position:relative}
+.st-pin{position:relative;height:100%;display:flex;flex-direction:column;gap:12px;padding:20px clamp(16px,5vw,72px) 14px;overflow:clip}
 .st-pin header{text-align:center}
 .story h2{font:400 clamp(26px,3.6vw,48px)/1.1 Display,serif;color:var(--ink);text-wrap:balance}
 .story p.st-now.st-now{display:inline-block;margin-top:8px;padding:6px 18px;border-radius:99px;background:linear-gradient(90deg,#4f46e5,#db2777);color:#fff;font-weight:700;font-size:15px}
@@ -43,8 +43,8 @@
 }
 
 /* What it costs: held still while scrolling hires people. */
-.hire{height:300vh;position:relative}
-.hr-pin{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column;gap:8px;width:min(1100px,100%);margin:0 auto;padding:14px 20px 10px;overflow:clip;text-align:center}
+.hire{height:100vh;height:100svh;position:relative}
+.hr-pin{position:relative;height:100%;display:flex;flex-direction:column;gap:8px;width:min(1100px,100%);margin:0 auto;padding:14px 20px 10px;overflow:clip;text-align:center}
 .hire h2{font:400 clamp(24px,3vw,40px)/1.1 Display,serif;color:var(--ink)}
 .hr-count{color:var(--ink);font-weight:700;font-size:18px;line-height:1}
 .hr-count b{font-size:clamp(40px,9vh,76px);font-variant-numeric:tabular-nums;background:linear-gradient(90deg,#4f46e5,#db2777,#ea580c);-webkit-background-clip:text;background-clip:text;color:transparent}
