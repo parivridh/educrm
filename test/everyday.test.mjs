@@ -93,3 +93,18 @@ test("a call nobody picks up leaves the student waiting", async () => {
   await a("POST", "/simulate", { lead: l.id, channel: "sms" }); r = await now(); assert.ok(r.lead.wait); // they wrote again, then rang and someone picked up
   await a("POST", "/simulate", { lead: l.id, channel: "call" }); r = await now(); assert.equal(r.lead.wait, null); assert.match(r.events.at(-1).text, /^Incoming call, /);
 });
+
+test("notes can be pinned, devices renamed, people signed out, and only scrambled numbers are ever shown", async () => {
+  const o = await setup(), a = await o.who("ananya"), v = await o.who("vikram"), l = (await a("GET", "/state")).json.leads[0];
+  await a("POST", `/lead/${l.id}/send`, { channel: "note", text: "Parents decide on Sunday" });
+  const note = (await a("GET", "/lead/" + l.id)).json.events.find((e) => e.ch === "note");
+  assert.equal((await a("POST", `/lead/${l.id}/pin`, { event: note.id })).status, 200);
+  assert.equal((await a("GET", "/lead/" + l.id)).json.lead.pin, note.id);
+  assert.equal((await a("POST", `/lead/${l.id}/pin`, { event: note.id + 1 })).status, 400);
+  const stats = await v("GET", "/stats"); assert.equal(stats.status, 200); assert.equal(stats.json.days.length, 14); assert.ok(!stats.text.includes(l.name));
+  const stored = await v("GET", "/stored"); assert.equal(stored.status, 200); assert.ok(stored.json.rows.length && !/\d{10}/.test(stored.json.rows[0].phone.replace(/[^0-9+/=A-Za-z]/g, "")));
+  assert.equal((await v("POST", "/devices/name", { id: o.dev.id, label: "Front desk PC" })).status, 200);
+  assert.equal((await v("POST", "/signout", { user: "ananya" })).status, 200);
+  assert.equal((await a("GET", "/state")).status, 401);
+  const r = await o.who("rohan"); for (const [m, p, d] of [["GET", "/stored"], ["GET", "/stats"], ["POST", "/signout", { user: "farah" }], ["POST", "/devices/name", { id: o.dev.id, label: "x y" }]]) assert.equal((await r(m, p, d)).status, 403, p);
+});

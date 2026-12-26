@@ -64,11 +64,12 @@ export function person(S, id) {
   const u = S.staff.find((s) => s.id === id), n = S.leads.filter((l) => l.owner === id).length, first = u.name.split(" ")[0];
   modal(`<h2>${esc(u.name)}</h2><p>${ROLE[u.role]}${u.role === "counsellor" ? `. ${esc([...u.langs, ...u.focus].join(", "))}` : ""}</p>
     <form class="form pinform"><label>New PIN, 6 digits<input name="pin" required inputmode="numeric" pattern="\\d{6}" maxlength="6" autocomplete="off"></label><button class="btn line">Save PIN</button></form><p class="err" role="alert"></p>
-    ${u.role === "manager" ? "" : `<h3>Need to stop ${esc(first)} right now?</h3><button class="btn line wide" id="lock">Lock ${esc(first)}’s screen</button>`}
+    ${u.role === "manager" ? "" : `<h3>Need to stop ${esc(first)} right now?</h3><button class="btn line wide" id="lock">Lock ${esc(first)}’s screen</button><button class="btn line wide" id="kick">Sign ${esc(first)} out on every device</button>`}
     ${id === S.me.id ? "" : `<h3>${esc(first)} is leaving?</h3><p>Their account closes this second, on every device. ${n ? `Their ${n} student${n === 1 ? "" : "s"} move to the counsellors who fit best.` : ""} They take nothing with them.</p><button class="btn red wide" id="bye">Close this account</button>`}`, (d, close) => {
     const oops = (x) => ($(".err", d).textContent = x.message);
     $("form", d).onsubmit = async (e) => { e.preventDefault(); try { await A.api("POST", "/unlock", { user: id, pin: e.target.pin.value }); close(); toast(`${first} has a new PIN.`, "good"); } catch (x) { oops(x); } };
     if ($("#lock", d)) $("#lock", d).onclick = async () => { try { await A.api("POST", "/lock", { user: id }); close(); sound("slam"); } catch (x) { oops(x); } };
+    if ($("#kick", d)) $("#kick", d).onclick = async () => { try { await A.api("POST", "/signout", { user: id }); close(); toast(`${first} is signed out everywhere.`, "good"); } catch (x) { oops(x); } };
     const bye = $("#bye", d); let sure = false;
     if (bye) bye.onclick = async () => {
       if (!sure) { sure = true; bye.textContent = `Yes, close ${first}’s account now`; return; }

@@ -15,7 +15,7 @@
 | AI summary, optional | Gemma on Cloudflare Workers AI, or any model on the college's own PC (`AI_URL`) | Free up to a daily limit. It never gets a full number or email |
 | WhatsApp and email | Meta's Cloud API, a Gmail script | Written and tested. They switch on when a college connects its accounts |
 | No cloud, if preferred | workerd, Cloudflare's open-source engine | The same app runs on one PC inside the office |
-| Tests | Node's own test runner | 63 tests, 26 of them break-in attempts |
+| Tests | Node's own test runner | 70 tests, 26 of them break-in attempts |
 
 **Simulated in this demo, and labelled on screen:** SMS and phone-line calls. WhatsApp and email are also simulated until an account is connected.
 

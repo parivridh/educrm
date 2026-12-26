@@ -20,6 +20,20 @@ Then try to break it:
 4. Still as Vikram, press **Try to cheat it** above the audit log. You are the thief: change an entry, delete one, or rewrite the whole log. Then watch the check find it.
 5. Open the staff link on your phone. It is refused, because the phone is not a registered office device.
 
+## For judges: five minutes, five marks
+
+The case is scored out of 100. Here is where to look for each part.
+
+| Marks | What to check | How |
+|---|---|---|
+| Security, 30 | No number can be seen or taken | As Ananya press **Export**. As Vikram open **Security**: the safety checklist, then **What would a thief get?** |
+| Omnichannel, 25 | One timeline for every channel | As Ananya open a student. Filter by messages, calls or notes. Press **Simulate** to make a new message arrive. |
+| Screen design, 15 | Readable at a glance | Three columns: pick a student, read and reply, plan the next step. Try **Night**, then a phone. |
+| Ease of use, 15 | A new counsellor needs no training | **Do this next** names the student to answer. Press **?** for keys, or **Ctrl K** to jump anywhere. |
+| Cost, 15 | What it costs a year | **What it costs** on the front page. Move the slider to your number of counsellors. |
+
+<p><img src="public/shots/hero.jpg" width="49%" alt="The counsellor screen: the list of students, the conversation, and the next step"> <img src="public/shots/pipeline.jpg" width="49%" alt="The pipeline: five stages with a card for each student"></p>
+
 ## What the case asked for
 
 | Asked for | What we built |
@@ -79,7 +93,7 @@ You need [Node.js](https://nodejs.org) 22 or later.
 ```
 npm install
 npm run dev      # http://127.0.0.1:8799
-npm test         # 63 tests: break-ins, channels, the student's page, AI, daily work and the office PC
+npm test         # 70 tests: break-ins, channels, the student's page, AI, daily work and the office PC
 npm run cost     # measures what one action costs (needs npm run dev in another window)
 npm run load     # 2,000 students and 60 screens at once (same)
 npm run deploy   # to your own Cloudflare account

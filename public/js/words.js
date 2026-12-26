@@ -5,6 +5,11 @@ export const language = () => localStorage.getItem(KEY) || (NAMES[guess] ? guess
 export const setLanguage = (l) => { localStorage.setItem(KEY, l); document.documentElement.lang = l; };
 document.documentElement.lang = language();
 const W = {
+  qFees: ["What are the fees?", "फ़ीस कितनी है?", "ಶುಲ್ಕ ಎಷ್ಟು?"], qHostel: ["Is there a hostel?", "क्या हॉस्टल है?", "ಹಾಸ್ಟೆಲ್ ಇದೆಯೇ?"], qDate: ["What is the last date?", "आखिरी तारीख क्या है?", "ಕೊನೆಯ ದಿನಾಂಕ ಯಾವುದು?"],
+  qVisit: ["Book a visit", "कैंपस देखने आएँ", "ಭೇಟಿ ಕಾಯ್ದಿರಿಸಿ"], visitAsk: ["When would you like to visit?", "आप कब आना चाहेंगे?", "ನೀವು ಯಾವಾಗ ಬರಲು ಬಯಸುತ್ತೀರಿ?"], visitMsg: ["I would like to visit the campus on {0}.", "मैं {0} को कैंपस देखने आना चाहता/चाहती हूँ।", "ನಾನು {0} ರಂದು ಕ್ಯಾಂಪಸ್‌ಗೆ ಭೇಟಿ ನೀಡಲು ಬಯಸುತ್ತೇನೆ."],
+  callWhen: ["When should we call?", "हम कब कॉल करें?", "ನಾವು ಯಾವಾಗ ಕರೆ ಮಾಡಬೇಕು?"], now: ["Right now", "अभी", "ಈಗಲೇ"], evening: ["This evening", "आज शाम", "ಇಂದು ಸಂಜೆ"], morning: ["Tomorrow morning", "कल सुबह", "ನಾಳೆ ಬೆಳಿಗ್ಗೆ"],
+  sent: ["Sent", "भेजा गया", "ಕಳುಹಿಸಲಾಗಿದೆ"], private: ["Your counsellor never sees your phone number or email.", "आपके काउंसलर आपका फ़ोन नंबर या ईमेल कभी नहीं देखते।", "ನಿಮ್ಮ ಸಲಹೆಗಾರರು ನಿಮ್ಮ ಫೋನ್ ಸಂಖ್ಯೆ ಅಥವಾ ಇಮೇಲ್ ಅನ್ನು ಎಂದಿಗೂ ನೋಡುವುದಿಲ್ಲ."],
+  more: ["{0} more digits", "{0} अंक और", "ಇನ್ನೂ {0} ಅಂಕಿಗಳು"], good: ["Number looks right", "नंबर सही लगता है", "ಸಂಖ್ಯೆ ಸರಿಯಾಗಿದೆ"], offline: ["No internet. Your message has not been sent yet.", "इंटरनेट नहीं है। आपका संदेश अभी नहीं भेजा गया।", "ಇಂಟರ್ನೆಟ್ ಇಲ್ಲ. ನಿಮ್ಮ ಸಂದೇಶ ಇನ್ನೂ ಕಳುಹಿಸಿಲ್ಲ."],
   brand: ["Admissions", "प्रवेश", "ಪ್ರವೇಶ"],
   title: ["Ask us anything about joining.", "प्रवेश के बारे में कुछ भी पूछें।", "ಪ್ರವೇಶದ ಬಗ್ಗೆ ಏನು ಬೇಕಾದರೂ ಕೇಳಿ."],
   sub: ["A counsellor who speaks your language will reply here.", "आपकी भाषा बोलने वाले काउंसलर यहीं जवाब देंगे।", "ನಿಮ್ಮ ಭಾಷೆ ಮಾತನಾಡುವ ಸಲಹೆಗಾರರು ಇಲ್ಲೇ ಉತ್ತರಿಸುತ್ತಾರೆ."],

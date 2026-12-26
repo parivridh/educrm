@@ -229,7 +229,7 @@ export class Office extends DurableObject {
   get staffed() { return this.ctx.getWebSockets().some((w) => { const a = w !== this.closing && w.deserializeAttachment(); return a?.role && !a.shut; }); }
   tellStaff(id) { this.push(this.bosses, () => ({ t: "staff", u: this.staffRow(this.user(id)) })); }
   tellDevices() { this.push((a) => a.role === "manager", () => ({ t: "devices", devices: this.devices() })); }
-  devices() { return this.all("SELECT id,label,status,founder,net,created FROM devices").sort((a, b) => b.created - a.created).map((d) => ({ ...d, near: within(d.net, this.nets) })); }
+  devices() { return this.all("SELECT id,label,status,founder,net,created FROM devices").sort((a, b) => b.created - a.created).map((d) => ({ ...d, near: within(d.net, this.nets), seen: Number(this.meta("seen:" + d.id)) || 0 })); }
 
   recent(key, per) { const now = Date.now(), list = (this.hits.get(key) || []).filter((t) => now - t < per); this.hits.set(key, list); return list; }
   limit(key, max, per) {
@@ -549,7 +549,7 @@ export class Office extends DurableObject {
   // roll number: not one digit of the number or one letter of the email is sent, only whether there is one.
   // The student's last message is shown in the list only to their own counsellor.
   safe(l, own) {
-    return { id: l.id, name: l.name, roll: l.roll || l.id.slice(0, 6).toUpperCase(), phone: l.phone_mask ? "Hidden" : "", email: l.email_mask ? "Hidden" : "", course: l.course, lang: l.lang, city: l.city, source: l.source, stage: l.stage, lost: l.lost, owner: l.owner, why: l.why, due: l.due, created: l.created, touched: l.touched, unread: l.unread, wait: l.wait, wch: l.wch, ask: own ? l.ask : "", n: JSON.parse(l.n), chat: !!l.pid, guest: !!l.guest, stop: l.stop, consent: JSON.parse(l.consent), online: this.studentOnline(l.id, l.pid) };
+    return { id: l.id, name: l.name, roll: l.roll || l.id.slice(0, 6).toUpperCase(), phone: l.phone_mask ? "Hidden" : "", email: l.email_mask ? "Hidden" : "", course: l.course, lang: l.lang, city: l.city, source: l.source, stage: l.stage, lost: l.lost, pin: Number(this.meta("pin:" + l.id)) || 0, owner: l.owner, why: l.why, due: l.due, created: l.created, touched: l.touched, unread: l.unread, wait: l.wait, wch: l.wch, ask: own ? l.ask : "", n: JSON.parse(l.n), chat: !!l.pid, guest: !!l.guest, stop: l.stop, consent: JSON.parse(l.consent), online: this.studentOnline(l.id, l.pid) };
   }
   studentOnline(id, pid) { return this.ctx.getWebSockets("s:" + id).some((w) => w !== this.closing && w.deserializeAttachment()?.pid === pid); }
 
@@ -648,6 +648,7 @@ export class Office extends DurableObject {
       const t = token();
       this.run("DELETE FROM sessions WHERE exp<?", now);
       this.insert("sessions", { hash: sha(t), user: u.id, device: d.id, net: ctx.ip, exp: now + SESSION_LIFE });
+      this.meta("seen:" + d.id, now);
       this.log({ ...u, device: d.label }, "Signed in");
       return { token: t, user: { id: u.id, name: u.name, role: u.role } };
     }
@@ -831,6 +832,47 @@ export class Office extends DurableObject {
       this.free(u.id);
       return;
     }
+    if (method === "POST" && path === "/devices/name") {
+      this.need(me, "manager");
+      const d = this.one("SELECT * FROM devices WHERE id=?", str(b.id)), label = redact(str(b.label, 40));
+      if (!d || label.length < 2) throw new Refuse(400, "Give the device a name.");
+      this.run("UPDATE devices SET label=? WHERE id=?", label, d.id);
+      this.log(me, "Renamed a device", label, `Was ${d.label}`);
+      this.tellDevices();
+      return;
+    }
+    if (method === "POST" && path === "/signout") {
+      this.need(me, "manager");
+      const u = this.user(str(b.user));
+      if (!u || u.role === "left") throw new Refuse(404, "Unknown person.");
+      if (u.id === me.id) throw new Refuse(400, "Use Sign out for yourself.");
+      this.signOut(u.id, () => true);
+      this.log(me, "Signed a person out everywhere", u.name);
+      this.tellStaff(u.id);
+      return;
+    }
+    if (method === "GET" && path === "/stored") {
+      // What somebody who copied the database would be holding. Scrambled text, and nothing else.
+      this.need(me, "manager");
+      this.log(me, "Looked at how numbers are stored", "", "Scrambled form only");
+      return { rows: this.all("SELECT roll, phone_enc, email_enc FROM leads WHERE erased=0 AND phone_enc!='' ORDER BY created DESC LIMIT 5").map((r) => ({ roll: r.roll, phone: r.phone_enc, email: r.email_enc || "" })) };
+    }
+    if (method === "GET" && path === "/stats") {
+      // Counts for the lead and the manager: no names, no numbers, no message text.
+      this.need(me, "lead", "manager");
+      const since = now - 14 * DAY, days = Array(14).fill(0), hours = Array(24).fill(0), asked = new Map(), reply = {}, used = {};
+      const owner = new Map(this.all("SELECT id, owner, created FROM leads WHERE erased=0").map((l) => { const d = Math.floor((l.created - since) / DAY); if (d >= 0 && d < 14) days[d]++; return [l.id, l.owner]; }));
+      for (const e of this.all("SELECT lead, ts, ch, dir FROM events ORDER BY lead, ts, id")) {
+        if (!owner.has(e.lead)) continue;
+        const o = owner.get(e.lead);
+        if (e.dir === "in") { hours[new Date(e.ts + 5.5 * HOUR).getUTCHours()]++; if (!asked.has(e.lead)) asked.set(e.lead, e.ts); }
+        else if (e.dir === "out") {
+          (used[o] ||= {})[e.ch] = (used[o][e.ch] || 0) + 1;
+          const at = asked.get(e.lead); if (at > 0) { (reply[o] ||= []).push(e.ts - at); asked.set(e.lead, -1); }
+        }
+      }
+      return { days, hours, used, reply: Object.fromEntries(Object.entries(reply).map(([k, v]) => [k, v.sort((a, b) => a - b)[Math.floor(v.length / 2)]])) };
+    }
     if (method === "POST" && path === "/devices") {
       this.need(me, "manager");
       const d = this.one("SELECT * FROM devices WHERE id=?", str(b.id));
@@ -879,11 +921,22 @@ export class Office extends DurableObject {
     const l = this.myLead(me, id), now = Date.now(), ref = "student:" + id;
     if (method === "GET" && !act) {
       this.opens(me, id);
-      for (const ws of this.ctx.getWebSockets("u:" + me.id)) { const a = ws.deserializeAttachment(); if (a.session === me.session) ws.serializeAttachment({ ...a, open: id }); }
+      const left = new Set();
+      for (const ws of this.ctx.getWebSockets("u:" + me.id)) { const a = ws.deserializeAttachment(); if (a.session === me.session) { if (a.open && a.open !== id) left.add(a.open); ws.serializeAttachment({ ...a, open: id }); } }
+      for (const other of [...left, id]) this.peek(other);
       if (l.owner === me.id && l.unread) this.change(l, { unread: 0 });
       return { lead: this.safe(l, l.owner === me.id), events: this.all("SELECT id,ts,ch,dir,who,text,sim FROM events WHERE lead=? ORDER BY ts, id", id) };
     }
     if (method !== "POST" || l.erased) throw new Refuse(400, "This is not possible.");
+
+    if (act === "pin") {
+      // One note that whoever opens this student should read first.
+      const note = Number(b.event) || 0;
+      if (note && !this.one("SELECT 1 FROM events WHERE lead=? AND id=? AND ch='note'", id, note)) throw new Refuse(400, "Only a note can be pinned.");
+      this.meta("pin:" + id, note);
+      this.log(me, note ? "Pinned a note" : "Removed a pinned note", ref);
+      return this.touch(l);
+    }
 
     if (act === "brief") {
       // The model gets what was said, without numbers or emails, and with the names we know swapped out. Its answer is a draft on
@@ -1027,7 +1080,7 @@ export class Office extends DurableObject {
       return { ticket: t };
     }
     if (method === "POST" && path === "/me/chat") {
-      const call = b.call === true, text = call ? "Asked for a call" : this.hide(l, String(b.text || "").trim().slice(0, 500)), now = Date.now(), sure = this.sure(p, l);
+      const call = b.call === true, at = { now: "right away", evening: "this evening", morning: "tomorrow morning" }[b.when], text = call ? "Asked for a call" + (at ? ", " + at : "") : this.hide(l, String(b.text || "").trim().slice(0, 500)), now = Date.now(), sure = this.sure(p, l);
       if (!text) throw new Refuse(400, "Write a message first.");
       this.event(l, "chat", "in", p.name, text, { pid: p.hash });
       if (p.stop) this.run("UPDATE portals SET stop=NULL WHERE hash=?", p.hash);
@@ -1082,6 +1135,11 @@ export class Office extends DurableObject {
     }
     return new Response(null, { status: 101, webSocket: client });
   }
+  // Tells the screens that have a student open who else is looking, so two people do not answer at once.
+  peek(id) {
+    const on = this.screens().filter(([, a]) => a.role && a.open === id);
+    for (const [ws, a] of on) this.send(ws, { t: "peek", id, names: [...new Set(on.filter(([, x]) => x.user !== a.user).map(([, x]) => this.user(x.user)?.name).filter(Boolean))] });
+  }
   presence(id, online) {
     this.push(this.bosses, { t: "on", id, online });
     this.push((a) => a.student && a.met && a.owner === id, { t: "who", online });
@@ -1111,6 +1169,7 @@ export class Office extends DurableObject {
   webSocketClose(ws) {
     const a = ws.deserializeAttachment() || {}; this.closing = ws;
     if (a.user && !this.online(a.user, ws)) this.presence(a.user, false);
+    if (a.role && a.open) { ws.serializeAttachment({ ...a, shut: true }); this.peek(a.open); }
     const l = a.student && this.one("SELECT * FROM leads WHERE id=? AND erased=0", a.student);
     if (l) this.touch(l);
     this.closing = null;

@@ -27,6 +27,7 @@ export default {
     const headers = new Headers(request.headers);
     headers.set("x-office-ip", request.headers.get("cf-connecting-ip") || (env.WHERE === "box" ? "0.0.0.0" : "127.0.0.1"));
 
+    if (url.pathname === "/api/health") return json({ ok: true, app: "EduCRM", time: new Date().toISOString() });
     if (url.pathname === "/api/about") return json({ days: Number(env.DEMO_DAYS ?? 14), box: env.WHERE === "box", demo: env.DEMO !== "off" });
     if (url.pathname === "/api/office" && request.method === "POST") {
       // A shared counter stops one visitor from opening offices without end.

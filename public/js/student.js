@@ -22,13 +22,20 @@ async function form(keep = {}) {
     <label class="tick"><input type="checkbox" name="consent" required><span>${t("consent")}</span></label><button class="btn dark wide">${t("send")}</button><p class="err" id="err" role="alert"></p>
     <p class="fine">${t("demo")}</p></form></section></main>`;
   document.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => { const keep = Object.fromEntries(new FormData($("#f"))); setLanguage(b.dataset.l); form(keep); }));
+  // What was typed survives a reload, on this computer only, until the form is sent.
+  if (!Object.keys(keep).length) try { keep = JSON.parse(sessionStorage.getItem("educrm:form")) || {}; delete keep.consent; } catch {}
+  $("#f").oninput = () => { try { sessionStorage.setItem("educrm:form", JSON.stringify(Object.fromEntries(new FormData($("#f"))))); } catch {} };
+  const num = $("[name=phone]"), left = document.createElement("small"); left.className = "digits"; left.setAttribute("aria-live", "polite"); num.after(left);
+  const check = () => { const n = num.value.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "").length; left.textContent = !n ? "" : n < 10 ? t("more", 10 - n) : n === 10 ? t("good") : ""; left.classList.toggle("ok", n === 10); };
+  num.addEventListener("input", check);
   for (const [k, v] of Object.entries(keep)) { const i = $("#f").elements[k]; if (i && i.type !== "checkbox") i.value = v; else if (i) i.checked = true; }
   $("[name=lang]").value = { en: keep.lang || "English", hi: "Hindi", kn: "Kannada" }[language()];
+  check();
   $("#f").onsubmit = async (e) => {
     e.preventDefault(); const b = $("#f .btn"), d = Object.fromEntries(new FormData(e.target)); b.disabled = true;
     try {
       const r = await A.open("POST", "/enquire", { ...d, consent: d.consent === "on" });
-      localStorage.setItem(KEY, r.portal);
+      localStorage.setItem(KEY, r.portal); sessionStorage.removeItem("educrm:form");
       try { await chat(await A.open("GET", "/me", null, me())); }
       catch { localStorage.removeItem(KEY); $("#app").innerHTML = `<main class="enq"><section><h1>${t("thanks")}</h1><p>${t("thanks2")}</p></section></main>`; }
     } catch (x) { b.disabled = false; $("#err").textContent = x.message; }
@@ -36,19 +43,26 @@ async function form(keep = {}) {
 }
 async function chat(s) {
   let me1 = s, typing;
-  $("#app").innerHTML = `<main class="stu"><header><div><h1 id="cn"></h1><span id="st" aria-live="polite"></span></div><button class="link" id="mydata">${t("myData")}</button></header><div class="log" id="log" aria-live="polite"></div>
+  $("#app").innerHTML = `<main class="stu"><header><div><h1 id="cn"></h1><span id="st" aria-live="polite"></span></div><button class="link" id="mydata">${t("myData")}</button></header><p class="privacy">${icon("lock")}${t("private")}</p><p class="offline" id="off" role="status" hidden>${t("offline")}</p><div class="log" id="log" aria-live="polite"></div>
+    <div class="quick">${["qFees", "qHostel", "qDate"].map((k) => `<button type="button" data-q="${k}">${t(k)}</button>`).join("")}<button type="button" id="visit">${t("qVisit")}</button></div>
     <form id="c"><button type="button" class="btn line" id="callme" title="${t("askCall")}" aria-label="${t("askCall")}">${icon("call")}</button><input id="t" maxlength="500" placeholder="${t("write")}" aria-label="${t("write")}" autocomplete="off"><button class="btn dark" aria-label="Send">${icon("send")}</button></form></main>`;
-  const status = (typing) => ($("#st").textContent = me1.stopped ? t("noContact") : typing ? t("typing") : me1.online ? t("online") : t("soon"));
+  const status = (typing) => { $("#st").textContent = me1.stopped ? t("noContact") : typing ? t("typing") : me1.online ? t("online") : t("soon"); $("#st").classList.toggle("dots", !!typing); };
   const draw = (x) => {
     me1 = x; $("#cn").textContent = x.counsellor || t("team"); status();
-    $("#log").innerHTML = `<p class="first">${t(x.counsellor ? "hello" : "helloTeam", esc(x.name.split(" ")[0]), esc(x.course), esc(x.counsellor))}</p>` + x.chat.map((m) => `<p class="b ${m.dir}">${esc(m.text)}<i>${clock(m.ts)}</i></p>`).join("") + (x.stopped ? `<p class="first stopped">${t("stopped")}</p>` : "");
+    $("#log").innerHTML = `<p class="first">${t(x.counsellor ? "hello" : "helloTeam", esc(x.name.split(" ")[0]), esc(x.course), esc(x.counsellor))}</p>` + x.chat.map((m, i) => `<p class="b ${m.dir}">${esc(m.text)}<i>${clock(m.ts)}${m.dir === "in" && i === x.chat.length - 1 ? ` · ${t("sent")} ✓` : ""}</i></p>`).join("") + (x.stopped ? `<p class="first stopped">${t("stopped")}</p>` : "");
     $("#log").scrollTop = 1e9;
   };
   draw(s);
   const load = async () => { try { draw(await A.open("GET", "/me", null, me())); } catch (e) { if (e.status === 404) gone(); } };
   const post = async (data) => { try { await A.open("POST", "/me/chat", data, me()); if (me1.stopped) load(); return true; } catch (x) { x.status === 404 ? gone() : toast(x.message, "bad"); } };
   $("#c").onsubmit = async (e) => { e.preventDefault(); const msg = $("#t").value.trim(); if (!msg) return; $("#t").value = ""; if (!(await post({ text: msg })) && $("#t")) $("#t").value = msg; };
-  $("#callme").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; if (await post({ call: true })) toast(t("willCall"), "good"); setTimeout(() => (b.disabled = false), 20000); };
+  $("#callme").onclick = (e) => { const b = e.currentTarget; modal(`<h2>${t("callWhen")}</h2><div class="stack">${["now", "evening", "morning"].map((k) => `<button class="btn line wide" data-when="${k}">${t(k)}</button>`).join("")}</div>`, (d, close) => d.querySelectorAll("[data-when]").forEach((w) => (w.onclick = async () => { close(); b.disabled = true; if (await post({ call: true, when: w.dataset.when })) toast(t("willCall"), "good"); setTimeout(() => (b.disabled = false), 20000); }))); };
+  document.querySelectorAll("[data-q]").forEach((b) => (b.onclick = async () => { b.disabled = true; await post({ text: t(b.dataset.q) }); setTimeout(() => (b.disabled = false), 5000); }));
+  $("#visit").onclick = () => {
+    const list = []; for (let i = 1; list.length < 4; i++) { const d = new Date(); d.setDate(d.getDate() + i); if (d.getDay()) list.push(d.toLocaleDateString({ en: "en-IN", hi: "hi-IN", kn: "kn-IN" }[language()], { weekday: "long", day: "numeric", month: "short" })); }
+    modal(`<h2>${t("visitAsk")}</h2><div class="stack">${list.map((d, i) => `<button class="btn line wide" data-day="${i}">${d}</button>`).join("")}</div>`, (d, close) => d.querySelectorAll("[data-day]").forEach((w) => (w.onclick = () => { close(); post({ text: t("visitMsg", list[+w.dataset.day]) }); })));
+  };
+  const net = () => { const el = $("#off"); if (el) el.hidden = navigator.onLine; }; addEventListener("online", net); addEventListener("offline", net); net();
   let told = 0; $("#t").oninput = () => { if (Date.now() - told > 2500) { told = Date.now(); line.send({ t: "type" }); } };
   $("#mydata").onclick = async () => { try { mine(await A.open("GET", "/me/about", null, me()), load); } catch (e) { e.status === 404 ? gone() : toast(e.message, "bad"); } };
   // The server sends each change as it happens; the page only asks again when the counsellor changes.
