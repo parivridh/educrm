@@ -14,6 +14,6 @@ function place() {
   box.prepend(b);
   if (box.classList.contains("home-top")) box.append(b);
 }
-set(read() === "quartz" ? "quartz" : "night");
-addEventListener("storage", (e) => e.key === "theme" && set(e.newValue === "quartz" ? "quartz" : "night"));
+set(read() === "night" ? "night" : "quartz"); // Quartz White is the main theme
+addEventListener("storage", (e) => e.key === "theme" && set(e.newValue === "night" ? "night" : "quartz"));
 document.addEventListener("DOMContentLoaded", () => { new MutationObserver(place).observe(document.body, { childList: true, subtree: true }); place(); });
