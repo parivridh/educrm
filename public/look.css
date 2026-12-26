@@ -97,20 +97,6 @@ input,select,textarea{caret-color:var(--violet2)}
 .hero h2{text-shadow:0 0 40px rgba(139,108,255,.55)}
 
 /* where students come from */
-.pinwrap{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(230px,1fr);gap:18px}
-.pinmap{position:relative;height:440px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(56% 60% at 50% 56%,rgba(139,108,255,.17),transparent 72%),#0b0b13}
-.pinmap canvas{position:absolute;inset:0;width:100%;height:100%}
-.mpin{position:absolute;display:grid;justify-items:center;gap:5px;transform:translate(-50%,-17px);z-index:1}
-.pinmap.go .mpin{transition:left .6s var(--ease),top .6s var(--ease),opacity .3s,transform .3s var(--spring)}
-.mpin:hover,.mpin.on{transform:translate(-50%,-17px) scale(1.12);z-index:2}
-.mpin b{display:grid;place-items:center;min-width:34px;height:34px;padding:0 9px;border-radius:99px;color:#0b0a14;background:linear-gradient(135deg,#c4b5ff,#5ee8d9);box-shadow:0 0 0 5px rgba(139,108,255,.2),0 8px 22px -6px #000}
-.mpin.on b{box-shadow:0 0 0 3px #fff,0 0 0 9px rgba(47,224,207,.28)}
-.mpin.many b{min-width:44px;height:44px;font-size:17px}
-.mpin span{font-size:12px;font-weight:600;color:#dfe1f2;text-shadow:0 1px 6px #000,0 0 3px #000;white-space:nowrap}
-.mpin.under{opacity:0;pointer-events:none}
-.pinback{position:absolute;left:12px;top:12px;z-index:3;min-height:34px;font-size:13px}.pinback[hidden]{display:none}
-.pcard{display:grid;align-content:start;gap:12px}.pcard h4{margin:0;font:400 34px/1.1 Display,serif;color:#fff}.pcard b{color:#fff}.pcard .hbars>div{grid-template-columns:96px 1fr 26px}.pcard .fine{margin:0}
-@media(max-width:860px){.pinwrap{grid-template-columns:minmax(0,1fr)}.pinmap{height:360px}}
 
 /* boxes that pop up */
 .modal{border:1px solid var(--line);border-radius:22px;background:#111119;box-shadow:0 50px 130px -30px #000,0 0 80px -30px rgba(139,108,255,.45)}
@@ -174,3 +160,48 @@ input,select,textarea{caret-color:var(--violet2)}
 #ask:has(.asking)+#brief p span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
 #ask:has(.asking)+#brief p:hover span{-webkit-line-clamp:unset}
 .masked .num{color:var(--ink);font-weight:700;font-size:14px}
+/* The map of India. Colours come from the theme, so it reads in Night and in Quartz White. */
+.pinwrap{display:grid;grid-template-columns:minmax(0,2fr) minmax(230px,1fr);gap:18px}
+.imap{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(52% 56% at 44% 55%,rgba(139,108,255,.17),transparent 72%),var(--night)}
+.imap svg{display:block;width:100%;height:auto;max-height:660px}
+.land{fill:rgba(139,108,255,.07);stroke:var(--violet);stroke-width:1.6;stroke-linejoin:round;filter:drop-shadow(0 0 7px rgba(139,108,255,.65))}
+.field circle{fill:var(--violet);opacity:.34}
+.field circle.warm{opacity:.75}
+.field circle.hot{fill:var(--tq);opacity:.95}
+.routes path{fill:none;stroke:var(--tq);stroke-width:1.3;stroke-dasharray:3 6;opacity:.5;animation:route 1.6s linear infinite}
+.routes path.on{stroke-width:2;opacity:1}
+@keyframes route{to{stroke-dashoffset:-18}}
+.plane{fill:var(--ink);filter:drop-shadow(0 0 4px var(--tq));pointer-events:none}
+.plane.on{fill:var(--tq2)}
+.town{cursor:pointer;outline:0}
+.town .hit{fill:transparent}
+.town .lead-line{stroke:var(--mute);stroke-width:.9;opacity:.5;fill:none}
+.town .disc,.big .disc{fill:var(--card);stroke:var(--line);stroke-width:2.5}
+.town .ring{fill:none;stroke:var(--tq);stroke-width:2.5}
+.town .art,.big .art{fill:none;stroke:var(--violet2);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.town .nm{fill:var(--ink);font:700 15px UI,sans-serif}
+.town .ct{fill:var(--mute);font:600 11.5px UI,sans-serif}
+.town .spot{fill:var(--ink)}
+.town .ping{fill:none;stroke:var(--tq);stroke-width:1.5;transform-box:fill-box;transform-origin:center;animation:ping 2.4s var(--ease) infinite}
+@keyframes ping{from{transform:scale(.5);opacity:1}to{transform:scale(2.6);opacity:0}}
+.town.on .hit,.town:hover .hit,.town:focus-visible .hit{fill:rgba(139,108,255,.2);stroke:var(--violet)}
+.town.on .lead-line{stroke:var(--tq);opacity:1;stroke-width:1.6}
+.town.on .spot{fill:var(--tq)}
+.imap.first .land{stroke-dasharray:1;animation:drawin 2.2s var(--ease) both}
+@keyframes drawin{from{stroke-dashoffset:1;fill-opacity:0}to{stroke-dashoffset:0;fill-opacity:1}}
+.imap.first .field{animation:fade 1.4s .9s both}
+.imap.first :is(.town,.routes,.fleet){animation:fade .9s 1.5s both}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:8px 16px 12px;font-size:12.5px;color:var(--mute)}
+.chipsrow{display:none;flex-wrap:wrap;gap:6px;padding:0 12px 4px}
+.chipsrow button{padding:5px 11px;border-radius:99px;border:1px solid var(--line);font-size:13px}
+.chipsrow button[aria-pressed=true]{border-color:var(--tq);color:var(--tq2)}
+.pcard{display:grid;align-content:start;gap:12px}
+.pcard .big{width:84px;height:84px}
+.pcard h4{margin:0;font:400 34px/1.1 Display,serif;color:var(--ink)}
+.pcard b{color:var(--ink)}
+.pcard .mark-of{margin-top:-8px;font-size:13.5px;font-weight:600;color:var(--tq2)}
+.pcard .hbars>div{grid-template-columns:96px 1fr 26px}
+.pcard .fine{margin:0}
+@media(max-width:860px){.pinwrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){.imap .town g,.imap .town .lead-line{display:none}.chipsrow{display:flex}.imap svg{margin:0 auto}}
+@media(prefers-reduced-motion:reduce){.routes path,.town .ping,.imap.first *{animation:none!important}}

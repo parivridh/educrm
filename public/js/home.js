@@ -5,7 +5,7 @@ import { liquid } from "./liquid.js";
 const SHOTS = [
   ["/shots/timeline.jpg", "Every channel, one timeline", "WhatsApp, calls, email, video, web chat and walk-ins, in order."],
   ["/shots/alert.jpg", "The manager knows at once", "Someone reaches for the list: their screen locks and yours lights up."],
-  ["/shots/towns.jpg", "See where students come from", "Counts by town, with no names and no numbers."],
+  ["/shots/towns.jpg", "See where students come from", "Planes fly in from every town. Counts only, never a name."],
   ["/shots/signin.jpg", "Three checks to get in", "The office’s device, the office’s network, then the person."],
   ["/shots/pipeline.jpg", "From enquiry to enrolled", "Drag a student along, and every screen keeps up."],
 ];
