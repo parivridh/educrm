@@ -1,6 +1,7 @@
 // The front page story, played by scrolling: a message flies to the counsellor and back, then the
 // screens stack up one on another. With animations off it is simply five cards, one under another.
 import { $, $$, calm } from "./ui.js";
+import { glide } from "./glide.js";
 // The export alarm is emerald and black in both themes, so it has one picture.
 export const themed = (src) => (document.documentElement.dataset.theme === "quartz" || src.includes("alert") ? src : src.replace(".jpg", "-night.jpg"));
 
@@ -39,8 +40,7 @@ export function story(host) {
   const at = (i) => (i === 0 ? 0.06 : i === 1 ? FLY * 0.82 : FLY - 0.01 + ((i - 2 + 0.65) / DEAL) * (1 - FLY));
   dots.forEach((d) => (d.onclick = () => window.scrollTo({ top: host.offsetTop + at(+d.dataset.step) * (host.offsetHeight - innerHeight), behavior: "smooth" })));
 
-  function draw() {
-    const r = host.getBoundingClientRect(), p = cl(-r.top / Math.max(1, r.height - innerHeight));
+  function draw(p) {
     const q = p / FLY, out = seg(q, 0.08, 0.45), ret = seg(q, 0.58, 0.9), gone = ease(seg(p, FLY - 0.02, FLY + 0.05));
     fly.style.opacity = 1 - gone; fly.style.transform = `scale(${1 - gone * 0.12})`; fly.style.visibility = gone === 1 ? "hidden" : "";
     // The path runs between the middle of the phone and the student's row, in an arc.
@@ -65,7 +65,5 @@ export function story(host) {
     if (now.dataset.n !== String(step)) { now.dataset.n = step; now.textContent = STEPS[step]; dots.forEach((d, i) => d.classList.toggle("on", i === step)); }
     host.classList.toggle("done", p > 0.96);
   }
-  let queued = false;
-  const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; if (host.isConnected) draw(); }); } };
-  addEventListener("scroll", later, { passive: true }); addEventListener("resize", later); draw();
+  glide(host, draw);
 }
