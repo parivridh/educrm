@@ -1067,6 +1067,12 @@ export class Office extends DurableObject {
       if (b.stage === "Enrolled") this.push((a) => !!a.role, { t: "enrolled", name: l.name, course: l.course, by: me.name });
     } else if (act === "due") {
       const due = Number(b.due);
+      if (b.due === 0) { // done, with nothing next
+        this.trace(l, me.name, { due: null });
+        this.change(l, { due: null });
+        this.log(me, "Finished a follow-up", ref);
+        return this.touch(l);
+      }
       this.mayContact(l);
       if (!(due > now - DAY && due < now + 400 * DAY)) throw new Refuse(400, "Choose a valid time.");
       this.trace(l, me.name, { due });

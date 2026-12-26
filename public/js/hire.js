@@ -1,4 +1,4 @@
-// The front page cost section, a slideshow: each slide hires more counsellors. The slider moves by itself, the office fills
+// The front page cost section, driven by scrolling: each slide hires more counsellors. The slider moves by itself, the office fills
 // with people, the other bills climb and ours stays at nothing. With animations off it is the plain slider.
 import { $, $$, calm } from "./ui.js";
 import { deck } from "./glide.js";
@@ -51,7 +51,7 @@ export function hire(host) {
     host.classList.toggle("hot", heat > 0.12 && n < MAX); host.classList.toggle("full", n === MAX);
   }
   const when = (n) => START + ((n - 1) / (MAX - 1)) * (END - START);
-  show = deck(host, $(".hr-pin", host), draw, [1, 10, 50, 150, MAX].map(when), () => 900, 500);
+  show = deck(host, $(".hr-pin", host), draw, [1, 10, 50, 150, MAX].map(when));
   slide.oninput = () => show.set(when(+slide.value));
   new ResizeObserver(size).observe(crowd);
   new MutationObserver(() => (shown = -1, show.redraw())).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

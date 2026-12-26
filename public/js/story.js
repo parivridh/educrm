@@ -1,4 +1,4 @@
-// The front page story, a slideshow: a message flies to the counsellor and back, then the
+// The front page story, driven by scrolling: a message flies to the counsellor and back, then the
 // screens stack up one on another. With animations off it is simply five cards, one under another.
 import { $, $$, calm } from "./ui.js";
 import { deck } from "./glide.js";
@@ -61,5 +61,5 @@ export function story(host) {
   }
   // The slides: the message waits, arrives, is answered, then one card each.
   const stops = [0, FLY * 0.52, FLY * 0.93, ...CARDS.map((c, i) => FLY - 0.01 + ((i + 0.7) / DEAL) * (1 - FLY))];
-  deck(host, $(".st-pin", host), draw, stops, (i) => (i < 3 ? 1100 : 700));
+  deck(host, $(".st-pin", host), draw, stops);
 }

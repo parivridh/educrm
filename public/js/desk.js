@@ -8,6 +8,7 @@ import { sound, muted, mute } from "./sound.js";
 import { startCall, onSignal, dropCall } from "./call.js";
 import { drawRoad, confetti } from "./road.js";
 import { drawTable } from "./table.js";
+import { drawCalendar } from "./calendar.js";
 import { drill, drilling } from "./drill.js";
 import { bringIn, addPerson, person, myPin } from "./manage.js";
 import { gist } from "./brief.js";
@@ -18,7 +19,7 @@ import * as B from "./boss.js";
 import { help, palette, outcome, visit, undoable, tally, chip, waitIcon } from "./counsel.js";
 
 const ROLE = { counsellor: "Counsellor", lead: "Team lead", manager: "Manager" };
-const TABS = { counsellor: [["students", "My students"], ["leads", "All students"], ["board", "Pipeline"]], lead: [["team", "Team"], ["students", "Students"], ["leads", "Table"], ["board", "Pipeline"]], manager: [["security", "Security"], ["numbers", "Numbers"], ["students", "Students"], ["leads", "Table"], ["board", "Pipeline"]] };
+const TABS = { counsellor: [["students", "My students"], ["leads", "All students"], ["calendar", "Calendar"], ["board", "Pipeline"]], lead: [["team", "Team"], ["students", "Students"], ["leads", "Table"], ["calendar", "Calendar"], ["board", "Pipeline"]], manager: [["security", "Security"], ["numbers", "Numbers"], ["students", "Students"], ["leads", "Table"], ["calendar", "Calendar"], ["board", "Pipeline"]] };
 const SHOWN = 120, CARDS = 40, IDLE = 15 * 60e3; // rows on screen at once; minutes away before signing out
 let S, tab, open, thread = [], filter = "", line, leave, channel = "whatsapp", busy = false, loadSeq = 0, controller, rawLeave, fresh = true, seen = new Set(), logSeq = 0, greeted, drawing, typer, told = 0, ai = {};
 const manager = () => S.me.role === "manager";
@@ -128,8 +129,8 @@ function frame() {
 }
 function view() {
   $$("[data-tab]").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
-  $("#view").className = "v-" + tab;
-  ({ students: studentsView, leads: () => {}, board: () => {}, team: () => {}, security: securityView, numbers: () => {} })[tab]();
+  $("#view").className = "v-" + tab; if (tab !== "calendar") $("#view").onclick = null;
+  ({ students: studentsView, leads: () => {}, calendar: () => {}, board: () => {}, team: () => {}, security: securityView, numbers: () => {} })[tab]();
   fresh = true; paint(); fresh = false; badge();
 }
 // A red count on the Security tab: people locked out and devices waiting at the door.
@@ -141,9 +142,10 @@ function badge() {
 function paint() {
   if (!S || !$("#view")) return;
   badge();
-  ({ students: paintStudents, leads: () => drawTable($("#view"), S, (id) => { tab = "students"; view(); pick(id); }), board: paintBoard, team: paintTeam, security: paintSecurity, numbers: paintNumbers })[tab]();
+  ({ students: paintStudents, leads: () => drawTable($("#view"), S, goTo), calendar: () => drawCalendar($("#view"), S, goTo, act), board: paintBoard, team: paintTeam, security: paintSecurity, numbers: paintNumbers })[tab]();
 }
 
+const goTo = (id) => { $("#view").onclick = null; tab = "students"; view(); pick(id); };
 // ---------- students: queue, one timeline, details ----------
 const here = (l) => !!(l.online && l.wait); // on their page this second, waiting for us
 function queue() {
