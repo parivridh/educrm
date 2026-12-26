@@ -26,6 +26,9 @@
 .st-desk,.st-phone{box-shadow:0 30px 60px -30px #000!important}
 .st-row.on{background:#eef0ff!important;box-shadow:0 0 0 1px var(--edge),0 14px 30px -16px #000!important}
 .st-row em{background:var(--inkfill)!important;color:var(--soft)}
+/* in Night the two little screens are dark too */
+:root:not([data-theme=quartz]) .st-phone{border-color:#2c2b3d;background:#11111a;color:#f0f1f8}:root:not([data-theme=quartz]) .st-phone i{background:#26234a}:root:not([data-theme=quartz]) .st-phone i+i{background:#0e3b3c}
+:root:not([data-theme=quartz]) .st-desk{background:#11111a;color:#f0f1f8;outline:1px solid #ffffff1f}:root:not([data-theme=quartz]) .st-desk>i{background:#1e1e2b}:root:not([data-theme=quartz]) .st-row{background:#181823}:root:not([data-theme=quartz]) .st-row small{color:#a0a3b8}:root:not([data-theme=quartz]) .st-row.on{background:#26234a!important}
 /* what it costs */
 .hr-count b{background:none!important;color:var(--ink)!important;font-family:Display,serif;font-weight:400}
 .hire input.hr-slide{height:3px;border-radius:0!important;background:linear-gradient(var(--edge),var(--edge)) 0/var(--at,0%) 100% no-repeat,#8884!important;margin:12px 0}

@@ -57,7 +57,7 @@ export function story(host) {
       c.style.transform = `translateY(${(1 - come) * 105}vh) translateY(${-under * 20}px) scale(${1 - under * 0.055}) rotate(${(1 - come) * (i % 2 ? -9 : 9)}deg)`;
     });
     const step = p < FLY * 0.6 ? 0 : p < FLY ? 1 : 2 + cl(Math.floor(k), 0, CARDS.length - 1);
-    if (now.dataset.n !== String(step)) { now.dataset.n = step; now.textContent = STEPS[step]; }
+    if (now.dataset.n !== String(step)) { now.dataset.n = step; now.textContent = STEPS[step]; now.style.visibility = step > 1 ? "hidden" : ""; } // each card has its own title
   }
   // The slides: the message waits, arrives, is answered, then one card each.
   const stops = [0, FLY * 0.52, FLY * 0.93, ...CARDS.map((c, i) => FLY - 0.01 + ((i + 0.7) / DEAL) * (1 - FLY))];

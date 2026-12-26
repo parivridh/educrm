@@ -273,9 +273,10 @@ function drawPath() {
   $$("[data-to]", el).forEach((b) => (b.onclick = () => app.moveTo(l.id, b.dataset.to)));
 }
 const setDue = (l, t, ok = "Follow-up set") => app.act(() => A.api("POST", `/lead/${l.id}/due`, { due: t }), ok);
-const slots = (l, close) => { $$("[data-due]").forEach((b) => (b.onclick = () => { close?.(); setDue(l, +b.dataset.due); })); const w = $("#when"); if (w) w.onchange = () => { const t = new Date(w.value).getTime(); if (t > Date.now()) { w.blur(); close?.(); setDue(l, t); } }; };
+// Only the buttons inside `root`: the details panel redraws while the small window is open, and must not take over its buttons.
+const slots = (root, l, close) => { $$("[data-due]", root).forEach((b) => (b.onclick = () => { close?.(); setDue(l, +b.dataset.due); })); const w = $("#when", root); if (w) w.onchange = () => { const t = new Date(w.value).getTime(); if (t > Date.now()) { w.blur(); close?.(); setDue(l, t); } }; };
 const times = () => `<div class="pickt">${followUps().map(([k, t]) => `<button type="button" class="btn line" data-due="${t}">${k}</button>`).join("")}</div><label class="when1">Or pick a time<input type="datetime-local" id="when"></label>`;
-function later(l) { modal(`<h2>When will you get back to ${esc(first(l))}?</h2><p>They come back to the top of your Home page at that time.</p>${times()}`, (d, close) => slots(l, close)); }
+function later(l) { modal(`<h2>When will you get back to ${esc(first(l))}?</h2><p>They come back to the top of your Home page at that time.</p>${times()}`, (d, close) => slots(d, l, close)); }
 const date = (t) => new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 function drawSide() {
   drawPath(); hint();
@@ -288,7 +289,7 @@ function drawSide() {
       <dt>Agreed to contact</dt><dd>${l.stop ? `<span class="bad">Withdrawn on ${date(l.stop)}</span>` : l.consent?.when ? `${date(l.consent.when)}<small>${esc(l.consent.how)}</small>` : "Not recorded"}</dd></dl><button class="btn line" id="edit">Edit details</button></section>
     ${over(l) ? "" : `<section><h3>Chance of joining</h3><p class="lead1"><span class="heat1 ${h.label.toLowerCase()}">${h.label}</span>${h.points} out of 100</p><ul class="why1">${h.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>`}
     <section><h3>More</h3><div class="links">${over(l) ? "" : `<button id="nojoin">Mark as not joining</button>`}<button id="past">See every change</button>${boss ? `<button id="looked">See who opened this student</button>` : ""}${l.stop ? "" : `<button id="nocall">They asked for no contact</button>`}${boss ? `<button id="wipe" class="bad">Erase this student</button>` : ""}</div></section>`;
-  slots(l);
+  slots(el, l);
   const on = (id, fn) => { const b = $("#" + id, el); if (b) b.onclick = fn; };
   on("visit", () => { const via = channelFor(l) === "note" ? "whatsapp" : channelFor(l); visit(first(l), via, async (text, at) => { await deliver(l, via, text); await setDue(l, at, "Visit booked"); }); });
   on("looked", () => app.go("security", { part: "log", lead: l.id })); on("edit", () => edit(l)); on("nojoin", () => app.moveTo(l.id, S.lost));
