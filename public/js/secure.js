@@ -96,7 +96,7 @@ function rename(d) {
 }
 
 // ---------- rules ----------
-const DPDP = [["Ask before you collect", "The form and the walk-in both need a ticked consent box, saved with the date."], ["Use it only for that", "Contact details are only used to talk about admission, through the college’s own channels."], ["Let people see it", "The student’s page has “My data”, showing what the college holds."], ["Let them say stop", "One button stops all contact. Only the student can start it again."], ["Erase when asked", "The student or a manager can erase the record and every message."], ["Keep it safe", "Scrambled storage, registered devices, office network only, no export."], ["Know what happened", "Every view and change is in a log that shows if anyone tampers with it."]];
+const DPDP = [["Ask before you collect", "The student ticks the consent box, on the website or on their own phone, and the date is saved."], ["Use it only for that", "Contact details are only used to talk about admission, through the college’s own channels."], ["Let people see it", "The student’s page has “My data”, showing what the college holds."], ["Let them say stop", "One button stops all contact. Only the student can start it again."], ["Erase when asked", "The student or a manager can erase the record and every message."], ["Keep it safe", "Scrambled storage, registered devices, office network only, no export."], ["Know what happened", "Every view and change is in a log that shows if anyone tampers with it."]];
 function rules(box, first) {
   if (!first && box.contains(document.activeElement)) return; // somebody is choosing
   const c = S.controls, types = {};

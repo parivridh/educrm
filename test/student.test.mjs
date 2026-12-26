@@ -65,10 +65,10 @@ test("whoever typed a number first does not own the file once somebody writes fr
 test("staff can record a stop, but only the student can end it", async () => {
   const { o, v, student, file, id } = await office(), c = await o.who((await file()).owner);
   assert.equal((await c("POST", `/lead/${id}/stop`)).status, 200); assert.ok((await file()).stop);
-  assert.equal((await c("POST", `/lead/${id}/edit`, { phone: "1444400009" })).status, 400, "not with a new number");
+  assert.equal((await c("POST", `/lead/${id}/ask`)).status, 400, "not by asking for a new number");
   await student("POST", "/chat", { text: "You may call me now" }); assert.equal((await file()).stop, null);
-  await c("POST", `/lead/${id}/stop`); const r = await c("POST", "/walkin", { name: "Riya Test", phone: PHONE, consent: true });
-  assert.deepEqual([r.json.fresh, r.json.stop], [false, true]); assert.ok((await file()).stop, "not with a walk-in");
+  await c("POST", `/lead/${id}/stop`); const { code } = (await c("POST", "/walkin", { name: "Riya Again" })).json;
+  assert.equal((await post(`/api/${o.id}/desk`, { code, phone: PHONE, consent: true })).status, 200); assert.ok((await file()).stop, "not with a walk-in");
 });
 test("a manager can erase a student who asked for it, and nobody else can", async () => {
   const { o, v, student, file, id } = await office(), c = await o.who((await file()).owner);

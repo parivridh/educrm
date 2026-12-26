@@ -5,14 +5,14 @@ import { followUps } from "./insights.js";
 export const KEYS = [["Ctrl K", "Find a student or an action"], ["J  K", "Next or previous student"], ["R", "Write a reply"], ["N", "Write a private note"], ["C", "Call"], ["Esc Esc", "Hide the screen"], ["?", "This list"]];
 export const help = () => modal(`<h2>Keyboard shortcuts</h2><dl class="keys">${KEYS.map(([k, what]) => `<dt>${k.split("  ").map((x) => `<kbd>${x}</kbd>`).join(" ")}</dt><dd>${what}</dd>`).join("")}</dl>`);
 
-// Type a few letters, press Enter. When nothing matches, `last` may still have an answer, such as looking up a caller's full number.
-export function palette(items, last) {
-  modal(`<h2 class="sr">Find a student</h2><input class="pal-q" type="text" placeholder="Name, roll number or a full phone number" aria-label="Find a student or an action" autocomplete="off"><ul class="pal" role="listbox"></ul>`, (d, close) => {
+// Type a few letters, press Enter.
+export function palette(items) {
+  modal(`<h2 class="sr">Find a student</h2><input class="pal-q" type="text" placeholder="Name or roll number" aria-label="Find a student or an action" autocomplete="off"><ul class="pal" role="listbox"></ul>`, (d, close) => {
     const q = $(".pal-q", d), list = $(".pal", d);
     let shown = [], at = 0;
     const draw = () => {
       const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-      shown = items.filter((i) => words.every((w) => i.find.toLowerCase().includes(w))).slice(0, 8); const more = !shown.length && last?.(q.value); if (more) shown = [more]; at = Math.min(at, Math.max(0, shown.length - 1));
+      shown = items.filter((i) => words.every((w) => i.find.toLowerCase().includes(w))).slice(0, 8); at = Math.min(at, Math.max(0, shown.length - 1));
       list.innerHTML = shown.map((i, n) => `<li role="option" aria-selected="${n === at}" data-n="${n}"><b>${esc(i.name)}</b><span>${esc(i.note || "")}</span></li>`).join("") || `<li class="none">Nobody matches. Try part of the name.</li>`;
     };
     const run = (n) => { const i = shown[n]; if (i) { close(); i.run(); } };

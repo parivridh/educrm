@@ -27,7 +27,7 @@ export function heard(m, old) {
   if (m.t === "leads") { if (m.leads.some((l) => l.id === open)) load(open); return; }
   if (m.t === "state") { if (open && lead()?.touched !== old) load(open); return; }
   if (m.lead.id !== open) return;
-  if (old && (old.phone !== m.lead.phone || old.email !== m.lead.email) && $(".ib-facts .num")) { $(".ib-facts .num span").textContent = hidden(m.lead); shutter($(".ib-facts .num")); }
+  if (old && (old.phone !== m.lead.phone || old.email !== m.lead.email) && $(".ib-facts .num")) { $(".ib-facts .num span").textContent = hidden(m.lead); shutter($(".ib-facts .num")); if (channel === "note" && !$("#text")?.value) { channel = channelFor(m.lead); $$("[name=ch]").forEach((r) => (r.checked = r.value === channel)); } drawNotices(); }
   if (old && old.name !== m.lead.name && $("#nm")) $("#nm").textContent = m.lead.name;
   if (m.redo) return load(open);
   const news = (m.ev || []).filter((e) => !thread.some((x) => x.id === e.id));
@@ -53,7 +53,7 @@ export function drawInbox(host, isFirst) {
 }
 const row = (l) => {
   const said = l.wait ? l.ask || (l.wch === "walkin" ? "Came to the office" : l.wch === "call" || l.wch === "video" ? "Tried to call" : "Waiting for an answer") : l.stop ? "Asked for no contact" : l.due && !over(l) ? `Follow-up ${until(l.due).replace(" late", " overdue")}` : l.lost || (l.stage === "Enrolled" ? "Enrolled" : "Nothing planned");
-  return `<button class="ib-row ${l.id === open ? "on" : ""} ${l.wait ? "wait" : ""}" data-id="${l.id}">${avatar(l.name)}<b>${esc(l.name)}</b><time class="${l.wait ? waitLevel(l.wait) : ""}">${here(l) ? "Online" : l.wait ? waited(l.wait) : l.touched ? ago(l.touched).replace(" ago", "") : ""}</time><span class="${!l.wait && isLate(l) && !over(l) ? "bad" : ""}">${esc(said)}</span><small><i class="sd s${app.S.stages.indexOf(l.stage)}"></i>${esc(l.stage)}, ${esc(l.course)}${!over(l) && !l.stop && score(l, app.S.stages).label === "Hot" ? `<i class="hotmark">Hot</i>` : ""}</small></button>`;
+  return `<button class="ib-row ${l.id === open ? "on" : ""} ${l.wait ? "wait" : ""}" data-id="${l.id}">${avatar(l.name)}<b>${esc(l.name)}<i class="rn">${esc(l.roll)}</i></b><time class="${l.wait ? waitLevel(l.wait) : ""}">${here(l) ? "Online" : l.wait ? waited(l.wait) : l.touched ? ago(l.touched).replace(" ago", "") : ""}</time><span class="${!l.wait && isLate(l) && !over(l) ? "bad" : ""}">${esc(said)}</span><small><i class="sd s${app.S.stages.indexOf(l.stage)}"></i>${esc(l.stage)}, ${esc(l.course)}${!over(l) && !l.stop && score(l, app.S.stages).label === "Hot" ? `<i class="hotmark">Hot</i>` : ""}</small></button>`;
 };
 function paint(isFirst) {
   const rows = queue(), mine = app.S.leads.filter((l) => l.stage !== app.S.lost); if (!$("#rows")) return;
@@ -65,9 +65,10 @@ function paint(isFirst) {
 
 // ---------- one student ----------
 // What the screen says about contact details it is never given.
-const hidden = (l) => (l.phone && l.email ? "contacts hidden" : l.phone ? "number hidden" : l.email ? "email hidden" : "no number or email");
+const hidden = (l) => (l.phone && l.email ? "contacts hidden" : l.phone ? "number hidden" : l.email ? "email hidden" : "no number yet");
+const can = (l, ch) => (ch === "note" ? true : ch === "chat" ? l.chat : l.stop ? false : !!(ch === "email" ? l.email : l.phone));
 // Answer where the student is: their open page first, then the channel they last wrote on.
-const channelFor = (l) => (l.stop && !l.chat ? "note" : l.online || l.stop ? "chat" : ["whatsapp", "sms", "email"].includes(l.wch) ? l.wch : "whatsapp");
+const channelFor = (l) => (l.online || l.stop ? ["chat"] : [l.wch === "chat" ? "" : l.wch, "whatsapp", "email", "chat"]).find((ch) => ["whatsapp", "sms", "email", "chat"].includes(ch) && can(l, ch)) || "note";
 export async function pick(id, focus) {
   if (!id || !app.lead(id)) return;
   if (id !== open) { pending?.now(); only = "all"; pane = "chat"; }
@@ -206,10 +207,10 @@ function hint() {
   const el = $("#hint"), l = lead(), form = $("#composer"); if (!el || !l) return;
   // A student who asked for no contact is left alone until they write again.
   const was = form.classList.contains("quiet"), box = $("#text"), say = (t, warn) => { el.textContent = el.title = t; el.classList.toggle("warn", !!warn); };
-  form.classList.toggle("quiet", !!l.stop); $$("[name=ch]", form).forEach((r) => (r.disabled = !!l.stop && r.value !== "note" && !(r.value === "chat" && l.chat)));
+  form.classList.toggle("quiet", !!l.stop); $$("[name=ch]", form).forEach((r) => (r.disabled = !can(l, r.value)));
   for (const b of $$("#call,#video")) b.disabled = !!l.stop && !(l.chat && l.online);
   $("#later").disabled = !!l.stop;
-  if (l.stop ? $("[name=ch]:checked", form)?.disabled : was) { channel = channelFor(l); $$("[name=ch]", form).find((r) => r.value === channel).checked = true; }
+  if ($("[name=ch]:checked", form)?.disabled || (was && !l.stop)) { channel = channelFor(l); $$("[name=ch]", form).find((r) => r.value === channel).checked = true; }
   box.placeholder = channel === "note" ? "Write a note that only staff can see" : `Write to ${first(l)}. Type / for saved replies`;
   if (l.guest && channel === "chat") return say(`Someone typed this number on the website. Make sure it is ${first(l)} before you share anything.`, true);
   if (l.stop) return say(l.chat ? "They asked for no contact. Someone opened a new chat with their number, and you may answer it there." : `${first(l)} asked for no contact. You can only add a note. If they write again, you can reply.`);
@@ -245,7 +246,8 @@ function drawEvents() {
 function drawNotices() {
   const el = $("#notices"), l = lead(); if (!el || !l) return;
   const pin = l.pin && thread.find((e) => e.id === l.pin), others = peeks[l.id] || [];
-  el.innerHTML = (others.length ? `<p class="peek1">${icon("people")}<span><b>${esc(others.join(" and "))}</b> ${others.length > 1 ? "have" : "has"} this student open too.</span></p>` : "") + (pin ? `<p>${icon("note")}<span>${esc(pin.text)}</span><button type="button" data-unpin>Unpin</button></p>` : "");
+  el.innerHTML = (l.phone || l.stop || over(l) ? "" : `<p class="nonum1">${icon("lock")}<span>${esc(first(l))} has not typed a phone number yet.</span><button type="button" data-ask>Show the code</button></p>`) + (others.length ? `<p class="peek1">${icon("people")}<span><b>${esc(others.join(" and "))}</b> ${others.length > 1 ? "have" : "has"} this student open too.</span></p>` : "") + (pin ? `<p>${icon("note")}<span>${esc(pin.text)}</span><button type="button" data-unpin>Unpin</button></p>` : "");
+  const ask = $("[data-ask]", el); if (ask) ask.onclick = () => app.askNumber(l);
   const off = $("[data-unpin]", el); if (off) off.onclick = () => app.act(() => A.api("POST", `/lead/${l.id}/pin`, { event: 0 }), "Unpinned");
 }
 // One line to catch up on a longer conversation. The rules are always there. The AI is asked only when someone presses the button.
@@ -305,11 +307,12 @@ function drawSide() {
 function edit(l) {
   const S = app.S, sel = (n, o, v) => `<select name="${n}">${[...new Set([v, ...o])].map((x) => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
   modal(`<h2>${esc(l.name)}</h2><form class="form"><label>Name<input name="name" required minlength="2" maxlength="60" value="${esc(l.name)}" autocomplete="off"></label><div class="two"><label>Course${sel("course", S.courses, l.course)}</label><label>Language${sel("lang", S.langs, l.lang)}</label></div><label>City<input name="city" maxlength="40" value="${esc(l.city)}" autocomplete="off"></label>
-    ${l.stop ? "" : `<label>New phone number<input name="phone" inputmode="tel" autocomplete="off" placeholder="${l.phone ? "On file, hidden" : "None yet"}"></label><label>New email<input name="email" autocomplete="off" placeholder="${l.email ? "On file, hidden" : "None yet"}"></label><p class="fine">Leave these two empty to keep what we have. You can replace a number, but not see the old one.</p>`}<button class="btn main wide">Save</button><p class="err" role="alert"></p></form>`, (d, close) => {
+    ${l.stop ? "" : `<p class="nonum">${icon("lock")}<span>Only ${esc(first(l))} can type a phone number or an email. <button type="button" class="link" id="askn">Show the code for their phone</button></span></p>`}<button class="btn main wide">Save</button><p class="err" role="alert"></p></form>`, (d, close) => {
+    const ask = $("#askn", d); if (ask) ask.onclick = () => { close(); app.askNumber(l); };
     $("form", d).onsubmit = async (e) => { e.preventDefault(); try { await A.api("POST", `/lead/${l.id}/edit`, Object.fromEntries(new FormData(e.target))); close(); toast("Saved"); } catch (x) { x.gate ? (close(), app.trouble(x)) : ($(".err", d).textContent = x.message); } };
   });
 }
-export const ring = (ch = "call") => { const l = lead(); if (!l || $("#call")?.disabled) return; startCall({ lead: l, channel: ch, line: app.line(), relay: () => A.api("GET", "/ice").then((r) => r.ice, () => []), fail: (t) => toast(t, "bad"), finish: async (r, done) => {
+export const ring = (ch = "call") => { const l = lead(); if (!l || $("#call")?.disabled) return; if (!l.phone && !l.online) return app.askNumber(l); startCall({ lead: l, channel: ch, line: app.line(), relay: () => A.api("GET", "/ice").then((r) => r.ice, () => []), fail: (t) => toast(t, "bad"), finish: async (r, done) => {
   if (!(await app.act(() => A.api("POST", `/lead/${l.id}/call`, r), done))) return;
   count("calls", l.id);
   if (!app.embedded) outcome(first(l), async (how, note, due) => {

@@ -31,7 +31,7 @@ input,select,textarea{caret-color:var(--violet2)}
 .ticket:after{content:"is all anyone ever sees";font:600 12px/1 UI,sans-serif;color:var(--violet2);letter-spacing:.02em}
 .ht{margin:0;position:relative;aspect-ratio:16/10;width:100%;border-radius:22px;overflow:hidden;border:1px solid rgba(196,200,255,.18);background:#0b0a15;box-shadow:0 50px 130px -40px rgba(139,108,255,.7),0 30px 70px -40px #000;cursor:crosshair;animation:rise-in .9s .3s var(--ease) both}
 .ht canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
-.ht figcaption{position:absolute;left:14px;bottom:12px;font-size:13px;font-weight:600;color:#fff;background:rgba(10,9,20,.72);border:1px solid var(--line);border-radius:99px;padding:6px 13px;pointer-events:none;backdrop-filter:blur(8px)}
+.ht .tip1{margin:0;position:absolute;left:14px;bottom:12px;font-size:13px;font-weight:600;color:#fff;background:rgba(10,9,20,.72);border:1px solid var(--line);border-radius:99px;padding:6px 13px;pointer-events:none;backdrop-filter:blur(8px)}
 @keyframes rise-in{from{opacity:0;transform:translateY(26px) scale(.98)}}
 @media(max-width:900px){.hero-grid{grid-template-columns:minmax(0,1fr);min-height:0;padding-top:36px}}
 

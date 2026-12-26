@@ -10,13 +10,15 @@ let line, vid;
 
 export async function start() {
   document.title = "Admissions enquiry";
+  const code = location.hash.match(/^#d=([\w-]{20})$/)?.[1];
+  if (code) { history.replaceState(null, "", location.pathname); return desk(code); } // scanned at the front desk
   if (localStorage.getItem(KEY)) { try { return await chat(await A.open("GET", "/me", null, me())); } catch (e) { if (e.status === 404) localStorage.removeItem(KEY); } }
   form();
 }
 async function form(keep = {}) {
   let p; try { p = await A.open("GET", "/public"); } catch (e) { $("#app").innerHTML = `<main class="enq"><section><h1>Enquiries are closed</h1><p>${esc(e.message)}</p></section></main>`; return; }
   const opt = (a) => a.map((x) => `<option>${esc(x)}</option>`).join("");
-  $("#app").innerHTML = `<main class="enq"><section><div class="langs" role="group" aria-label="Language">${Object.entries(NAMES).map(([k, n]) => `<button type="button" data-l="${k}" lang="${k}" aria-pressed="${k === language()}">${n}</button>`).join("")}</div><b class="mark">${t("brand")}</b><h1>${t("title")}</h1><p>${t("sub")}</p>
+  $("#app").innerHTML = `<main class="enq"><section>${languages()}<b class="mark">${t("brand")}</b><h1>${t("title")}</h1><p>${t("sub")}</p>
     <form class="form" id="f"><label>${t("name")}<input name="name" required maxlength="60" autocomplete="name"></label><label>${t("phone")}<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="${t("digits")}"></label><label>${t("email")}<input name="email" type="email" autocomplete="email"></label>
     <div class="two"><label>${t("course")}<select name="course">${opt(p.courses)}</select></label><label>${t("lang")}<select name="lang">${opt(p.langs)}</select></label></div><label>${t("question")}<textarea name="question" rows="3" maxlength="500"></textarea></label>
     <label class="tick"><input type="checkbox" name="consent" required><span>${t("consent")}</span></label><button class="btn dark wide">${t("send")}</button><p class="err" id="err" role="alert"></p>
@@ -25,9 +27,7 @@ async function form(keep = {}) {
   // What was typed survives a reload, on this computer only, until the form is sent.
   if (!Object.keys(keep).length) try { keep = JSON.parse(sessionStorage.getItem("educrm:form")) || {}; delete keep.consent; } catch {}
   $("#f").oninput = () => { try { sessionStorage.setItem("educrm:form", JSON.stringify(Object.fromEntries(new FormData($("#f"))))); } catch {} };
-  const num = $("[name=phone]"), left = document.createElement("small"); left.className = "digits"; left.setAttribute("aria-live", "polite"); num.after(left);
-  const check = () => { const n = num.value.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "").length; left.textContent = !n ? "" : n < 10 ? t("more", 10 - n) : n === 10 ? t("good") : ""; left.classList.toggle("ok", n === 10); };
-  num.addEventListener("input", check);
+  const check = digitsLeft($("[name=phone]"));
   for (const [k, v] of Object.entries(keep)) { const i = $("#f").elements[k]; if (i && i.type !== "checkbox") i.value = v; else if (i) i.checked = true; }
   $("[name=lang]").value = { en: keep.lang || "English", hi: "Hindi", kn: "Kannada" }[language()];
   check();
@@ -35,12 +35,39 @@ async function form(keep = {}) {
     e.preventDefault(); const b = $("#f .btn"), d = Object.fromEntries(new FormData(e.target)); b.disabled = true;
     try {
       const r = await A.open("POST", "/enquire", { ...d, consent: d.consent === "on" });
-      localStorage.setItem(KEY, r.portal); sessionStorage.removeItem("educrm:form");
-      try { await chat(await A.open("GET", "/me", null, me())); }
-      catch { localStorage.removeItem(KEY); $("#app").innerHTML = `<main class="enq"><section><h1>${t("thanks")}</h1><p>${t("thanks2")}</p></section></main>`; }
+      sessionStorage.removeItem("educrm:form"); await enter(r.portal);
     } catch (x) { b.disabled = false; $("#err").textContent = x.message; }
   };
 }
+// Counts the digits while they are typed, so a missing one is noticed at once.
+function digitsLeft(num) {
+  const left = document.createElement("small"); left.className = "digits"; left.setAttribute("aria-live", "polite"); num.after(left);
+  const check = () => { const n = num.value.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "").length; left.textContent = !n ? "" : n < 10 ? t("more", 10 - n) : n === 10 ? t("good") : ""; left.classList.toggle("ok", n === 10); };
+  num.addEventListener("input", check); return check;
+}
+async function enter(portal) {
+  localStorage.setItem(KEY, portal);
+  try { await chat(await A.open("GET", "/me", null, me())); }
+  catch { localStorage.removeItem(KEY); $("#app").innerHTML = `<main class="enq"><section><h1>${t("thanks")}</h1><p>${t("thanks2")}</p></section></main>`; }
+}
+// Someone at the front desk scanned the code on the counsellor’s screen. Their number goes from this phone straight to the server.
+async function desk(code) {
+  let p; try { p = await A.open("POST", "/desk/open", { code }); } catch { $("#app").innerHTML = `<main class="enq"><section><b class="mark">${t("brand")}</b><h1>${t("deskOld")}</h1><p>${t("deskOld2")}</p></section></main>`; return; }
+  setLanguage({ Hindi: "hi", Kannada: "kn" }[p.lang] || "en"); // the language they asked for at the desk
+  const draw = (keep = {}) => {
+    $("#app").innerHTML = `<main class="enq"><section>${languages()}<b class="mark">${t("brand")}</b><h1>${t("deskHi", esc(p.name))}</h1><p class="lockp">${icon("lock")}<span>${t("deskP")}</span></p>
+      <form class="form" id="f"><label>${t("phone")}<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="${t("digits")}"></label><label>${t("email")}<input name="email" type="email" autocomplete="email"></label><label class="tick"><input type="checkbox" name="consent" required><span>${t("consent")}</span></label><button class="btn dark wide">${t("deskGo")}</button><p class="err" id="err" role="alert"></p><p class="fine">${t("demo")}</p></form></section></main>`;
+    const f = $("#f"), check = digitsLeft(f.phone); f.phone.value = keep.phone || ""; f.email.value = keep.email || ""; f.consent.checked = !!keep.consent; check();
+    document.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => { const k = Object.fromEntries(new FormData(f)); setLanguage(b.dataset.l); draw(k); }));
+    f.onsubmit = async (e) => {
+      e.preventDefault(); const b = $(".btn", f); b.disabled = true;
+      try { await enter((await A.open("POST", "/desk", { code, phone: f.phone.value, email: f.email.value, consent: f.consent.checked })).portal); toast(t("deskDone"), "good"); }
+      catch (x) { b.disabled = false; $("#err").textContent = x.message; }
+    };
+  };
+  draw();
+}
+const languages = () => `<div class="langs" role="group" aria-label="Language">${Object.entries(NAMES).map(([k, n]) => `<button type="button" data-l="${k}" lang="${k}" aria-pressed="${k === language()}">${n}</button>`).join("")}</div>`;
 async function chat(s) {
   let me1 = s, typing;
   $("#app").innerHTML = `<main class="stu"><header><div><h1 id="cn"></h1><span id="st" aria-live="polite"></span></div><button class="link" id="mydata">${t("myData")}</button></header><p class="privacy">${icon("lock")}${t("private")}</p><p class="offline" id="off" role="status" hidden>${t("offline")}</p><div class="log" id="log" aria-live="polite"></div>

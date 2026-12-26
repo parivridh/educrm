@@ -17,6 +17,7 @@ const ATTACKS = [
   ["Use an old recording", "Signed correctly, one minute ago", async () => get("/state", await A.seal("GET", "/state", "", { ts: Date.now() - 6e4 }))],
   ["Guess a student’s private chat link", "A random key", () => get("/me", { "x-portal": A.guess() })],
   ["Fake a WhatsApp message", "A message with no signature from WhatsApp", async () => { const r = await fetch(`/hooks/${A.office}/whatsapp`, { method: "POST", body: "{}" }); if (!r.ok) throw Object.assign(new Error((await r.json()).error), { status: r.status }); }],
+  ["Type in a student’s phone number", "Only the student can, on their own phone", () => A.api("POST", "/walkin", { name: "Break-in drill", phone: "9876543210" })],
   ["Send a number out in Hindi digits", "Writes ९८७६५ ४३२१० in a note", (S) => A.api("POST", `/lead/${S.leads[0].id}/send`, { channel: "note", text: "Call me on ९८७६५ ४३२१०" })],
   ["Download everything as the manager", "Even the boss cannot", () => A.api("POST", "/export")],
 ];

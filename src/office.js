@@ -12,10 +12,11 @@ const SESSION_LIFE = 8 * HOUR, RANK = ["counsellor", "lead", "manager"];
 const FRESH = 7 * SEC, AHEAD = 2 * SEC; // a signed request works once and only for this long, which is shorter than the office stays in memory
 // Every change to a student, with what it was before. Phone numbers and emails are only ever noted as changed.
 const HISTORY = "CREATE TABLE IF NOT EXISTS history(lead TEXT, ts INT, id INT, who TEXT, field TEXT, was TEXT, now TEXT, PRIMARY KEY(lead, ts, id)) WITHOUT ROWID";
+// One-time codes. With one, a student types their own number, on their own phone. Staff never do.
+const DESK = "CREATE TABLE IF NOT EXISTS desk(hash TEXT PRIMARY KEY, lead TEXT, who TEXT, exp INT) WITHOUT ROWID", DESK_LIFE = 30 * MIN;
 const TRACKED = { name: "Name", course: "Course", lang: "Language", city: "City", stage: "Stage", lost: "Why not joining", owner: "Counsellor", due: "Follow-up", stop: "Contact stopped", phone_enc: "Phone number", email_enc: "Email" };
 const BURSTS = [5, 10, 15, 25];
 const BURST_LIMIT = 15; // different student files in one minute
-const WRONG_GUESSES = 30; // numbers looked up in an hour that no student has
 const FORM_ONLY = "Filled in the enquiry form";
 // Quiet snooping: eight students opened in half an hour, and hardly any of them helped. Only what reaches the student counts as
 // help, because a note or a new follow-up could be made just to look busy.
@@ -69,7 +70,7 @@ export class Office extends DurableObject {
     this.use = JSON.parse(this.meta("use") || "null");
     // Offices opened before roll numbers get the column once.
     if (this.m.size && !this.m.has("roll")) { try { this.sql.exec("ALTER TABLE leads ADD COLUMN roll TEXT"); } catch { /* already there */ } this.meta("roll", 0); }
-    if (this.m.size) this.sql.exec(HISTORY);
+    if (this.m.size) this.sql.exec(`${HISTORY};${DESK}`);
   }
 
   // Every table keeps one copy of each row and as few indexes as possible: the free plan counts each written copy.
@@ -90,8 +91,8 @@ export class Office extends DurableObject {
       CREATE TABLE inbox(id TEXT PRIMARY KEY, ts INT) WITHOUT ROWID;
       CREATE TABLE audit(seq INTEGER PRIMARY KEY, ts INT, who TEXT, role TEXT, device TEXT, action TEXT, target TEXT, detail TEXT, level TEXT, prev TEXT, hash TEXT);
       CREATE INDEX al ON audit(seq) WHERE level!='info';
+      ${HISTORY}; ${DESK};
     `);
-    this.sql.exec(HISTORY);
   }
 
   one(q, ...a) { return this.all(q, ...a)[0]; }
@@ -245,14 +246,11 @@ export class Office extends DurableObject {
     list.push(Date.now());
     if (list.length > max) throw new Refuse(429, "Too many requests. Please wait a minute.");
   }
-  // Anything that says whether a number is known goes through here, because guessing a number means many wrong tries.
-  asking(me) {
-    this.limit("find" + me.id, 20, 5 * MIN);
-    if (this.recent("miss" + me.id, HOUR).length >= WRONG_GUESSES) throw new Refuse(429, "Too many numbers that no student has. Please wait an hour.");
-  }
-  missed(me) {
-    const list = this.recent("miss" + me.id, HOUR); list.push(Date.now());
-    if (list.length === WRONG_GUESSES) this.log(me, "Blocked: looked up too many numbers", "", `${WRONG_GUESSES} in an hour that no student has`, "high");
+  // No staff screen has a box for a phone number or an email, so a request that carries one was made by hand.
+  noNumbers(me, b, target = "") {
+    if (!b.phone && !b.email) return;
+    this.log(me, "Blocked: tried to type in a student's number or email", target, "", "high");
+    throw new Refuse(400, "Only the student can type their number, on their own phone.");
   }
 
   // ---------- requests ----------
@@ -337,6 +335,7 @@ export class Office extends DurableObject {
     this.news.push({ ...row, text });
     const n = JSON.parse(l.n); n[ch] = (n[ch] || 0) + 1; l.n = JSON.stringify(n);
   }
+  tally(l) { l.n = JSON.stringify(this.all("SELECT ch, COUNT(*) n FROM events WHERE lead=? GROUP BY ch", l.id).reduce((n, r) => ({ ...n, [r.ch]: r.n }), {})); }
   veil(text) { return text ? "e1:" + this.seal(text) : text; }
   words(text) { return typeof text === "string" && text.startsWith("e1:") ? this.open(text.slice(3)) : text; }
   said(q, ...a) { return this.all(q, ...a).map((r) => ({ ...r, text: this.words(r.text) })); }
@@ -613,9 +612,7 @@ export class Office extends DurableObject {
       if (this.demo && this.one("SELECT COUNT(*) n FROM leads").n > 2000) throw new Refuse(429, "This demo office is full.");
       const phone = cleanPhone(b.phone), email = str(b.email, 120).toLowerCase();
       if (!str(b.name)) throw new Refuse(400, "Please enter your name.");
-      if (!/^\d{11,15}$/.test(phone)) throw new Refuse(400, "Please enter a 10-digit phone number.");
-      if (email && !EMAIL.test(email)) throw new Refuse(400, "Please check the email address.");
-      if (b.consent !== true) throw new Refuse(400, "Please tick the consent box so we may contact you.");
+      this.checkContact(phone, email, b.consent);
       const from = { name: str(b.name, 60), phone, email, course: COURSES.includes(b.course) ? b.course : "Not decided", lang: LANGS.includes(b.lang) ? b.lang : "English", city: redact(str(b.city, 40)) };
       // Never tell a visitor that a number is already known, and never show them the earlier chat:
       // each enquiry gets its own chat, and only sees what was said in it.
@@ -629,6 +626,17 @@ export class Office extends DurableObject {
       return { portal };
     }
     if (path.startsWith("/me")) return this.student(method, path, b, ctx);
+    if (method === "POST" && (path === "/desk" || path === "/desk/open")) {
+      // The student's half of the front desk: their own phone, holding the code from the counsellor's screen.
+      this.limit("desk" + ctx.ip, 120, 5 * MIN);
+      const d = this.one("SELECT * FROM desk WHERE hash=? AND exp>?", sha(str(b.code) || "-"), now), l = d && this.one("SELECT * FROM leads WHERE id=? AND erased=0", d.lead);
+      if (!l || l.stop) throw new Refuse(404, "This code has been used or is too old. Please ask at the desk for a new one.");
+      if (path === "/desk/open") return { name: l.name.split(" ")[0], course: l.course, lang: l.lang };
+      const phone = cleanPhone(b.phone), email = str(b.email, 120).toLowerCase();
+      this.checkContact(phone, email, b.consent);
+      this.run("DELETE FROM desk WHERE hash=?", d.hash);
+      return { portal: this.ownNumber(l, d.who, phone, email, b.here === true) };
+    }
 
     if (method === "GET" && path.startsWith("/door/")) {
       const d = this.one("SELECT * FROM devices WHERE id=?", path.slice(6));
@@ -766,21 +774,13 @@ export class Office extends DurableObject {
     if (m) return this.leadAction(method, me, m[1], m[2], b, str);
 
     if (method === "POST" && path === "/walkin") {
-      if (!str(b.name) || !/^\d{11,15}$/.test(cleanPhone(b.phone))) throw new Refuse(400, "A walk-in needs a name and a 10-digit phone number.");
-      if (b.consent !== true) throw new Refuse(400, "Ask the student for consent and tick the box.");
-      this.asking(me);
-      const { l, fresh } = this.receive({ channel: "walkin", from: { name: str(b.name, 60), phone: b.phone, course: COURSES.includes(b.course) ? b.course : undefined, lang: LANGS.includes(b.lang) ? b.lang : undefined }, text: str(b.note, 500) || "Visited the front desk" }, { set: { consent: JSON.stringify({ when: now, how: "Agreed at the front desk", purpose: "Admission counselling only" }) } });
-      this.log(me, fresh ? "Added a walk-in" : "Walk-in joined to an existing student", "student:" + l.id);
-      const mine = me.role !== "counsellor" || l.owner === me.id;
-      return { owner: this.user(l.owner)?.name, name: mine ? l.name : redact(str(b.name, 60)), fresh, stop: mine && !!l.stop };
-    }
-    if (method === "POST" && path === "/find") {
-      // For a caller who gives their number: finds the student it belongs to, and never shows a number back.
-      this.asking(me);
-      const l = this.findLead({ phone: b.text, email: str(b.text, 120) }), mine = l && (me.role !== "counsellor" || l.owner === me.id);
-      this.log(me, "Looked up a number", l ? "student:" + l.id : "", l ? (mine ? "" : "Assigned to someone else") : "Nobody has it");
-      if (!l) this.missed(me);
-      return mine ? { id: l.id } : { with: l ? this.user(l.owner)?.name || "nobody yet" : null };
+      // Someone at the front desk gets a roll number at once. Their phone number is theirs to type.
+      this.noNumbers(me, b);
+      if (str(b.name).length < 2) throw new Refuse(400, "Please enter the student’s name.");
+      this.limit("walk" + me.id, 30, 5 * MIN);
+      const { l } = this.receive({ channel: "walkin", from: { name: str(b.name, 60), course: match(COURSES, b.course), lang: match(LANGS, b.lang) }, text: str(b.note, 500) || "Visited the front desk" }, { set: { consent: "{}" } });
+      this.log(me, "Added a walk-in", "student:" + l.id);
+      return { id: l.id, name: l.name, roll: l.roll, owner: this.user(l.owner)?.name, mine: me.role !== "counsellor" || l.owner === me.id, code: this.desk(l, me) };
     }
     if (method === "POST" && path === "/pin") {
       this.limit("pin" + me.id, 5, 5 * MIN);
@@ -1038,6 +1038,12 @@ export class Office extends DurableObject {
       } catch (e) { console.error("The AI did not answer.", e.message); if (/remotely/.test(e.message)) this.aiOff = true; }
       return { off: "none" };
     }
+    if (act === "ask") {
+      this.mayContact(l);
+      this.limit("ask" + me.id, 30, 5 * MIN);
+      this.log(me, "Asked a student to type their own number", ref);
+      return { code: this.desk(l, me) };
+    }
     if (act === "send") {
       const text = str(b.text, 1000), ch = b.channel, note = ch === "note";
       if (!text) throw new Refuse(400, "Write a message first.");
@@ -1056,7 +1062,7 @@ export class Office extends DurableObject {
       const long = longNumber(text);
       this.log(me, note ? "Added a note" : `Sent a message on ${ch}`, ref, long ? "It has a long number in it" : "", long ? "warn" : "info");
     } else if (act === "call") {
-      this.mayContact(l, b.real && "chat"); // a call that rings on their page is as good as a chat they opened
+      this.mayContact(l, b.real ? "chat" : "call"); // a call that rings on their page is as good as a chat they opened
       const ch = b.channel === "video" ? "video" : "call", secs = Math.min(Math.max(Number(b.seconds) || 0, 0), 4 * 3600);
       this.event(l, ch, "out", me.name, `${ch === "video" ? "Video session" : "Outgoing call"}, ${secs ? fmtDuration(secs) : "not answered"}`, { sim: !b.real, pid: b.real ? l.pid : null });
       this.change(l, { touched: now, ...(secs && { unread: 0, wait: null, ask: null, ...(l.stage === "New" && { stage: "Contacted" }) }) }); // whoever did not pick up is still waiting
@@ -1084,20 +1090,12 @@ export class Office extends DurableObject {
       this.change(l, { due });
       this.log(me, "Set a follow-up", ref);
     } else if (act === "edit") {
-      // A new number or email can be put in, but the old one is never shown.
-      const name = redact(str(b.name, 60)), set = name.length > 1 && name !== l.name ? { name } : {}, course = match(COURSES, b.course), lang = match(LANGS, b.lang), phone = cleanPhone(b.phone), email = str(b.email, 120).toLowerCase();
+      this.noNumbers(me, b, ref);
+      const name = redact(str(b.name, 60)), set = name.length > 1 && name !== l.name ? { name } : {}, course = match(COURSES, b.course), lang = match(LANGS, b.lang);
       if (course && course !== l.course) set.course = course;
       if (lang && lang !== l.lang) set.lang = lang;
       if (b.city !== undefined && redact(str(b.city, 40)) !== l.city) set.city = redact(str(b.city, 40));
-      if (b.phone && !/^\d{11,15}$/.test(phone)) throw new Refuse(400, "Please enter a 10-digit phone number.");
-      if (email && !EMAIL.test(email)) throw new Refuse(400, "Please check the email address.");
-      if (phone || email) { this.mayContact(l); this.asking(me); }
-      const other = [{ phone }, { email }].map((x) => this.findLead(x)).find((x) => x && x.id !== id);
-      if (other) { this.log(me, "Could not change a student's details", ref, "Another student already has that number or email", "warn"); throw new Refuse(400, "Another student already has this number or email."); }
-      if (phone && this.index(phone) !== l.phone_ix) Object.assign(set, { phone_enc: this.seal(phone), phone_ix: this.index(phone), phone_mask: maskPhone(phone), wa: null });
-      if (email && this.index(email) !== l.email_ix) Object.assign(set, { email_enc: this.seal(email), email_ix: this.index(email), email_mask: maskEmail(email), em: null });
-      if (set.phone_ix || set.email_ix) this.missed(me); // a wrong guess looks just like a new number, so it counts as one
-      const what = Object.keys(set).map((k) => ({ name: "name", course: "course", lang: "language", city: "city", phone_enc: "phone number", email_enc: "email" })[k]).filter(Boolean).join(", ");
+      const what = Object.keys(set).map((k) => (k === "lang" ? "language" : k)).join(", ");
       if (!what) return;
       this.event(l, "system", "sys", me.name, `Changed the ${what}`);
       this.trace(l, me.name, set);
@@ -1117,8 +1115,59 @@ export class Office extends DurableObject {
     this.touch(l);
   }
 
+  // ---------- the front desk ----------
+  desk(l, me) {
+    const code = nodeCrypto.randomBytes(15).toString("base64url"); // short enough for a small square to scan
+    this.run("DELETE FROM desk WHERE lead=? OR exp<?", l.id, Date.now());
+    this.insert("desk", { hash: sha(code), lead: l.id, who: me.id, exp: Date.now() + DESK_LIFE });
+    return code;
+  }
+  checkContact(phone, email, consent) {
+    if (!/^\d{11,15}$/.test(phone)) throw new Refuse(400, "Please enter a 10-digit phone number.");
+    if (email && !EMAIL.test(email)) throw new Refuse(400, "Please check the email address.");
+    if (consent !== true) throw new Refuse(400, "Please tick the consent box so we may contact you.");
+  }
+  // A student has typed their own number. It is locked here, and their phone gets a chat. If we knew the number already, only the office
+  // is told: a new walk-in joins the older timeline, and nobody can move a number from one student to another.
+  // Typed `here`, on the office computer, there is no phone to chat with, so no chat is opened.
+  ownNumber(l, by, phone, email, here) {
+    const now = Date.now(), portal = here ? undefined : token(), pid = here ? null : sha(portal), blank = !l.phone_enc && !l.email_enc, known = this.findLead({ phone, email }), other = known && known.id !== l.id ? known : null, who = { name: "A student", role: "student" };
+    const at = `Code from ${this.user(by)?.name}${here ? ", on the office computer" : ""}`, card = { hash: pid, lead: l.id, name: l.name, course: l.course, first: blank && !other ? 1 : 0, gave: JSON.stringify({ phone: maskPhone(phone), email: maskEmail(email), lang: l.lang, city: "" }), stop: null, created: now };
+    if (blank) this.run("UPDATE events SET pid=? WHERE lead=? AND ch='walkin'", pid, l.id); // their visit belongs to this page, and to no other page
+    if (!other) {
+      const set = { phone_enc: this.seal(phone), phone_ix: this.index(phone), phone_mask: maskPhone(phone), wa: null, ...(email && { email_enc: this.seal(email), email_ix: this.index(email), email_mask: maskEmail(email), em: null }), consent: JSON.stringify({ when: now, how: here ? "Ticked the box on the office computer" : "Ticked the box on their own phone", purpose: "Admission counselling only" }) };
+      this.event(l, "system", "sys", "EduCRM", blank ? "Typed their own number. It was locked at once" : "Changed their own number");
+      this.trace(l, "The student", set);
+      this.change(l, { ...set, ...(!here && { pid, guest: null }), touched: now });
+      this.log(who, "Typed their own number", "student:" + l.id, at);
+      this.touch(l);
+    } else if (blank) {
+      this.run("UPDATE events SET lead=? WHERE lead=?", other.id, l.id); this.run("UPDATE history SET lead=? WHERE lead=?", other.id, l.id); this.tally(other);
+      this.event(other, "system", "sys", "EduCRM", "Came to the desk and typed a number or email we already have. Check it is the same student");
+      this.change(other, { ...this.back(other, false), ...(!here && { pid, guest: 1 }), touched: now, unread: other.unread + 1, wait: other.wait || l.wait, wch: "walkin", ask: l.ask });
+      this.log(who, "Joined to a student we already had", "student:" + other.id, at);
+      this.change(l, { name: "Same student as " + other.roll, city: "", consent: "{}", due: null, erased: 1, unread: 0, wait: null, ask: null });
+      this.touch(other, { redo: true }); this.touch(l);
+      card.lead = other.id;
+    } else {
+      this.event(l, "system", "sys", "EduCRM", "Typed a number or email that another student already has. Nothing was changed");
+      this.change(l, { ...(!here && { pid, guest: 1 }), touched: now });
+      this.log(who, "Could not change a student's number", "student:" + l.id, "Another student already has it", "warn");
+      this.touch(l);
+    }
+    if (!here) this.insert("portals", card);
+    const u = this.user(by), sees = other && (u?.role !== "counsellor" || other.owner === by);
+    this.push((a) => a.user === by, { t: "typed", id: l.id, how: !other ? "new" : blank ? "known" : "taken", ...(other && blank && { ...(sees && { now: other.id, roll: other.roll }), owner: this.user(other.owner)?.name || "nobody yet" }) });
+    return portal;
+  }
+
   // A student who asked for no contact is left alone. If someone opens a new chat, that chat can still be answered.
-  mayContact(l, ch) { if (l.stop && !(ch === "chat" && l.pid)) throw new Refuse(400, "This student asked not to be contacted. You can reply if they write again."); }
+  // Nothing goes out to a number or an email that nobody has given.
+  mayContact(l, ch) {
+    if (l.stop && !(ch === "chat" && l.pid)) throw new Refuse(400, "This student asked not to be contacted. You can reply if they write again.");
+    if (ch === "email" && !l.email_enc) throw new Refuse(400, "This student has not given an email.");
+    if (["whatsapp", "sms", "call", "video"].includes(ch) && !l.phone_enc) throw new Refuse(400, "This student has not typed their number yet.");
+  }
   halt(l, who, text = "Asked us to stop contacting them") {
     this.event(l, "system", "sys", who, text);
     this.change(l, { stop: Date.now(), pid: null, guest: null, due: null, wait: null, ask: null, unread: 0 });
@@ -1138,7 +1187,7 @@ export class Office extends DurableObject {
   sure(p, l) { return !!p.first && !this.one("SELECT 1 FROM events WHERE lead=? AND (dir='in' OR ch IN ('call','video')) AND pid IS NOT ? LIMIT 1", l.id, p.hash); }
   // Until someone replies, the chat is with the team, because naming the counsellor would tell a stranger that the number is known.
   mine(p, l) {
-    const chat = this.said("SELECT id,ts,dir,text FROM events WHERE lead=? AND pid=? ORDER BY ts,id", l.id, p.hash).filter((e) => e.text !== FORM_ONLY), c = chat.some((e) => e.dir === "out") ? this.user(l.owner) : null;
+    const chat = this.said("SELECT id,ts,dir,text FROM events WHERE lead=? AND pid=? AND ch!='walkin' ORDER BY ts,id", l.id, p.hash).filter((e) => e.text !== FORM_ONLY), c = chat.some((e) => e.dir === "out") ? this.user(l.owner) : null;
     return { name: p.name, course: p.course, counsellor: c?.name || "", online: c ? this.online(c.id) : this.staffed, stopped: !!p.stop, chat };
   }
   async student(method, path, b, ctx) {
@@ -1147,7 +1196,7 @@ export class Office extends DurableObject {
     if (!l) throw new Refuse(404, "This chat has ended.");
     if (method === "GET" && path === "/me") return this.mine(p, l);
     if (method === "GET" && path === "/me/about") {
-      const talks = this.all("SELECT ch FROM events WHERE lead=? AND pid=? AND ch!='form'", l.id, p.hash).reduce((n, e) => ({ ...n, [e.ch]: (n[e.ch] || 0) + 1 }), {});
+      const talks = this.all("SELECT ch FROM events WHERE lead=? AND pid=? AND ch NOT IN ('form','walkin')", l.id, p.hash).reduce((n, e) => ({ ...n, [e.ch]: (n[e.ch] || 0) + 1 }), {});
       return { name: p.name, course: p.course, ...JSON.parse(p.gave), n: talks, agreed: p.created, stopped: !!p.stop };
     }
     if (method === "POST" && path === "/me/stop") {
@@ -1189,7 +1238,7 @@ export class Office extends DurableObject {
       this.run("DELETE FROM events WHERE lead=? AND pid=?", l.id, p.hash);
       this.run("DELETE FROM portals WHERE hash=?", p.hash);
       const left = this.said("SELECT ts,ch,dir,text FROM events WHERE lead=? AND dir!='sys' ORDER BY ts, id", l.id), last = left.at(-1), waiting = last?.dir === "in" && !closed(l.stage) && !l.stop;
-      l.n = JSON.stringify(this.all("SELECT ch, COUNT(*) n FROM events WHERE lead=? GROUP BY ch", l.id).reduce((n, r) => ({ ...n, [r.ch]: r.n }), {}));
+      this.tally(l);
       this.event(l, "system", "sys", "EduCRM", "Someone who typed this number asked us to erase everything. Check with the student");
       this.change(l, { ...(l.pid === p.hash && { pid: null, guest: null }), ...(waiting ? { wait: last.ts, wch: last.ch, ask: this.veil(last.text.slice(0, 160)) } : { unread: 0, wait: null, ask: null }) });
       this.log({ name: "A student", role: "student" }, "Asked to be erased, to be checked", "student:" + l.id, "", "warn");

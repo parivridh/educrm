@@ -65,6 +65,15 @@ test("no role ever receives a full phone number or email, on any route or live l
   assert.ok(!/1234567890|91[01]\d{9}|@example\.com|phone_enc|phone_ix/.test(all.replace(/"(ts|id|created|touched|due|now|when|wait)":\d+/g, "").replace(/"(id|hash|prev|owner|session)":"[^"]*"/g, "")), "someone saw contact data");
   assert.ok(!/\d ?•|•+ ?\d|[a-z]•|@[a-z]•/i.test(all), "not even part of a number or email");
 });
+test("staff have no way to type in a student's phone number or email, and trying is reported", async () => {
+  const o = await setup(), a = await o.who("ananya"), v = await o.who("vikram"), l = await mine(a), number = { phone: "98765 43210" }, mail = { email: "someone@gmail.com" };
+  for (const [p, d] of [["/walkin", { name: "Meera Nair", ...number }], ["/walkin", { name: "Meera Nair", ...mail }], [`/lead/${l.id}/edit`, number], [`/lead/${l.id}/edit`, mail]]) assert.equal((await a("POST", p, d)).status, 400, p);
+  assert.equal((await v("POST", `/lead/${l.id}/edit`, number)).status, 400, "not even the manager"); assert.equal((await a("POST", "/find", { text: "98765 43210" })).status, 404, "nor look a number up");
+  assert.equal((await v("GET", "/state")).json.alerts.filter((x) => x.action === "Blocked: tried to type in a student's number or email").length, 5);
+  // Hiding it in another box does not work either.
+  const r = (await a("POST", "/walkin", { name: "Meera 98765 43210", note: "Her number is 98765 43210" })).json, all = r.name + (await v("GET", "/lead/" + r.id)).text;
+  assert.ok(!all.replace(/[\s()+-]/g, "").includes("9876543210"));
+});
 test("a counsellor cannot open a colleague's student or use manager tools", async () => {
   const o = await setup(), boss = await o.who("vikram"), c = await o.who("ananya");
   const other = (await boss("GET", "/state")).json.leads.find((l) => l.owner !== "ananya");

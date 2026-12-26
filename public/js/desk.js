@@ -17,6 +17,7 @@ import { drawCalendar } from "./calendar.js";
 import { drawPipeline, only as pipelineOf } from "./pipeline.js";
 import { drawReports, start as freshReports } from "./reports.js";
 import * as inbox from "./inbox.js";
+import * as desk from "./frontdesk.js";
 import * as secure from "./secure.js";
 import * as B from "./boss.js";
 import qrcode from "./qrcode.mjs";
@@ -36,9 +37,9 @@ const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.sta
 // What every page may use.
 const app = {
   get S() { return S; }, tab: () => tab, line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
-  go, title, sure, moveTo, pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch),
+  go, title, sure, moveTo, askNumber: desk.askNumber, pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch),
 };
-inbox.setup(app);
+inbox.setup(app); desk.setup(app);
 
 export async function start(onLeave) {
   B.forget(); secure.start(); freshReports(); inbox.forget(); pipelineOf({});
@@ -82,7 +83,7 @@ const ON = {
   lead(m) { const old = lead(m.lead.id); merge(m.lead); soon(); inbox.heard(m, old); },
   leads(m) { const map = new Map(S.leads.map((l) => [l.id, l])); for (const l of m.leads) map.set(l.id, l); S.leads = [...map.values()]; soon(); inbox.heard(m); },
   gone(m) { S.leads = S.leads.filter((l) => l.id !== m.id); inbox.heard(m); soon(); },
-  fresh(m) { sound("arrive"); toast(`${m.name} just enquired${m.owner ? `, assigned to ${m.owner.split(" ")[0]}` : ""}`, "good"); },
+  fresh(m) { if (m.source === "walkin" && desk.busy()) return; sound("arrive"); toast(`${m.name} just enquired${m.owner ? `, assigned to ${m.owner.split(" ")[0]}` : ""}`, "good"); },
   moved(m) { sound("arrive"); toast(`${m.by.split(" ")[0]} gave you ${m.name}`, "good"); },
   staff(m) { const u = S.staff.find((s) => s.id === m.u.id); u ? Object.assign(u, m.u) : S.staff.push(m.u); soon(); },
   left(m) { S.staff = S.staff.filter((s) => s.id !== m.id); soon(); },
@@ -103,6 +104,7 @@ const ON = {
   enrolled(m) { burst(); sound("win"); toast(`${m.name} enrolled in ${m.course}`, "good"); },
   type(m) { inbox.heard(m); },
   peek(m) { inbox.heard(m); },
+  typed(m) { desk.heard(m); },
   rtc(m) { onSignal(m.id, m.data); },
 };
 const hear = (m) => S && Object.hasOwn(ON, m.t) && ON[m.t](m);
@@ -112,7 +114,7 @@ function frame() {
   document.title = `EduCRM, ${S.me.name}`;
   const item = (id, pic, text) => `<button class="nav-item" ${id} title="${text}">${icon(pic)}<span>${text}</span><em></em></button>`;
   const traps = item('id="exp"', "down", "Export all students") + S.files.map((f) => item(`data-file="${esc(f.id)}"`, "file", esc(f.name))).join("");
-  $("#app").innerHTML = `<div class="app"><aside class="nav"><a class="nav-brand" href="/" target="_top" title="Back to the home page"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></a>
+  $("#app").innerHTML = `<div class="app"><aside class="nav" aria-label="Menu"><a class="nav-brand" href="/" target="_top" title="Back to the home page"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></a>
       <nav aria-label="Pages">${MENU[S.me.role].map((k) => item(`data-tab="${k}"`, PAGES[k][1], PAGES[k][0])).join("")}</nav>
       <div class="nav-more">${S.demo ? `<h2>Try the demo</h2>${item('id="sim"', "send", "Send a test message")}<h2>Try to steal data</h2>${traps}${manager() ? item('id="hack"', "shield", "Attack this office") : ""}` : `<h2>Files</h2>${traps}`}</div>
       <div class="nav-foot"><button class="me" id="who" title="Your settings">${avatar(S.me.name)}<span><b>${esc(S.me.name)}</b><em><i id="net" title="Live connection"></i>${ROLE[S.me.role]}</em></span></button></div></aside>
@@ -125,7 +127,7 @@ function frame() {
   $$("[data-tab]").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
   $$("[data-file]").forEach((b) => (b.onclick = () => act(() => A.api("GET", "/file/" + b.dataset.file))));
   const on = (id, fn) => { const b = $("#" + id); if (b) b.onclick = fn; };
-  on("exp", () => act(() => A.api("POST", "/export"))); on("imp", () => bringIn(S, trouble)); on("walk", walkin); on("sim", simulator); on("who", profile); on("seek", jump);
+  on("exp", () => act(() => A.api("POST", "/export"))); on("imp", () => bringIn(S, trouble)); on("walk", desk.addStudent); on("sim", simulator); on("who", profile); on("seek", jump);
   on("hack", () => drill(S, () => go("security", { part: "log" })));
   view();
 }
@@ -167,12 +169,6 @@ function moveTo(id, stage, reason) {
 function why(id) {
   modal(`<h2>Why is ${esc(lead(id).name.split(" ")[0])} not joining?</h2><p>They leave your list. If they write again, they come straight back.</p><div class="stack">${S.reasons.map((r) => `<button class="btn line wide" data-why="${esc(r)}">${esc(r)}</button>`).join("")}</div>`, (d, close) => $$("[data-why]", d).forEach((b) => (b.onclick = () => { close(); moveTo(id, S.lost, b.dataset.why); })));
 }
-function walkin() {
-  const sel = (n, o) => `<select name="${n}">${o.map((x) => `<option>${x}</option>`).join("")}</select>`;
-  modal(`<h2>Add a student</h2><form class="form"><label>Name<input name="name" required maxlength="60" autocomplete="off"></label><label>Phone<input name="phone" required inputmode="tel" autocomplete="off" placeholder="10 digits"></label><div class="two"><label>Course${sel("course", S.courses)}</label><label>Language${sel("lang", S.langs)}</label></div><label>What do they want to know?<input name="note" maxlength="300"></label><label class="tick"><input type="checkbox" name="consent" required><span>The student agreed to be contacted about admission.</span></label><p class="fine">The number is encrypted and masked as soon as you save it.</p><button class="btn dark wide">Save this student</button><p class="err" role="alert"></p></form>`, (d, close) => {
-    $("form", d).onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); try { const r = await A.api("POST", "/walkin", { ...f, consent: f.consent === "on" }); close(); r.stop ? toast(`${r.name} had asked for no contact. Messages and calls stay off until they write to us.`, "look") : toast(r.fresh ? `${r.name} is with ${r.owner || "the team"}` : `${r.name} was already here. Added to the same timeline.`); } catch (x) { x.gate ? (close(), trouble(x)) : ($(".err", d).textContent = x.message); } };
-  });
-}
 function simulator() {
   const link = `${location.origin}/e/${A.office}`, q = qrcode(0, "M"); q.addData(link); q.make();
   const at = inbox.current(), l = at && lead(at);
@@ -194,16 +190,9 @@ function profile() {
 }
 
 // ---------- jump to anything, hide everything ----------
-// Numbers are not on this screen, so the server looks up who a full number belongs to.
-const contact = (t) => /^\d{10,13}$/.test(t.replace(/[\s+().-]/g, "")) || /^\S+@\S+\.\S+$/.test(t.trim());
-async function find(text) {
-  const r = await act(() => A.api("POST", "/find", { text: text.trim() })); if (!r) return;
-  r.id ? inbox.pick(r.id) : toast(r.with ? `This is ${r.with.split(" ")[0]}’s student.` : "Nobody here has that number.");
-}
 function jump() {
-  const actions = [["Add a student", walkin], ["Keyboard shortcuts", help], ["Hide the screen", hide], ["My settings and sign out", profile], ...MENU[S.me.role].map((k) => [`Go to ${PAGES[k][0]}`, () => go(k)])];
-  palette([...S.leads.map((l) => ({ name: l.name, note: `${l.roll}, ${l.course}, ${l.stage}`, find: `${l.name} ${l.roll} ${l.course} ${l.city} ${l.stage}`, run: () => inbox.pick(l.id) })), ...actions.map(([n, run]) => ({ name: n, note: "Action", find: n, run }))],
-    (q) => contact(q) && { name: `Who has this ${q.includes("@") ? "email" : "number"}?`, note: "The server looks it up without showing it", run: () => find(q) });
+  const actions = [["Add a student", desk.addStudent], ["Keyboard shortcuts", help], ["Hide the screen", hide], ["My settings and sign out", profile], ...MENU[S.me.role].map((k) => [`Go to ${PAGES[k][0]}`, () => go(k)])];
+  palette([...S.leads.map((l) => ({ name: l.name, note: `${l.roll}, ${l.course}, ${l.stage}`, find: `${l.name} ${l.roll} ${l.course} ${l.city} ${l.stage}`, run: () => inbox.pick(l.id) })), ...actions.map(([n, run]) => ({ name: n, note: "Action", find: n, run }))]);
 }
 // A visitor at the desk: everything goes out of sight until the owner presses the button.
 function hide() {

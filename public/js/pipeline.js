@@ -3,6 +3,7 @@ import { $, $$, esc, icon, until } from "./ui.js";
 import { flip } from "./anim.js";
 import { score, days, isCold, isLate, noNext } from "./insights.js";
 import { drawRoad } from "./road.js";
+import { avatar } from "./today.js";
 
 const CARDS = 40, view = { q: "", course: "", who: "" };
 let typing = false;
@@ -11,7 +12,7 @@ const fits = (l) => (!view.course || l.course === view.course) && (!view.who || 
 
 // One line under the name: the most useful thing to know, and nothing else.
 function fact(S, l) {
-  if (l.wait) return ["bad", "Waiting for a reply"];
+  if (l.wait) return ["bad", "Needs a reply"];
   if (isLate(l)) return ["bad", `Follow-up ${until(l.due).replace(" late", " overdue")}`];
   if (isCold(l, S.lost)) return ["", `Quiet for ${days(l.touched)} days`];
   if (l.due && l.stage !== "Enrolled") return ["", `Follow-up ${until(l.due)}`];
@@ -20,7 +21,7 @@ function fact(S, l) {
 export function drawPipeline(host, S, app, first) {
   if ($("#pq:focus", host) && !typing) return;
   const points = new Map(S.leads.map((l) => [l.id, score(l, S.stages).points])), lost = S.leads.filter((l) => l.stage === S.lost && fits(l)), boss = S.me.role !== "counsellor";
-  const card = (l, next) => { const [tone, text] = fact(S, l); return `<div class="pl-card" draggable="true" data-id="${l.id}"><button data-open="${l.id}"><b>${esc(l.name)}</b><span>${esc(l.course)}${boss ? ` · ${esc(app.staffName(l.owner).split(" ")[0])}` : l.city ? ` · ${esc(l.city)}` : ""}</span>${text ? `<em class="${tone}">${esc(text)}</em>` : ""}</button>${next ? `<button class="pl-move" data-adv="${l.id}" data-to="${esc(next)}" title="Move to ${esc(next)}" aria-label="Move ${esc(l.name)} to ${esc(next)}">→</button>` : ""}</div>`; };
+  const card = (l, next) => { const [tone, text] = fact(S, l); return `<div class="pl-card" draggable="true" data-id="${l.id}"><button data-open="${l.id}">${avatar(l.name)}<b>${esc(l.name)}</b><span>${esc(l.roll)}</span><em>${esc(boss ? app.staffName(l.owner).split(" ")[0] : l.course)}${text ? `<i class="${tone}">${esc(text)}</i>` : ""}</em></button>${next ? `<button class="pl-move" data-adv="${l.id}" data-to="${esc(next)}" title="Move to ${esc(next)}" aria-label="Move ${esc(l.name)} to ${esc(next)}">→</button>` : ""}</div>`; };
   flip(host, ".pl-card", () => (host.innerHTML = `<div class="pl"><div class="tools1"><label class="field1">${icon("search")}<input id="pq" type="search" placeholder="Filter by name, roll number or city" aria-label="Filter the pipeline" value="${esc(view.q)}" autocomplete="off"></label>
       <select id="pcourse" aria-label="Course"><option value="">Every course</option>${S.courses.map((c) => `<option ${c === view.course ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
       ${boss ? `<select id="pwho" aria-label="Counsellor"><option value="">Every counsellor</option>${S.staff.filter((s) => s.role === "counsellor").map((s) => `<option value="${s.id}" ${s.id === view.who ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>` : ""}</div>

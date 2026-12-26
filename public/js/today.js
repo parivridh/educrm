@@ -16,7 +16,7 @@ export const waited = (ts) => (Date.now() - ts < 6e4 ? "Just now" : ago(ts).repl
 export function tasks(S) {
   const live = active(S), here = (l) => !!(l.online && l.wait);
   return [
-    ...live.filter((l) => l.wait).sort((a, b) => here(b) - here(a) || a.wait - b.wait).map((l) => ({ l, verb: RANG[l.wch] ? "Call back" : "Reply", why: here(l) ? "Online now" : `Waiting ${waited(l.wait)}`, said: RANG[l.wch] || (l.ask ? `“${l.ask}”` : "Wrote to you"), level: here(l) ? "here" : waitLevel(l.wait) })),
+    ...live.filter((l) => l.wait).sort((a, b) => here(b) - here(a) || a.wait - b.wait).map((l) => ({ l, verb: !l.phone && !l.email && !l.chat ? "Get number" : RANG[l.wch] ? "Call back" : "Reply", why: here(l) ? "Online now" : `Waiting ${waited(l.wait)}`, said: RANG[l.wch] || (l.ask ? `“${l.ask}”` : "Wrote to you"), level: here(l) ? "here" : waitLevel(l.wait) })),
     ...live.filter((l) => isLate(l)).sort((a, b) => a.due - b.due).map((l) => ({ l, verb: "Follow up", why: until(l.due).replace(" late", " overdue"), said: "You planned to get back to them", level: "red" })),
     ...live.filter((l) => !l.wait && !isLate(l) && dueToday(l)).sort((a, b) => a.due - b.due).map((l) => ({ l, verb: "Follow up", why: `Today, ${clock(l.due)}`, said: "Follow-up planned for today", level: "" })),
   ];
@@ -36,13 +36,13 @@ const SHOW = 8;
 function mine(host, S, app, first) {
   const list = tasks(S), t = tally(S.me.id), live = active(S), soon = live.filter((l) => l.due && l.due > Date.now()).sort((a, b) => a.due - b.due).slice(0, 4), most = Math.max(1, ...S.stages.map((s) => S.leads.filter((l) => l.stage === s).length));
   host.innerHTML = `<div class="hm"><section class="hm-do"><header><h2>Do these next</h2><span>${list.length ? `${plural(list.length, "student", "students")}` : ""}</span></header>
-      <ul>${list.slice(0, SHOW).map(({ l, verb, why, said, level }, i) => `<li class="do ${i ? "" : "top1"}" data-id="${l.id}">${avatar(l.name)}<div><b>${esc(l.name)}</b><span class="tag ${level}">${esc(why)}</span><p>${esc(said)}</p></div><button class="btn ${i ? "line" : "main"}" data-do="${verb}">${verb}</button></li>`).join("")
+      <ul>${list.slice(0, SHOW).map(({ l, verb, why, said, level }, i) => `<li class="do ${i ? "" : "top1"}" data-id="${l.id}">${avatar(l.name)}<div><b>${esc(l.name)}</b><i class="rn">${esc(l.roll)}</i><span class="tag ${level}">${esc(why)}</span><p>${esc(said)}</p></div><button class="btn ${i ? "line" : "main"}" data-do="${verb}">${verb}</button></li>`).join("")
         || `<li class="none">${icon("check")}<b>All caught up</b><p>New enquiries show up here by themselves.</p></li>`}</ul>
       ${list.length > SHOW ? `<button class="more" data-to="inbox">See all ${list.length} in the inbox</button>` : ""}</section>
     <aside class="hm-side"><section><h2>Today so far</h2><dl class="nums"><div><dd>${t.sent}</dd><dt>replies</dt></div><div><dd>${t.calls}</dd><dt>calls</dt></div><div><dd>${t.who.length}</dd><dt>helped</dt></div></dl></section>
       <section><h2>Your students</h2><ul class="stages">${S.stages.map((s, i) => { const n = S.leads.filter((l) => l.stage === s).length; return `<li><button data-stage="${esc(s)}"><i class="sd s${i}"></i><span>${esc(s)}</span><b class="track"><i class="s${i}" style="width:${(n / most) * 100}%"></i></b><em>${n}</em></button></li>`; }).join("")}</ul></section>
       <section><h2>Coming up</h2><ul class="soon">${soon.map((l) => `<li><button data-open="${l.id}"><span>${esc(l.name)}</span><em>${until(l.due)}</em></button></li>`).join("") || `<li class="fine">No follow-ups planned.</li>`}</ul></section></aside></div>`;
-  $$(".do", host).forEach((r) => (r.onclick = (e) => { const b = e.target.closest("[data-do]"); app.pick(r.dataset.id, true).then(() => b?.dataset.do === "Call back" && app.ring()); }));
+  $$(".do", host).forEach((r) => (r.onclick = (e) => { const b = e.target.closest("[data-do]"); if (b?.dataset.do === "Get number") return app.askNumber(app.lead(r.dataset.id)); app.pick(r.dataset.id, true).then(() => b?.dataset.do === "Call back" && app.ring()); }));
   wire(host, app);
   if (first) enter($$(".do", host), { y: 10, step: 28 });
 }

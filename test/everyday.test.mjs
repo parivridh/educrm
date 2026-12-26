@@ -1,33 +1,14 @@
-// Ordinary office life: correcting a record, a caller on the line, an old list, people who join and leave.
+// Ordinary office life: correcting a record, an old list, people who join and leave.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setup, line, login, post, signed } from "./client.mjs";
 const digits = (t) => t.replace(/[\s()+-]/g, "");
 
-test("a number can be replaced, but the old one is never shown", async () => {
-  const o = await setup(), a = await o.who("ananya"), l = (await a("GET", "/state")).json.leads[0];
-  assert.equal((await a("POST", `/lead/${l.id}/edit`, { course: "mba", lang: "Hindi", city: "Hubballi", phone: "12345 09876", email: "new.one@example.com" })).status, 200);
-  const r = await a("GET", "/lead/" + l.id);
-  assert.equal(r.json.lead.course, "MBA"); assert.equal(r.json.lead.phone, "Hidden"); assert.match(r.json.lead.roll, /^\d{2}EDU-\d{4}$/); assert.equal(r.json.lead.city, "Hubballi");
-  assert.ok(!digits(r.text).includes("1234509876") && !r.text.includes("new.one@"));
-  assert.equal((await a("POST", `/lead/${l.id}/edit`, { phone: "123" })).status, 400);
-  assert.equal((await a("POST", `/lead/${l.id}/edit`, { city: "98765 43210" })).status, 200);
-  assert.equal((await a("GET", "/lead/" + l.id)).json.lead.city, "[number hidden]");
-});
-test("a caller's number finds their student, without showing anyone else's", async () => {
-  const o = await setup(), a = await o.who("ananya"), v = await o.who("vikram"), s = (await v("GET", "/state")).json;
-  const mine = s.leads.find((l) => l.owner === "ananya"), other = s.leads.find((l) => l.owner === "rohan");
-  await a("POST", `/lead/${mine.id}/edit`, { phone: "1222200001" }); await v("POST", `/lead/${other.id}/edit`, { phone: "1222200002", email: "known@example.com" });
-  assert.deepEqual((await a("POST", "/find", { text: "+91 12222 00001" })).json, { id: mine.id });
-  assert.deepEqual((await a("POST", "/find", { text: "1222200002" })).json, { with: "Rohan Mehta" });
-  assert.deepEqual((await a("POST", "/find", { text: "1222200003" })).json, { with: null });
-  // Every other way of asking whether a number is known counts too, and the first student's name is not given away.
-  assert.equal((await a("POST", `/lead/${mine.id}/edit`, { phone: "1222200002" })).status, 400); assert.equal((await a("POST", `/lead/${mine.id}/edit`, { phone: "1222200001", email: s.leads[0].id + "@example.com" })).status, 200);
-  const w = (await a("POST", "/walkin", { name: "Typed Name", phone: "1222200002", consent: true })).json; assert.equal(w.name, "Typed Name"); assert.equal(w.fresh, false);
-  assert.equal((await a("POST", "/walkin", { name: "New Face", phone: "1222200077", email: "known@example.com", consent: true })).json.fresh, true, "the front desk cannot test emails");
-  assert.ok((await v("GET", "/state")).json.audit.some((x) => x.action === "Could not change a student's details" && x.who === "Ananya Rao"));
-  for (let i = 0; i < 13; i++) await a("POST", "/find", { text: "12222001" + i });
-  for (const [p, d] of [["/find", { text: "1222200001" }], [`/lead/${mine.id}/edit`, { phone: "1222200009" }], ["/walkin", { name: "A B", phone: "1222200002", consent: true }]]) assert.equal((await a("POST", p, d)).status, 429, p); // no guessing through a list
+test("a student's details can be corrected", async () => {
+  const o = await setup(), a = await o.who("ananya"), l = (await a("GET", "/state")).json.leads[0], edit = (d) => a("POST", `/lead/${l.id}/edit`, d);
+  assert.equal((await edit({ course: "mba", lang: "Hindi", city: "Hubballi" })).status, 200);
+  const r = (await a("GET", "/lead/" + l.id)).json.lead; assert.deepEqual([r.course, r.lang, r.city, r.phone], ["MBA", "Hindi", "Hubballi", "Hidden"]); assert.match(r.roll, /^\d{2}EDU-\d{4}$/);
+  assert.equal((await edit({ city: "98765 43210" })).status, 200); assert.equal((await a("GET", "/lead/" + l.id)).json.lead.city, "[number hidden]");
 });
 test("an old list comes in masked and goes to whoever fits best, and a new student goes to someone at their desk", async () => {
   const o = await setup(), v = await o.who("vikram"), a = await o.who("ananya"), watch = await line(o, a);
