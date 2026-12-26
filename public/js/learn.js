@@ -54,7 +54,7 @@ const STEPS = [
   ["[data-tab=pipeline]", "Pipeline", "How close each student is to joining. Drag a card to move it."],
   ["[data-tab=security]", "Security", "Who can get in, and everything anyone has done."],
   ["#exp", "Export is a trap", "Press it and your screen locks. Your manager is told."],
-  ["#who", "You", "Day or Night, bigger text, shortcuts and sign out."],
+  ["#who", "You", "Light or dark, bigger text, shortcuts and sign out."],
 ];
 export function tour() {
   if (window.top !== window) return;
@@ -88,7 +88,7 @@ export function welcome(startTour, force) {
     $("#never", d).onchange = (e) => put("welcome", e.target.checked ? "off" : "on");
     put("welcome", "seen", "sessionStorage");
     const look = () => {
-      box.innerHTML = `<p class="step">1 of 3</p><h2>Pick your look</h2><div class="pick">${[["quartz", "Day"], ["night", "Night"]].map(([k, name]) => `<button type="button" data-look="${k}"><i class="sw ${k}"></i><b>${name}</b></button>`).join("")}</div>`;
+      box.innerHTML = `<p class="step">1 of 3</p><h2>Pick your look</h2><div class="pick">${[["quartz", "Light"], ["night", "Dark"]].map(([k, name]) => `<button type="button" data-look="${k}"><i class="sw ${k}"></i><b>${name}</b></button>`).join("")}</div>`;
       $$("[data-look]", box).forEach((b) => (b.onclick = () => { dispatchEvent(new CustomEvent("theme:pick", { detail: b.dataset.look })); watch(); }));
     };
     const watch = () => {

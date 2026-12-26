@@ -7,7 +7,7 @@ import * as A from "./api.js";
 // Name, computer and time are printed faintly over everything, so a photo of a screen shows whose it was and when.
 // Taking it off with the browser's own tools brings it straight back, and the manager is told. No web page can stop somebody
 // who takes the browser itself apart, but that is no accident, and every student they open is still in the log.
-let mark, eye, timer, told = 0;
+let mark, eye, timer, redraw, told = 0;
 const PLAIN = { display: "block", visibility: "visible", opacity: "1", position: "fixed", "z-index": "45", "clip-path": "none", transform: "none", translate: "none", scale: "none", rotate: "none", filter: "none", "mask-image": "none", "mix-blend-mode": "normal", "background-size": "auto", "background-repeat": "repeat", "background-position": "0px 0px" };
 export function sign(me, tell) {
   unsign();
@@ -28,9 +28,10 @@ export function sign(me, tell) {
     if (Date.now() - told > 5000) { told = Date.now(); tell(); }
   };
   eye = new MutationObserver(look);
+  redraw = draw; addEventListener("themed", redraw); // light on light would be a name nobody can read
   let n = 0; draw(); place(); timer = setInterval(() => { if (++n % 15 === 0) draw(); look(); }, 2000);
 }
-export function unsign() { eye?.disconnect(); clearInterval(timer); mark?.remove(); mark = eye = null; }
+export function unsign() { removeEventListener("themed", redraw); eye?.disconnect(); clearInterval(timer); mark?.remove(); mark = eye = null; }
 
 // ---------- opened, and helped ----------
 // The last half hour of each person, read from the log the manager already has.
