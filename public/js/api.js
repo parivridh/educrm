@@ -82,8 +82,15 @@ export async function proof(path, extra = {}, { headers = outside(), key, id } =
 export const guess = () => b64(crypto.getRandomValues(new Uint8Array(24)));
 export const newKey = async () => (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"])).privateKey;
 export const relocate = () => proof("/relocate");
-export async function login(user, pin) {
-  const r = await proof("/login", { user, pin });
+// Demo offices ask for two more things after the PIN. The sign-in screen passes `steps` to draw them; anything
+// that signs in by itself (the tour, the ?as= shortcut) answers them straight away.
+export async function login(user, pin, steps) {
+  let r = await proof("/login", { user, pin });
+  if (r.step) {
+    const allow = () => proof("/login", { user, pin, allow: true });
+    const code = steps ? await steps(r, allow) : (r.needsOk && (await allow()), r.demoCode);
+    r = await proof("/login", { user, pin, code });
+  }
   sessionStorage.setItem(SKEY, r.token);
   return r.user;
 }

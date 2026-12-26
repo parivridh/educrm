@@ -35,10 +35,37 @@ async function show() {
   $("#f").onsubmit = async (e) => {
     e.preventDefault();
     const b = $("#f .btn"); b.disabled = true;
-    try { await A.login($("input[name=u]:checked").value, $("#pin").value); enter(); }
-    catch (err) { b.disabled = false; if (err.gate) show(); else $("#err").textContent = err.message; }
+    try { const who = s.staff.find((u) => u.id === $("input[name=u]:checked").value); await A.login(who.id, $("#pin").value, (r, allow) => phones(who, s.staff.find((u) => u.role === "manager"), r, allow)); enter(); }
+    catch (err) { if (err.gate || !$("#f")) { show(); toast(err.message, "bad"); } else { b.disabled = false; $("#err").textContent = err.message; } }
   };
   const out = $("#out"); if (out) out.onclick = () => { A.outside(true); show(); };
+}
+
+// The two extra steps, drawn as phones: the manager taps Allow, then you type the code from your own.
+function phones(me, boss, r, allow) {
+  const door = $(".door");
+  const phone = (whose, inner) => `<div class="fone"><i class="notch"></i><small>${esc(whose)}</small>${inner}</div>`;
+  return new Promise((done, fail) => {
+    const code = () => {
+      door.innerHTML = `<b class="mark">EduCRM</b><h1>Code from your phone</h1>
+        ${phone(me.name + "’s phone (demo)", `<div class="ring" style="--s:${r.seconds}s"><button type="button" class="digits" id="digits" title="Tap to type it in">${r.demoCode.slice(0, 3)} ${r.demoCode.slice(3)}</button></div><small>Tap the code, or type it</small>`)}
+        <div class="boxes">${Array.from({ length: 6 }, (_, i) => `<input inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Digit ${i + 1}">`).join("")}</div>`;
+      const boxes = [...door.querySelectorAll(".boxes input")];
+      let sent = false;
+      const check = () => { const v = boxes.map((x) => x.value).join(""); if (v.length === 6 && !sent) { sent = true; sound("open"); done(v); } };
+      boxes.forEach((x, i) => {
+        x.oninput = () => { x.value = x.value.replace(/\D/g, "").slice(-1); if (x.value) boxes[i + 1]?.focus(); check(); };
+        x.onkeydown = (e) => { if (e.key === "Backspace" && !x.value) boxes[i - 1]?.focus(); };
+      });
+      boxes[0].focus();
+      $("#digits").onclick = () => boxes.forEach((x, i) => setTimeout(() => { x.value = r.demoCode[i]; x.classList.add("in"); check(); }, calm ? 0 : 90 * i));
+    };
+    if (!r.needsOk) return code();
+    door.innerHTML = `<b class="mark">EduCRM</b><h1>Waiting for ${esc(boss.name.split(" ")[0])}…</h1>
+      ${phone(boss.name + "’s phone (demo)", `<p><b>${esc(me.name)}</b> wants to sign in on this computer.</p><button type="button" class="btn main wide" id="allow">Allow</button>`)}
+      <p class="fine">Nobody gets in without their manager saying yes.</p>`;
+    $("#allow").onclick = async () => { try { await allow(); sound("open"); code(); } catch (e) { fail(e); } };
+  });
 }
 
 async function enter() {

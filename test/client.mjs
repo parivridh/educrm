@@ -15,8 +15,14 @@ export async function device(id, boot, keep) {
 }
 export const savedDevice = async (text) => { const { id, jwk } = JSON.parse(text); return holder(id, await crypto.subtle.importKey("jwk", jwk, EC, false, ["sign"])); };
 export async function login(office, dev, user, { pin = PIN, headers } = {}) {
-  const { nonce } = (await post(`/api/${office}/challenge`, {})).json;
-  return post(`/api/${office}/login`, { user, pin, nonce, device: dev.id, sig: await dev.sign(`/login ${office} ${nonce} ${user}`) }, headers);
+  const ask = async (extra) => {
+    const { nonce } = (await post(`/api/${office}/challenge`, {})).json;
+    return post(`/api/${office}/login`, { user, pin, ...extra, nonce, device: dev.id, sig: await dev.sign(`/login ${office} ${nonce} ${user}`) }, headers);
+  };
+  const r = await ask();
+  if (!r.json?.step) return r;
+  if (r.json.needsOk) await ask({ allow: true }); // demo offices: the manager allows, then the code from the phone
+  return ask({ code: r.json.demoCode });
 }
 let last = 0;
 const tick = () => (last = Math.max(last + 1, Date.now())); // like the browser, never the same time twice

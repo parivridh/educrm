@@ -6,6 +6,7 @@ import { flip, enter, grow, countTo, shutter, dissolve, wipe } from "./anim.js";
 import * as A from "./api.js";
 import { sound, muted, mute } from "./sound.js";
 import { startCall, onSignal, dropCall } from "./call.js";
+import { drawRoad, confetti } from "./road.js";
 import { drill, drilling } from "./drill.js";
 import { bringIn, addPerson, person, myPin } from "./manage.js";
 import { gist } from "./brief.js";
@@ -153,7 +154,7 @@ function queue() {
 // What the screen says about contact details it is never given.
 const hidden = (l) => (l.phone && l.email ? "number and email hidden" : l.phone ? "number hidden" : l.email ? "email hidden" : "no number or email");
 function studentsView() {
-  $("#view").innerHTML = `<section class="list"><h2 class="zone"><i>1</i>Pick a student</h2><label class="search">${icon("search")}<input id="q" type="search" placeholder="Search name or roll no." aria-label="Search by name, roll number, course or city, or type a full phone number" value="${esc(filter)}" autocomplete="off"></label><p id="score" class="today"></p><div id="qtabs" class="qtabs" role="group" aria-label="Which students"></div><div id="next"></div><div id="rows"></div><div id="files"></div></section><section class="thread" id="thread"></section><aside class="side" id="side"></aside>`;
+  $("#view").innerHTML = `<section class="list"><h2 class="zone"><i>1</i>Pick a student</h2><label class="search">${icon("search")}<input id="q" type="search" placeholder="Search name or roll no." aria-label="Search by name, roll number, course or city, or type a full phone number" value="${esc(filter)}" autocomplete="off"></label><p id="score" class="today"></p><div id="qtabs" class="qtabs" role="group" aria-label="Which students"></div><div id="next"></div><div id="rows"></div><div id="files"></div></section><section class="thread" id="thread"></section><aside class="side" id="side" tabindex="0" aria-label="Next step"></aside>`;
   $("#q").oninput = (e) => { filter = e.target.value; paintStudents(); };
   $("#q").onkeydown = (e) => { if (e.key === "Enter" && contact(filter)) { e.preventDefault(); find(); } };
   $("#rows").onclick = (e) => { const r = e.target.closest("[data-id]"); if (r) pick(r.dataset.id); };
@@ -430,7 +431,7 @@ function drawSide() {
   const own = $("#own"); if (own) own.onchange = () => { own.blur(); act(() => A.api("POST", "/assign", { lead: l.id, to: own.value }), `Moved to ${staffName(own.value)}`); };
 }
 const sure = (title, text, yes, fn, done) => modal(`<h2>${title}</h2><p>${text}</p><button class="btn red wide" id="yes">${yes}</button>`, (d, close) => { $("#yes", d).onclick = () => { close(); act(fn, done); }; });
-const moveTo = (id, stage, reason) => lead(id)?.stage !== stage && (stage === S.lost && !reason ? why(id) : act(() => A.api("POST", `/lead/${id}/stage`, { stage, reason })));
+const moveTo = (id, stage, reason) => lead(id)?.stage !== stage && (stage === S.stages.at(-1) && confetti(), stage === S.lost && !reason ? why(id) : act(() => A.api("POST", `/lead/${id}/stage`, { stage, reason })));
 function why(id) {
   const l = lead(id);
   modal(`<h2>Why is ${esc(l.name.split(" ")[0])} not joining?</h2><p>They leave your list. If they write again, they come straight back.</p><div class="stack">${S.reasons.map((r) => `<button class="btn line wide" data-why="${esc(r)}">${esc(r)}</button>`).join("")}</div>`, (d, close) => $$("[data-why]", d).forEach((b) => (b.onclick = () => { close(); moveTo(id, S.lost, b.dataset.why); })));
@@ -456,7 +457,8 @@ const lostBar = () => { const ls = S.leads.filter((l) => l.stage === S.lost); re
 function paintBoard() {
   if ($("#bq:focus") && !paintBoard.typed) return;
   const heat = B.byHeat(S), next = (l) => S.stages[S.stages.indexOf(l.stage) + 1], got = (i) => S.leads.filter((l) => S.stages.indexOf(l.stage) >= i).length;
-  flip($("#view"), ".card", () => ($("#view").innerHTML = `${B.boardTools(S)}<div class="board">${S.stages.map((s, i) => { const ls = S.leads.filter((l) => l.stage === s && B.onBoard(l)).sort(heat); return `<section data-col="${s}"><h2>${s} <i>${ls.length}</i>${i && S.leads.length ? `<small title="Share of all students who got this far">${Math.round((got(i) / S.leads.length) * 100)}% got here</small>` : ""}</h2><div class="cards">${ls.slice(0, CARDS).map((l) => `<div class="cardwrap"><button class="card ${B.cardClass(S, l)}" draggable="true" data-id="${l.id}"><b>${esc(l.name)}</b><span>${esc(l.course)}${l.city ? ", " + esc(l.city) : ""}</span><em class="${l.due && l.due < Date.now() ? "late" : ""}">${S.me.role === "counsellor" ? (l.due ? until(l.due) : "") : esc(staffName(l.owner).split(" ")[0])}</em>${over(l) ? "" : B.cardFacts(S, l)}</button>${next(l) ? `<button class="adv" data-adv="${l.id}" data-to="${next(l)}" aria-label="Move ${esc(l.name)} to ${next(l)}">${next(l)} →</button>` : ""}</div>`).join("")}${ls.length > CARDS ? `<p class="fine">and ${ls.length - CARDS} more</p>` : ""}</div></section>`; }).join("")}</div>${lostBar()}`), fresh);
+  flip($("#view"), ".card", () => ($("#view").innerHTML = `${B.boardTools(S)}<div class="road" id="road"></div><div class="board">${S.stages.map((s, i) => { const ls = S.leads.filter((l) => l.stage === s && B.onBoard(l)).sort(heat); return `<section data-col="${s}"><h2>${s} <i>${ls.length}</i>${i && S.leads.length ? `<small title="Share of all students who got this far">${Math.round((got(i) / S.leads.length) * 100)}% got here</small>` : ""}</h2><div class="cards">${ls.slice(0, CARDS).map((l) => `<div class="cardwrap"><button class="card ${B.cardClass(S, l)}" draggable="true" data-id="${l.id}"><b>${esc(l.name)}</b><span>${esc(l.course)}${l.city ? ", " + esc(l.city) : ""}</span><em class="${l.due && l.due < Date.now() ? "late" : ""}">${S.me.role === "counsellor" ? (l.due ? until(l.due) : "") : esc(staffName(l.owner).split(" ")[0])}</em>${over(l) ? "" : B.cardFacts(S, l)}</button>${next(l) ? `<button class="adv" data-adv="${l.id}" data-to="${next(l)}" aria-label="Move ${esc(l.name)} to ${next(l)}">${next(l)} →</button>` : ""}</div>`).join("")}${ls.length > CARDS ? `<p class="fine">and ${ls.length - CARDS} more</p>` : ""}</div></section>`; }).join("")}</div>${lostBar()}`), fresh);
+  drawRoad($("#road"), S, B.onBoard, pick);
   B.wireBoard(() => { paintBoard.typed = true; paintBoard(); paintBoard.typed = false; });
   const step = (id, to) => { const was = lead(id)?.stage; moveTo(id, to); if (to !== S.lost && was !== to) offerUndo(id, was, to); };
   $$(".card").forEach((c) => { c.onclick = () => pick(c.dataset.id); c.ondragstart = (e) => { e.dataTransfer.setData("text/plain", c.dataset.id); c.classList.add("drag"); }; c.ondragend = () => c.classList.remove("drag"); });

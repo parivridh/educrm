@@ -645,6 +645,31 @@ export class Office extends DurableObject {
         throw new Refuse(403, "Wrong PIN.");
       }
       if (u.fails) this.run("UPDATE users SET fails=0 WHERE id=?", u.id);
+      // Demo offices ask for two more things after the PIN: a manager's Allow and a one-time code from a phone.
+      // Both phones are drawn on the sign-in screen. The server checks them, so skipping the screen does not help.
+      if (this.demo) {
+        const key = `two:${d.id}:${u.id}`;
+        const p = JSON.parse(this.meta(key) || "null");
+        if (b.allow) {
+          if (!p || p.exp < now) throw new Refuse(403, "That code has run out. Sign in again.");
+          this.meta(key, JSON.stringify({ ...p, ok: true }));
+          this.log({ ...u, device: d.label }, "Manager allowed the sign-in");
+          return { ok: true };
+        }
+        if (!b.code) {
+          const code = String(nodeCrypto.randomInt(1e6)).padStart(6, "0");
+          this.meta(key, JSON.stringify({ code, exp: now + MIN, ok: u.role === "manager", tries: 0 }));
+          return { step: "two", needsOk: u.role !== "manager", demoCode: code, seconds: 60 };
+        }
+        if (!p || p.exp < now || p.tries >= 3) throw new Refuse(403, "That code has run out. Sign in again.");
+        if (!p.ok) throw new Refuse(403, "Your manager has not allowed this yet.");
+        if (!same(p.code, str(b.code))) {
+          this.meta(key, JSON.stringify({ ...p, tries: p.tries + 1 }));
+          this.log({ ...u, device: d.label }, "Wrong sign-in code", "", `${p.tries + 1} of 3`, "warn");
+          throw new Refuse(403, "Wrong code.");
+        }
+        this.meta(key, "");
+      }
       const t = token();
       this.run("DELETE FROM sessions WHERE exp<?", now);
       this.insert("sessions", { hash: sha(t), user: u.id, device: d.id, net: ctx.ip, exp: now + SESSION_LIFE });
