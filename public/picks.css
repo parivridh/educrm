@@ -15,18 +15,14 @@
 @keyframes pop{50%{transform:scale(1.25)}}
 @media(prefers-reduced-motion:reduce){.fone,.boxes input.in{animation:none}}
 
-/* Counsellor page: the chat gets the room; the other two columns are strips that open when you point at them. */
+/* Counsellor page: the student list and the chat. "Next step" is one button; it opens a third column that stays. */
+#plan{display:none}
 @media(min-width:1181px){
-  .v-students{grid-template-columns:78px minmax(0,1fr) 46px!important;position:relative}
-  .v-students>.list{position:relative;z-index:6;width:78px;overflow:hidden;transition:width .42s cubic-bezier(.2,.9,.2,1.12),box-shadow .3s}
-  .v-students>.list>*{min-width:299px}
-  .v-students>.list:hover,.v-students>.list:focus-within{width:300px;box-shadow:24px 0 50px -20px #15132b66}
-  .v-students>.side{display:block;position:relative;z-index:6;width:300px;margin-left:-254px;transform:translateX(254px);transition:transform .42s cubic-bezier(.2,.9,.2,1.12),box-shadow .3s}
-  .v-students>.side:is(:hover,:focus,:focus-within){transform:none;box-shadow:-24px 0 50px -20px #15132b66}
-  .v-students>.side>*{transition:opacity .25s}
-  .v-students>.side:not(:hover,:focus,:focus-within){background:linear-gradient(180deg,#4f46e5,#0d9488 55%,#ea580c)!important;cursor:pointer;overflow:hidden}
-  .v-students>.side:not(:hover,:focus,:focus-within)>*{opacity:0;pointer-events:none}
-  .v-students>.side:not(:hover,:focus,:focus-within)::before{content:"‹  Next step";position:absolute;left:0;top:38%;width:46px;writing-mode:vertical-rl;text-align:center;color:#fff;font-weight:800;letter-spacing:.08em}
+  #plan{display:inline-flex}
+  .v-students{grid-template-columns:300px minmax(0,1fr)!important}
+  .v-students>.side{display:none}
+  .v-students.plan{grid-template-columns:300px minmax(0,1fr) 290px!important}
+  .v-students.plan>.side{display:block}
 }
 /* Pipeline: a road of students above the columns, softer cards, confetti on enrolling. */
 .v-board{display:flex;flex-direction:column}
@@ -54,8 +50,4 @@
 /* Fixes: the code must be readable, the walkers visible, and the closed student strip shows faces only. */
 .fone .ring .digits{background:#15132b!important;color:#fff!important;box-shadow:none;min-height:0}
 .road .walker{display:block;z-index:1;background:var(--c)!important;width:15px!important;height:15px!important;min-width:0;min-height:0!important;box-shadow:0 2px 6px #0007;border-radius:50%!important}
-@media(min-width:1181px){
-  .v-students>.list:not(:hover,:focus-within) :is(.search,.today,.qtabs,#next,#files,.group,.l1,.l2,.said,.l3,.zone){opacity:0}
-  .v-students>.list:not(:hover,:focus-within)::after{content:"Students  ›";position:absolute;left:0;top:14px;width:78px;text-align:center;font-weight:800;font-size:12px;color:#4f46e5}
-}
 @media(max-height:640px){.fone{margin:8px auto;padding:20px 10px 10px}.ring{width:112px;height:112px;margin:6px auto}.ring .digits{width:98px!important;height:98px!important;font-size:19px!important}.boxes input{height:42px}}

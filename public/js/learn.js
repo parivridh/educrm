@@ -46,9 +46,9 @@ export function helpers(view) {
 
 // The tour: one bright box at a time, with two lines about it.
 const STEPS = [
-  [".v-students .list", "1. Pick a student", "Point at the strip on the left. Everyone who needs you is there, most urgent first."],
+  [".v-students .list", "1. Pick a student", "Everyone who needs you, most urgent first."],
   [".v-students .thread", "2. Read and reply", "Every channel in one place. Press a ready reply, then send."],
-  [".v-students .side", "3. Plan the next step", "Point at the coloured strip. Choose when to follow up and how close they are to joining."],
+  [".v-students .side", "3. Plan the next step", "Press Next step. Choose when to follow up and how close they are to joining."],
   ["[data-tab=board]", "Pipeline", "All your students by stage."],
   ["#exp", "Export is a trap", "Press it and your screen locks. Your manager is told."],
   ["#who", "You", "Bigger text, shortcuts and sign out live here."],
@@ -56,6 +56,7 @@ const STEPS = [
 export function tour() {
   if (window.top !== window) return;
   const seen = (sel) => { const e = $(sel); return e && e.getClientRects().length ? e : null; };
+  $(".v-students")?.classList.add("plan"); // the tour shows all three parts
   $(".v-students .lead")?.click();
   const d = document.createElement("dialog"); d.className = "coach"; d.innerHTML = `<div class="spot"></div><div class="say"></div>`; document.body.append(d);
   let n = 0, list = [];
