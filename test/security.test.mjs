@@ -55,6 +55,7 @@ test("no role ever receives a full phone number or email, on any route or live l
   }
   await live.until((m) => m.t === "fresh"); all += JSON.stringify(live.got);
   assert.ok(!/1234567890|91[01]\d{9}|@example\.com|phone_enc|phone_ix/.test(all.replace(/"(ts|id|created|touched|due|now|when|wait)":\d+/g, "").replace(/"(id|hash|prev|owner|session)":"[^"]*"/g, "")), "someone saw contact data");
+  assert.ok(!/\d ?•|•+ ?\d|[a-z]•|@[a-z]•/i.test(all), "not even part of a number or email");
 });
 test("a counsellor cannot open a colleague's student or use manager tools", async () => {
   const o = await setup(), boss = await o.who("vikram"), c = await o.who("ananya");

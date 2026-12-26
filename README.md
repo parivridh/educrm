@@ -25,7 +25,7 @@ Then try to break it:
 | Asked for | What we built |
 |---|---|
 | Student data opens only on registered devices on the office network | Each device holds a private key that its browser never gives out. Every request is signed, works once and expires in seconds. The server checks the network each time. |
-| Contacts masked | No screen ever receives a full number or email, for any role. |
+| Contacts masked | Completely: no staff screen receives any part of a number or email, for any role. Staff see a roll number instead, such as 26EDU-0042, given at the first enquiry and kept after joining. |
 | Bulk export blocked | Export, print and save lock the person out and alert the manager. |
 | Every view logged | Opening a student is what writes the log. Entries are sealed to each other, so the check names the exact entry that was changed or deleted. |
 | Every channel on one timeline, through one gateway | Calls, WhatsApp, SMS, email, web chat, video, walk-ins and the enquiry form. |
@@ -103,6 +103,7 @@ Set them with `npx wrangler secret put NAME`. All are optional except the first.
 | `MASTER_KEY` | Encrypts every number and email. Any long random text. Set it before opening an office with real data. |
 | `OFFICE_NETS` | The office networks, for example `203.0.113.7 198.51.100.0/24`. Without it, an office uses the network it was opened on. |
 | `DEMO` | `off` opens real offices: empty, with one manager whose PIN is shown once. The simulator and the shared demo PIN stop working, so in an office opened before that, change your PIN first. |
+| `COLLEGE_CODE` | The college’s short form in roll numbers, such as `EDU` in 26EDU-0042. |
 | `DEMO_DAYS` | Days until an office deletes itself. 14 if not set, 0 to keep it. |
 | `LIVE_OFFICE` | The one office that may send real messages. |
 | `WEBHOOK_SECRET`, `EMAIL_URL` | Connect Gmail. The steps are at the top of `integrations/gmail.gs`. |

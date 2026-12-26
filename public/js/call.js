@@ -47,7 +47,7 @@ export async function startCall({ lead, channel, line, relay, finish, fail }) {
   el.className = `callbox corners ${real ? "real" : ""}`; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", `${channel} with ${lead.name}`);
   el.innerHTML = `<div class="cb-top"><span class="cb-state">${real ? "Ringing their page…" : "Connecting through the college number…"}</span>${real ? "" : `<em class="sim">Simulated</em>`}</div>
     ${real && video ? `<div class="cb-video"><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video></div>` : wave + (real ? `<audio id="rv" autoplay></audio>` : "")}
-    <b class="cb-name">${esc(lead.name)}</b><p>${real ? `This ${what} runs straight between the two browsers. No phone number, no charge.` : `${esc(lead.phone)}. You and the student both see only the college number.`}</p>
+    <b class="cb-name">${esc(lead.name)}</b><p>${real ? `This ${what} runs straight between the two browsers. No phone number, no charge.` : `Roll no. ${esc(lead.roll)}. You and the student both see only the college number.`}</p>
     <div class="cb-end"><span class="cb-time">0:00</span><button class="btn red" id="hang">${icon("call")} End ${what}</button></div>`;
   document.body.append(el);
   let t0 = 0, stream, p, hush, ended = false;

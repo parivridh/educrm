@@ -34,15 +34,6 @@ export const shutter = (el) => el && go(el, [{ clipPath: "inset(-4px 100% -4px 0
 // New text is uncovered from left to right.
 export const wipe = (el) => el && go(el, [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: 520 });
 
-// For the home page only: made-up digits settle into the mask, to explain the idea.
-export function mask(el, delay = 0) {
-  if (calm || !el) return;
-  const end = el.textContent, chars = [...end]; let n = 0;
-  const show = () => (el.textContent = chars.map((c, i) => (c === " " || i < n ? c : /[•\d]/.test(c) ? (Math.random() * 10) | 0 : c)).join(""));
-  show();
-  setTimeout(() => { const t = setInterval(() => { n += 0.55; if (n >= chars.length || !el.isConnected) { clearInterval(t); el.textContent = end; } else show(); }, 28); }, delay);
-}
-
 // The theft: every word on screen turns to dots before the doors slam.
 export function dissolve(root) {
   if (calm || !root) return Promise.resolve();

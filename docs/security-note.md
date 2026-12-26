@@ -8,7 +8,7 @@
 |---|---|
 | Only registered devices | Each device makes a private key that its browser will not export. A manager approves the device. Every request is signed by that key, works once, and expires after 7 seconds. |
 | Only the office network | The server checks the network address on every request. Only IT can change the list of networks. |
-| Contacts masked | Numbers and emails are masked before they are sent to any screen. Calls and messages go through the gateway. |
+| Contacts masked | Fully: not one digit or letter of a number or email is sent to a staff screen. Staff know a student by name and roll number. Calls and messages go through the gateway. |
 | Bulk export blocked | There is no export. Trying it, printing or saving the page locks the person out, empties the screen and alerts the manager. Signing in again does not help. |
 | Every view logged | Messages can only be read by opening a student, and opening writes the log. Each entry is sealed (SHA-256) with the one before it, so a check names the entry that was changed or deleted. The manager's computer remembers the newest seal, so a log that was rewritten as a whole shows too. |
 

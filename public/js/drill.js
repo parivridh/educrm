@@ -59,7 +59,7 @@ export async function drill(S) {
   if (!open) return;
   running = false; const all = stopped === ATTACKS.length; el.classList.add(all ? "won" : "lost"); if (all) sound("win");
   $("#dh", el).textContent = all ? `${stopped} attacks. All refused.` : `${ATTACKS.length - stopped} of ${ATTACKS.length} attacks got through`;
-  $("#dp", el).textContent = found ? `This screen holds ${found} readable numbers or emails.` : `We also searched everything this screen knows about ${S.leads.length} students. It holds no full phone number and no email.`;
+  $("#dp", el).textContent = found ? `This screen holds ${found} readable numbers or emails.` : `We also searched everything this screen knows about ${S.leads.length} students. It holds no phone number or email, not even one digit of one.`;
   $("#de", el).innerHTML = `<button class="btn main" id="dl">See it in the log</button><button class="btn line" id="da">Attack again</button>`;
   $("#dl", el).onclick = () => { close(); const v = $("#view"), log = $("#log"); if (v && log) v.scrollTo({ top: log.offsetTop - 70, behavior: calm ? "auto" : "smooth" }); };
   $("#da", el).onclick = () => { close(); drill(S); }; $("#dl", el).focus({ preventScroll: true });

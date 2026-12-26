@@ -1,4 +1,3 @@
-import { mask } from "./anim.js";
 import { $, esc, icon, modal, toast } from "./ui.js";
 import { createOffice } from "./api.js";
 import { halftone } from "./halftone.js";
@@ -15,15 +14,14 @@ export function start() {
     <header class="home-top"><b class="mark">EduCRM</b><span>Built for TAWG Creatology, NOVA ’26</span></header>
     <div class="hero-grid"><section class="home-main">
       <h1><span><i>Student data</i></span><span><i>stays in the office.</i></span></h1>
-      <div class="ticket" aria-hidden="true"><b id="num">+91 1•••• •••42</b></div>
+      <div class="ticket" aria-hidden="true"><b>26EDU-0042</b></div>
       <p>An admissions CRM where counsellors can call, message and enrol a student without ever seeing the phone number.</p>
       <div class="row"><button class="btn main big" id="tour">${icon("play")}Watch it stop a data thief</button><button class="btn line big" id="go">Open a demo office</button></div>
       <p class="fine">You get your own private office with made-up students. This browser becomes its first registered device and your current network becomes the office network. <span id="life">It deletes itself after 14 days.</span></p>
-    </section><figure class="ht" id="ht" role="img" aria-label="The counsellor’s screen, with every phone number masked"><figcaption>Move over it</figcaption></figure></div>
+    </section><figure class="ht" id="ht" role="img" aria-label="The counsellor’s screen, with every phone number hidden"><figcaption>Move over it</figcaption></figure></div>
     <section class="showcase"><h2>One calm place for every student</h2><p>Drag to look around.</p><div class="lq" id="lq"></div></section></main>`;
   halftone($("#ht"), "/shots/hero.jpg"); liquid($("#lq"), SHOTS);
   fetch("/api/about").then((r) => r.json()).then((a) => { a.demo ? ($("#life").textContent = a.box ? "Everything stays on one PC in this building." : a.days ? `It deletes itself after ${a.days} days.` : "") : real(); }).catch(() => {});
-  mask($("#num"), 900);
   const open = (id, then) => ($(id).onclick = async (e) => {
     const b = e.currentTarget, was = b.innerHTML; b.disabled = true; b.textContent = "Preparing your office…";
     try { await then((await createOffice()).id); } catch (err) { toast(err.message, "bad"); b.disabled = false; b.innerHTML = was; }

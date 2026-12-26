@@ -8,7 +8,7 @@ test("a number can be replaced, but the old one is never shown", async () => {
   const o = await setup(), a = await o.who("ananya"), l = (await a("GET", "/state")).json.leads[0];
   assert.equal((await a("POST", `/lead/${l.id}/edit`, { course: "mba", lang: "Hindi", city: "Hubballi", phone: "12345 09876", email: "new.one@example.com" })).status, 200);
   const r = await a("GET", "/lead/" + l.id);
-  assert.equal(r.json.lead.course, "MBA"); assert.equal(r.json.lead.phone, "+91 1•••• •••76"); assert.equal(r.json.lead.city, "Hubballi");
+  assert.equal(r.json.lead.course, "MBA"); assert.equal(r.json.lead.phone, "Hidden"); assert.match(r.json.lead.roll, /^\d{2}EDU-\d{4}$/); assert.equal(r.json.lead.city, "Hubballi");
   assert.ok(!digits(r.text).includes("1234509876") && !r.text.includes("new.one@"));
   assert.equal((await a("POST", `/lead/${l.id}/edit`, { phone: "123" })).status, 400);
   assert.equal((await a("POST", `/lead/${l.id}/edit`, { city: "98765 43210" })).status, 200);
@@ -38,7 +38,7 @@ test("an old list comes in masked and goes to whoever fits best, and a new stude
   const r = await v("POST", "/import", { rows, consent: true });
   assert.deepEqual(r.json, { added: 2, known: 1, bad: 1 });
   const s = await v("GET", "/state"), l = s.json.leads.find((x) => x.name === "Aditi Rao");
-  assert.equal(l.course, "B.Com"); assert.equal(l.owner, "ananya"); assert.equal(l.phone, "+91 1•••• •••01"); assert.ok(l.due > Date.now());
+  assert.equal(l.course, "B.Com"); assert.equal(l.owner, "ananya"); assert.equal(l.phone, "Hidden"); assert.match(l.roll, /^\d{2}EDU-\d{4}$/); assert.ok(l.due > Date.now());
   assert.equal(s.json.leads.find((x) => x.name === "Karan Shah").course, "Not decided");
   assert.ok(!digits(s.text).includes("1200000001") && !s.text.includes("aditi@example"));
   const live = await watch.until((m) => m.t === "leads"); assert.deepEqual(live.leads.map((x) => x.name), ["Aditi Rao"]); watch.close();

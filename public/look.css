@@ -173,3 +173,4 @@ input,select,textarea{caret-color:var(--violet2)}
 @media(max-height:760px){.asking{padding:8px 14px;margin-top:8px}.asking p{font-size:19px}#brief{display:none}}
 #ask:has(.asking)+#brief p span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
 #ask:has(.asking)+#brief p:hover span{-webkit-line-clamp:unset}
+.masked .num{color:var(--ink);font-weight:700;font-size:14px}

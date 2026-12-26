@@ -64,7 +64,7 @@ const ON = {
   lead(m) {
     const old = lead(m.lead.id); merge(m.lead); soon();
     if (m.lead.id !== open) return;
-    if (old && (old.phone !== m.lead.phone || old.email !== m.lead.email) && $(".masked")) { $(".masked .mail").textContent = m.lead.email; $(".masked .num").textContent = m.lead.phone; shutter($(".masked .num")); }
+    if (old && (old.phone !== m.lead.phone || old.email !== m.lead.email) && $(".masked")) { $(".masked .mail").textContent = hidden(m.lead); shutter($(".masked .num")); }
     if (old && old.name !== m.lead.name && $(".th h2")) $(".th h2").textContent = m.lead.name;
     if (m.redo) return load(open);
     const news = (m.ev || []).filter((e) => !thread.some((x) => x.id === e.id));
@@ -125,11 +125,13 @@ function paint() {
 const here = (l) => !!(l.online && l.wait); // on their page this second, waiting for us
 function queue() {
   const q = filter.toLowerCase();
-  return S.leads.filter((l) => (q ? [l.name, l.course, l.city, l.stage, l.lang].some((x) => x.toLowerCase().includes(q)) : l.stage !== S.lost || l.id === open))
+  return S.leads.filter((l) => (q ? [l.name, l.roll, l.course, l.city, l.stage, l.lang].some((x) => x.toLowerCase().includes(q)) : l.stage !== S.lost || l.id === open))
     .sort((a, b) => here(b) - here(a) || (b.wait > 0) - (a.wait > 0) || (a.wait || 0) - (b.wait || 0) || over(a) - over(b) || (a.due || 9e15) - (b.due || 9e15));
 }
+// What the screen says about contact details it is never given.
+const hidden = (l) => (l.phone && l.email ? "number and email hidden" : l.phone ? "number hidden" : l.email ? "email hidden" : "no number or email");
 function studentsView() {
-  $("#view").innerHTML = `<section class="list"><h2 class="zone"><i>1</i>Pick a student</h2><label class="search">${icon("search")}<input id="q" type="search" placeholder="Search students" aria-label="Search by name, course or city, or type a full phone number" value="${esc(filter)}" autocomplete="off"></label><div id="next"></div><div id="rows"></div><div id="files"></div></section><section class="thread" id="thread"></section><aside class="side" id="side"></aside>`;
+  $("#view").innerHTML = `<section class="list"><h2 class="zone"><i>1</i>Pick a student</h2><label class="search">${icon("search")}<input id="q" type="search" placeholder="Search name or roll no." aria-label="Search by name, roll number, course or city, or type a full phone number" value="${esc(filter)}" autocomplete="off"></label><div id="next"></div><div id="rows"></div><div id="files"></div></section><section class="thread" id="thread"></section><aside class="side" id="side"></aside>`;
   $("#q").oninput = (e) => { filter = e.target.value; paintStudents(); };
   $("#q").onkeydown = (e) => { if (e.key === "Enter" && contact(filter)) { e.preventDefault(); find(); } };
   $("#rows").onclick = (e) => { const r = e.target.closest("[data-id]"); if (r) pick(r.dataset.id); };
@@ -237,7 +239,7 @@ function drawThread() {
   const l = open && lead(open);
   $("#view").classList.toggle("reading", !!l);
   if (!l) { el.innerHTML = `<div class="empty mid"><p>Pick a student to see every call, message and visit in one place.</p></div>`; return; }
-  el.innerHTML = `<h2 class="zone"><i>2</i>Read and reply</h2><header class="th"><button class="back" id="back" aria-label="Back to list">${icon("back")}</button><div><h2>${esc(l.name)}</h2><p class="masked">${icon("lock")}<span class="num">${esc(l.phone)}</span><span class="mail">${esc(l.email)}</span></p></div>
+  el.innerHTML = `<h2 class="zone"><i>2</i>Read and reply</h2><header class="th"><button class="back" id="back" aria-label="Back to list">${icon("back")}</button><div><h2>${esc(l.name)}</h2><p class="masked">${icon("lock")}<span class="num">Roll no. ${esc(l.roll)}</span><span class="mail">${hidden(l)}</span></p></div>
       <div class="row"><button class="btn dark" id="call">${icon("call")}<span>Call</span></button><button class="btn line" id="video">${icon("video")}<span>Video</span></button></div></header>
     <div id="ask"></div><div id="brief"></div><div class="evwrap"><div class="events" id="events" role="region" aria-label="Conversation" tabindex="0"></div><p id="typing" aria-live="polite"></p></div>
     <form class="composer" id="composer"><b class="yours">Your reply</b><div id="suggest"></div><div class="chs" role="radiogroup" aria-label="Send by">${["whatsapp", "sms", "email", "chat", "note"].map((c) => `<label title="${CH[c]}"><input type="radio" name="ch" value="${c}" ${c === channel ? "checked" : ""}><span>${icon(c)}<em>${CH[c]}</em></span></label>`).join("")}</div>
@@ -335,7 +337,7 @@ function why(id) {
 function edit(l) {
   const sel = (n, o, v) => `<select name="${n}">${[...new Set([v, ...o])].map((x) => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
   modal(`<h2>${esc(l.name)}</h2><form class="form"><label>Name<input name="name" required minlength="2" maxlength="60" value="${esc(l.name)}" autocomplete="off"></label><div class="two"><label>Course${sel("course", S.courses, l.course)}</label><label>Language${sel("lang", S.langs, l.lang)}</label></div><label>City<input name="city" maxlength="40" value="${esc(l.city)}" autocomplete="off"></label>
-    ${l.stop ? "" : `<label>New phone number<input name="phone" inputmode="tel" autocomplete="off" placeholder="${esc(l.phone || "None yet")}"></label><label>New email<input name="email" autocomplete="off" placeholder="${esc(l.email || "None yet")}"></label><p class="fine">Leave these two empty to keep what we have. You can replace a number, but not see the old one.</p>`}<button class="btn main wide">Save</button><p class="err" role="alert"></p></form>`, (d, close) => {
+    ${l.stop ? "" : `<label>New phone number<input name="phone" inputmode="tel" autocomplete="off" placeholder="${l.phone ? "On file, hidden" : "None yet"}"></label><label>New email<input name="email" autocomplete="off" placeholder="${l.email ? "On file, hidden" : "None yet"}"></label><p class="fine">Leave these two empty to keep what we have. You can replace a number, but not see the old one.</p>`}<button class="btn main wide">Save</button><p class="err" role="alert"></p></form>`, (d, close) => {
     $("form", d).onsubmit = async (e) => { e.preventDefault(); try { await A.api("POST", `/lead/${l.id}/edit`, Object.fromEntries(new FormData(e.target))); close(); toast("Saved"); } catch (x) { x.gate ? (close(), trouble(x)) : ($(".err", d).textContent = x.message); } };
   });
 }
@@ -389,7 +391,7 @@ function paintSecurity() {
     : locked.length ? [`${locked.map((l) => l.name).join(" and ")} ${locked.length > 1 ? "are" : "is"} locked out`, locked[0].lock_reason + ". Nothing left the server."]
     : waiting.length ? [`${waiting.length} unknown device${waiting.length > 1 ? "s" : ""} at the door`, "Approve it below only if you know whose it is. Until then it sees nothing."]
     : who ? [`${who.name} is opening many students`, `${many.detail}. It may be nothing, so nobody was locked out. Ask, or lock the screen while you find out.`, `<button class="btn red" id="halt">Lock ${esc(who.name.split(" ")[0])}’s screen</button><button class="btn line" id="fine">It is fine</button>`]
-    : ["Nothing has left the office", "Contacts are masked for everyone, including you. Every view is written to a log that nobody can quietly change."];
+    : ["Nothing has left the office", "Numbers and emails are hidden from everyone, including you. Every view is written to a log that nobody can quietly change."];
   $("#hero").className = `hero corners${S.forged ? " bad" : who && many && !locked.length && !paused.length && !waiting.length ? " look" : ""}`;
   $("#hero").innerHTML = `<div><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="row">${buttons || `<button class="btn main" id="drill">${icon("shield")}Attack this office</button><button class="btn line" id="all">${icon("lock")}Lock every screen</button>`}</div></div>
     <dl><div><dt>Attempts blocked</dt><dd id="nb">${S.blocked}</dd></div><div><dt>Actions logged</dt><dd id="na">${S.auditTotal}</dd></div></dl>${radar(S)}`;
