@@ -1,4 +1,5 @@
 // The staff app: counsellor, team lead and manager views.
+import { helpers, tour } from "./learn.js";
 import { pins } from "./pins.js";
 import { $, $$, esc, icon, CH, ago, until, clock, clockS, day, toast, modal, burst, calm } from "./ui.js";
 import { flip, enter, grow, countTo, shutter, dissolve, wipe } from "./anim.js";
@@ -113,6 +114,10 @@ function frame() {
       <div class="tools"><button class="tool" id="walk">${icon("plus")}<span>Walk-in</span></button>${S.me.role === "counsellor" ? "" : `<button class="tool" id="imp">${icon("up")}<span>Bring in a list</span></button>`}${S.demo ? `<button class="tool" id="sim">${icon("chat")}<span>Simulate</span></button>` : ""}<button class="tool" id="exp">${icon("down")}<span>Export</span></button>
       <button class="who" id="who"><i id="net" title="Live connection"></i><span><b>${esc(S.me.name)}</b><em>${ROLE[S.me.role]}</em></span></button></div></header>
     <main id="view" tabindex="0"></main></div>`;
+  helpers($("#view"));
+  // Asked for on the front page: show this person around, once.
+  const q = new URLSearchParams(location.search);
+  if (q.has("learn")) { q.delete("learn"); history.replaceState(null, "", location.pathname + (q.size ? "?" + q : "")); setTimeout(tour, 900); }
   $$("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; if (innerWidth <= 760) open = null; view(); }));
   $("#exp").onclick = () => act(() => A.api("POST", "/export"));
   if ($("#imp")) $("#imp").onclick = () => bringIn(S, trouble);
@@ -572,7 +577,8 @@ function simulator() {
   });
 }
 function profile() {
-  modal(`<h2>${esc(S.me.name)}</h2><p>${ROLE[S.me.role]}, on ${esc(S.me.device)}</p><p class="fine">Your name, this computer and the time are printed faintly over every screen, so a photo can be traced.</p><div class="stack"><a class="btn line wide" href="/stage/${A.office}">Show counsellor and manager side by side</a><button class="btn line wide" id="mypin">Change my PIN</button><button class="btn line wide" id="snd">${muted() ? "Turn sound on" : "Turn sound off"}</button><button class="btn line wide" id="big">${document.documentElement.hasAttribute("data-big") ? "Normal text" : "Bigger text"}</button><button class="btn line wide" id="still">${document.documentElement.hasAttribute("data-still") ? "Turn animations on" : "Turn animations off"}</button><button class="btn line wide" id="keys">Keyboard shortcuts</button><button class="btn dark wide" id="bye">Sign out</button></div>`, (d, close) => {
+  modal(`<h2>${esc(S.me.name)}</h2><p>${ROLE[S.me.role]}, on ${esc(S.me.device)}</p><p class="fine">Your name, this computer and the time are printed faintly over every screen, so a photo can be traced.</p><div class="stack"><a class="btn line wide" href="/stage/${A.office}">Show counsellor and manager side by side</a>${manager() ? "" : `<button class="btn line wide" id="around">Show me around</button>`}<button class="btn line wide" id="mypin">Change my PIN</button><button class="btn line wide" id="snd">${muted() ? "Turn sound on" : "Turn sound off"}</button><button class="btn line wide" id="big">${document.documentElement.hasAttribute("data-big") ? "Normal text" : "Bigger text"}</button><button class="btn line wide" id="still">${document.documentElement.hasAttribute("data-still") ? "Turn animations on" : "Turn animations off"}</button><button class="btn line wide" id="keys">Keyboard shortcuts</button><button class="btn dark wide" id="bye">Sign out</button></div>`, (d, close) => {
+    if (!manager()) $("#around", d).onclick = () => { close(); tab = "students"; view(); tour(); };
     $("#mypin", d).onclick = () => { close(); myPin(); };
     const flip1 = (k, attr, off, on) => (e) => { const set = !document.documentElement.hasAttribute(attr); try { localStorage.setItem(k, set ? "1" : "0"); } catch {} dispatchEvent(new Event("comfort")); e.target.textContent = set ? on : off; };
     $("#big", d).onclick = flip1("big", "data-big", "Bigger text", "Normal text");

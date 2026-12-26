@@ -58,7 +58,7 @@ export function burst() {
   if (calm) return;
   const c = document.createElement("canvas"), W = (c.width = innerWidth), H = (c.height = innerHeight), g = c.getContext("2d");
   c.className = "burst"; document.body.append(c);
-  const tones = document.documentElement.dataset.theme === "quartz" ? ["#d3a982", "#8d5e3c", "#6b4327", "#ead0b4"] : ["#a9fff4", "#2fe0cf", "#17a89c", "#ffffff"];
+  const tones = document.documentElement.dataset.theme === "quartz" ? ["#4f46e5", "#ec4899", "#f59e0b", "#10b981"] : ["#a9fff4", "#2fe0cf", "#17a89c", "#ffffff"];
   const bits = Array.from({ length: 170 }, () => { const a = Math.random() * 6.283, v = 5 + Math.random() * 13; return { x: W / 2, y: H * 0.42, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, s: 3 + Math.random() * 6, r: Math.random() * 6, w: Math.random() * 0.4 - 0.2, c: tones[(Math.random() * 4) | 0] }; });
   const t0 = performance.now();
   (function f(t) {

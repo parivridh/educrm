@@ -7,7 +7,7 @@ export function liquid(host, items) {
   const row = host.firstElementChild;
   let x = 0, v = 0, grab = null, at = 0, frame = 0;
   const cards = [...row.children].map((fig, i) => { const c = fig.querySelector("canvas"), img = new Image(); const card = { c, g: c.getContext("2d"), img, w: 0, h: 0 }; img.onload = () => draw(card); card.src = items[i][0]; img.src = themed(card.src); return card; });
-  // The pictures match the theme: brown ones on the light page, dark ones at night.
+  // The pictures match the theme: light ones on the light page, dark ones at night.
   new MutationObserver(() => cards.forEach((k) => { if (!k.img.src.endsWith(themed(k.src))) k.img.src = themed(k.src); })).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   const size = () => { const d = Math.min(devicePixelRatio || 1, 2); for (const k of cards) { k.w = k.c.clientWidth; k.h = Math.round(k.w * 0.625); k.c.width = k.w * d; k.c.height = (k.h + PAD * 2) * d; k.c.style.height = k.h + PAD * 2 + "px"; k.g.setTransform(d, 0, 0, d, 0, 0); draw(k); } };
   function draw({ c, g, img, w, h }) {
@@ -27,7 +27,7 @@ export function liquid(host, items) {
     g.lineTo(R, t0 + h0); g.quadraticCurveTo(0, t0 + h0, 0, t0 + h0 - R); g.closePath(); g.clip();
     const cut = img.width / SLICES;
     for (let i = 0; i < SLICES; i++) { const [sx, top, tall] = shape[i], [, top2, tall2] = shape[i + 1]; g.drawImage(img, i * cut, 0, cut, img.height, sx, (top + top2) / 2, w / SLICES + 0.7, (tall + tall2) / 2); }
-    if (Math.abs(bend) > 1) { const glass = g.createLinearGradient(mid * w - 90, 0, mid * w + 90, 0); const tint = document.documentElement.dataset.theme === "quartz" ? "211,169,130" : "185,168,255"; glass.addColorStop(0, `rgba(${tint},0)`); glass.addColorStop(0.5, `rgba(${tint},${Math.min(0.2, Math.abs(bend) / 200)})`); glass.addColorStop(1, `rgba(${tint},0)`); g.fillStyle = glass; g.fillRect(0, 0, w, h + PAD * 2); }
+    if (Math.abs(bend) > 1) { const glass = g.createLinearGradient(mid * w - 90, 0, mid * w + 90, 0); const tint = document.documentElement.dataset.theme === "quartz" ? "99,102,241" : "185,168,255"; glass.addColorStop(0, `rgba(${tint},0)`); glass.addColorStop(0.5, `rgba(${tint},${Math.min(0.2, Math.abs(bend) / 200)})`); glass.addColorStop(1, `rgba(${tint},0)`); g.fillStyle = glass; g.fillRect(0, 0, w, h + PAD * 2); }
     g.restore();
   }
   const least = () => Math.min(0, host.clientWidth - row.offsetWidth - 2 * parseFloat(getComputedStyle(host).paddingLeft));

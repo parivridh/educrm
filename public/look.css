@@ -160,7 +160,7 @@ input,select,textarea{caret-color:var(--violet2)}
 #ask:has(.asking)+#brief p span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
 #ask:has(.asking)+#brief p:hover span{-webkit-line-clamp:unset}
 .masked .num{color:var(--ink);font-weight:700;font-size:14px}
-/* The map of India. Colours come from the theme, so it reads in Night and in Quartz White. */
+/* The map of India. Colours come from the theme, so it reads in Night and in Day. */
 .pinwrap{display:grid;grid-template-columns:minmax(0,2fr) minmax(230px,1fr);gap:18px}
 .imap{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(52% 56% at 44% 55%,rgba(139,108,255,.17),transparent 72%),var(--night)}
 .imap svg{display:block;width:100%;height:auto;max-height:660px}

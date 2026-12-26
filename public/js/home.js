@@ -2,6 +2,7 @@ import { $, esc, icon, modal, toast } from "./ui.js";
 import { createOffice } from "./api.js";
 import { halftone } from "./halftone.js";
 import { liquid } from "./liquid.js";
+import { welcome } from "./learn.js";
 const SHOTS = [
   ["/shots/timeline.jpg", "Every channel, one timeline", "WhatsApp, calls, email, video, web chat and walk-ins, in order."],
   ["/shots/alert.jpg", "The manager knows at once", "Someone reaches for the list: their screen locks and yours lights up."],
@@ -11,7 +12,7 @@ const SHOTS = [
 ];
 export function start() {
   $("#app").innerHTML = `<main class="home">
-    <a class="skip" href="#go">Skip to the demo</a><header class="home-top"><b class="mark">EduCRM</b><span>Built for TAWG Creatology, NOVA ’26</span><nav class="jumps" aria-label="On this page">${[["how", "How it works"], ["cost", "Cost"], ["break", "Try to break it"], ["faq", "Questions"]].map(([k, n]) => `<button type="button" data-jump="${k}">${n}</button>`).join("")}</nav></header>
+    <a class="skip" href="#go">Skip to the demo</a><header class="home-top"><b class="mark">EduCRM</b><span>Built for TAWG Creatology, NOVA ’26</span><nav class="jumps" aria-label="On this page">${[["how", "How it works"], ["cost", "Cost"], ["break", "Try to break it"], ["faq", "Questions"]].map(([k, n]) => `<button type="button" data-jump="${k}">${n}</button>`).join("")}<button type="button" id="learn">Tutorial</button></nav></header>
     <div class="hero-grid"><section class="home-main">
       <h1><span><i>Student data</i></span><span><i>stays in the office.</i></span></h1>
       <div class="ticket" aria-hidden="true"><b>26EDU-0042</b></div>
@@ -30,12 +31,14 @@ export function start() {
   document.querySelectorAll("[data-jump]").forEach((b) => (b.onclick = () => window.scrollTo({ top: $("#" + b.dataset.jump).getBoundingClientRect().top + scrollY - 20, behavior: "smooth" })));
   import("./boss.js").then((m) => m.money($("#money"), 20));
   halftone($("#ht"), "/shots/hero.jpg"); liquid($("#lq"), SHOTS);
-  fetch("/api/about").then((r) => r.json()).then((a) => { a.demo ? ($("#life").textContent = a.box ? "Everything stays on one PC in this building." : a.days ? `It deletes itself after ${a.days} days.` : "") : real(); }).catch(() => {});
+  fetch("/api/about").then((r) => r.json()).then((a) => { if (!a.demo) return real(); $("#life").textContent = a.box ? "Everything stays on one PC in this building." : a.days ? `It deletes itself after ${a.days} days.` : ""; welcome(startTour); }).catch(() => {});
   const open = (id, then) => ($(id).onclick = async (e) => {
     const b = e.currentTarget, was = b.innerHTML; b.disabled = true; b.textContent = "Preparing your office…";
     try { await then((await createOffice()).id); } catch (err) { toast(err.message, "bad"); b.disabled = false; b.innerHTML = was; }
   });
   open("#go", (id) => (location.href = "/w/" + id));
+  const startTour = async () => { location.href = `/w/${(await createOffice()).id}?as=ananya&learn=1`; };
+  $("#learn").onclick = () => welcome(startTour, true);
   // Stays on the same page, so the browser still allows sound.
   open("#tour", async (id) => { const m = await import("./stage.js"); history.pushState(null, "", `/stage/${id}?tour`); addEventListener("popstate", () => location.reload()); m.start(id, true); });
 }

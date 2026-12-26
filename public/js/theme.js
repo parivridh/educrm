@@ -1,4 +1,4 @@
-// The Night / Quartz White switch, bigger text, and animations off. It runs before the page paints, and remembers the choice.
+// The Night / Day switch, bigger text, and animations off. It runs before the page paints, and remembers the choice.
 const root = document.documentElement, meta = document.querySelector("meta[name=theme-color]");
 const read = () => { try { return localStorage.getItem("theme"); } catch { return null; } };
 const flag = (k) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
@@ -6,10 +6,10 @@ const comfort = () => { root.toggleAttribute("data-big", flag("big")); root.togg
 comfort();
 addEventListener("comfort", comfort);
 function set(t) {
-  root.dataset.theme = t; meta?.setAttribute("content", t === "quartz" ? "#f8f4ef" : "#08080d");
+  root.dataset.theme = t; meta?.setAttribute("content", t === "quartz" ? "#f4f5fb" : "#08080d");
   for (const b of document.querySelectorAll(".theme")) label(b);
 }
-const label = (b) => { const t = root.dataset.theme === "quartz" ? "Night" : "Quartz white"; b.innerHTML = "<i></i>" + t; b.setAttribute("aria-label", "Switch to " + t + " theme"); };
+const label = (b) => { const t = root.dataset.theme === "quartz" ? "Night" : "Day"; b.innerHTML = "<i></i>" + t; b.setAttribute("aria-label", "Switch to " + t + " theme"); };
 function place() {
   const box = document.querySelector(".bar .tools, .home-top");
   if (!box || box.querySelector(".theme")) return;
@@ -22,6 +22,7 @@ function place() {
     box.append(a, b);
   }
 }
-set(read() === "night" ? "night" : "quartz"); // Quartz White is the main theme
+set(read() === "night" ? "night" : "quartz"); // Day (data-theme "quartz") is the main look
+addEventListener("theme:pick", (e) => { try { localStorage.setItem("theme", e.detail); } catch { /* private window */ } set(e.detail); });
 addEventListener("storage", (e) => e.key === "theme" && set(e.newValue === "night" ? "night" : "quartz"));
 document.addEventListener("DOMContentLoaded", () => { new MutationObserver(place).observe(document.body, { childList: true, subtree: true }); place(); });

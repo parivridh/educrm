@@ -141,7 +141,7 @@ body.away .desk,body.veiled #app{filter:blur(16px)}
   .desk .bar nav{position:fixed;left:0;right:0;bottom:0;height:54px;z-index:40;justify-content:space-around;background:var(--card);border-top:1px solid var(--line)}
   .desk>main{padding-bottom:54px}
   .gates{grid-template-columns:1fr;gap:10px}.gates i{display:none}
-  .jumps{display:none}
+  .jumps [data-jump]{display:none}
   .skel{grid-template-columns:1fr}.skel i+i{display:none}
   .movedbar{bottom:66px}
   .only,.notice{margin-left:12px;margin-right:12px}.only{padding:6px 0 0}
@@ -179,3 +179,20 @@ body.away .desk,body.veiled #app{filter:blur(16px)}
 }
 @media(max-height:620px){.v-students .nextup{display:none}}
 @media(max-height:700px){.v-students .next q{display:none}.v-students .next{padding-top:8px;padding-bottom:8px}.v-students .next b{font-size:19px}.v-students .qtabs{margin-bottom:6px}}
+
+/* learning the app */
+.tip{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--tq);color:var(--tq2);font:800 12px/1 system-ui,sans-serif;display:inline-grid;place-items:center;margin-left:8px;vertical-align:middle;flex:none}
+.tip:hover{background:color-mix(in srgb,var(--tq) 20%,transparent)}.zone .tip{margin-left:auto}
+.welbox{width:min(640px,94vw)}.welbox h2{margin:0 0 14px}.step{margin:0 0 4px;font-size:12px;font-weight:700;color:var(--tq2)}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pick button{display:grid;gap:10px;padding:12px;border-radius:16px;border:2px solid var(--line);text-align:center}.pick button:hover,.pick button:focus-visible{border-color:var(--tq)}
+.sw{display:block;height:110px;border-radius:10px;border:1px solid var(--line)}
+.sw.quartz{background:linear-gradient(90deg,transparent 30%,#e2e5f5 30% 32%,transparent 32%),linear-gradient(135deg,#fff 50%,#4f46e5 50% 64%,#0d9488 64% 78%,#ea580c 78%)}
+.sw.night{background:linear-gradient(90deg,transparent 30%,#2a283f 30% 32%,transparent 32%),linear-gradient(135deg,#0b0a15 55%,#7559ee 55% 70%,#2fe0cf 70%)}
+.wel video{display:block;width:100%;aspect-ratio:16/10;border-radius:12px;background:#000;margin-bottom:12px}
+.wel .btn.wide{margin-top:8px}
+.never{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:13px;color:var(--mute);cursor:pointer}
+.coach{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;color:var(--ink)}
+.coach::backdrop{background:transparent}
+.spot{position:fixed;border-radius:16px;border:2px solid var(--tq);box-shadow:0 0 0 200vmax rgba(10,7,5,.62);transition:left .25s,top .25s,width .25s,height .25s;pointer-events:none}
+.say{position:fixed;width:min(290px,calc(100vw - 24px));padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 20px 50px -20px #000}
+.say b{font-size:17px}.say p{margin:6px 0 12px;font-size:14px;color:var(--mute)}.say div{display:flex;align-items:center;gap:10px}.say span{flex:1;text-align:center;font-size:12px;color:var(--mute)}

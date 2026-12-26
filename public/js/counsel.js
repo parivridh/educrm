@@ -67,4 +67,4 @@ export function tally(user, add) {
   return t;
 }
 export const chip = (text, kind = "") => `<span class="chip ${kind}">${esc(text)}</span>`;
-export const waitIcon = (ch) => (ch && CH[ch] ? `<i class="via" title="Last wrote on ${CH[ch]}">${icon(ch)}</i>` : "");
+export const waitIcon = (ch) => (ch && CH[ch] ? `<i class="via ch-${ch}" title="Last wrote on ${CH[ch]}">${icon(ch)}</i>` : "");

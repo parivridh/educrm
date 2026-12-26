@@ -4,8 +4,8 @@ import { themed } from "./liquid.js";
 export function halftone(host, src) {
   const c = document.createElement("canvas"), g = c.getContext("2d"), img = new Image();
   host.prepend(c);
-  const STEP = 6, LENS = 150, NIGHT = ["#221d4a", "#4a3ba6", "#7559ee", "#6d8cf6", "#3fd0dc", "#c4fff4"], BROWN = ["#ead9c8", "#d3a982", "#b07f58", "#8d5e3c", "#6b4327", "#3a2417"];
-  const brown = () => document.documentElement.dataset.theme === "quartz";
+  const STEP = 6, LENS = 150, NIGHT = ["#221d4a", "#4a3ba6", "#7559ee", "#6d8cf6", "#3fd0dc", "#c4fff4"], DAY = ["#d9ddfb", "#a5b4fc", "#c084fc", "#7c6cf0", "#4f46e5", "#27215f"];
+  const day = () => document.documentElement.dataset.theme === "quartz";
   let W = 0, H = 0, d = 1, cols = 0, rows = 0, print, dots = [], x = 0, y = 0, tx = 0, ty = 0, r = 0, want = 0, frame = 0, touched = false;
   function build() {
     if (!host.clientWidth || !img.width) return;
@@ -19,12 +19,12 @@ export function halftone(host, src) {
     let sum = 0; for (let k = 0; k < px.length; k += 4) sum += px[k] * 0.3 + px[k + 1] * 0.59 + px[k + 2] * 0.11;
     const paper = sum / (cols * rows) > 128;
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-      const k = (j * cols + i) * 4, lum = (px[k] * 0.3 + px[k + 1] * 0.59 + px[k + 2] * 0.11) / 255, ink = brown() || paper ? (1 - lum - 0.02) * 2.6 : (lum - 0.035) * 3.4, v = Math.pow(Math.min(1, Math.max(0, ink)), 0.75), size = STEP * (0.1 + v * 0.52), cx = i * STEP + STEP / 2, cy = j * STEP + STEP / 2, p = paths[Math.min(5, Math.floor(v * 6.6))];
+      const k = (j * cols + i) * 4, lum = (px[k] * 0.3 + px[k + 1] * 0.59 + px[k + 2] * 0.11) / 255, ink = day() || paper ? (1 - lum - 0.02) * 2.6 : (lum - 0.035) * 3.4, v = Math.pow(Math.min(1, Math.max(0, ink)), 0.75), size = STEP * (0.1 + v * 0.52), cx = i * STEP + STEP / 2, cy = j * STEP + STEP / 2, p = paths[Math.min(5, Math.floor(v * 6.6))];
       dots[j * cols + i] = size; p.moveTo(cx + size, cy); p.arc(cx, cy, size, 0, 6.283);
     }
     print = document.createElement("canvas"); print.width = c.width; print.height = c.height;
-    const pg = print.getContext("2d"); pg.scale(d, d); pg.fillStyle = brown() ? "#fffdfb" : "#0b0a15"; pg.fillRect(0, 0, W, H);
-    paths.forEach((p, i) => { pg.fillStyle = (brown() ? BROWN : NIGHT)[i]; pg.fill(p); });
+    const pg = print.getContext("2d"); pg.scale(d, d); pg.fillStyle = day() ? "#ffffff" : "#0b0a15"; pg.fillRect(0, 0, W, H);
+    paths.forEach((p, i) => { pg.fillStyle = (day() ? DAY : NIGHT)[i]; pg.fill(p); });
     draw();
   }
   function draw() {
