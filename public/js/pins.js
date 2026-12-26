@@ -67,7 +67,7 @@ export function pins(host, leads, staff) {
         <g class="fleet">${flights.map((f) => `<path class="plane" data-plane="${f.town}" d="${PLANE}"/>`.repeat(f.planes)).join("")}</g>
       </svg>
       <div class="chipsrow">${towns.map((t) => `<button data-pick="${t.name}">${t.name} <b>${t.n}</b></button>`).join("")}</div>
-      <p class="key"><span>Planes: students flying in to campus</span><span>Green ring: share enrolled</span></p>
+      <p class="key"><span>Planes: students flying in to campus</span><span>Ring: share enrolled</span></p>
     </div><aside class="pcard"></aside></div>`;
   drawn = true;
   const map = $(".imap", host);

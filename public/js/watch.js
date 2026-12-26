@@ -13,7 +13,7 @@ export function sign(me, tell) {
   unsign();
   const draw = () => {
     const now = Date.now(), text = `${me.name}, ${me.device}, ${new Date(now).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}, ${clock(now)}`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="430" height="190"><text transform="translate(22 168) rotate(-18)" font-family="sans-serif" font-size="13" fill="#a9fff4" fill-opacity=".08">${esc(text)}</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="430" height="190"><text transform="translate(22 168) rotate(-18)" font-family="sans-serif" font-size="13" fill="${document.documentElement.dataset.theme === "quartz" ? "#6b4327" : "#a9fff4"}" fill-opacity=".08">${esc(text)}</text></svg>`;
     document.documentElement.style.setProperty("--mark", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
   };
   const place = () => { mark = document.createElement("div"); mark.id = "mark"; mark.setAttribute("aria-hidden", "true"); for (const [k, v] of Object.entries(PLAIN)) mark.style.setProperty(k, v, "important"); document.body.append(mark); eye.observe(document.body, { childList: true }); eye.observe(mark, { attributes: true }); eye.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] }); };

@@ -51,14 +51,14 @@ export function modal(html, onReady) {
 // Soft rings of light, behind counts and calls.
 export function halo(size) {
   const c = size / 2, ring = (k, o, extra = "") => `<circle cx="${c}" cy="${c}" r="${(c * k).toFixed(1)}" stroke="url(#halo)" stroke-opacity="${o}" ${extra}/>`;
-  return `<svg class="rosette halo" viewBox="0 0 ${size} ${size}" fill="none" stroke-width="1.2" aria-hidden="true"><defs><linearGradient id="halo" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8b6cff"/><stop offset="1" stop-color="#2fe0cf"/></linearGradient></defs>${ring(0.98, 0.3)}${ring(0.86, 0.8, 'stroke-dasharray="0 9" stroke-width="3.2" stroke-linecap="round"')}${ring(0.72, 0.55)}${ring(0.56, 0.25)}</svg>`;
+  return `<svg class="rosette halo" viewBox="0 0 ${size} ${size}" fill="none" stroke-width="1.2" aria-hidden="true"><defs><linearGradient id="halo" x1="0" y1="0" x2="1" y2="1"><stop stop-color="var(--violet)"/><stop offset="1" stop-color="var(--tq)"/></linearGradient></defs>${ring(0.98, 0.3)}${ring(0.86, 0.8, 'stroke-dasharray="0 9" stroke-width="3.2" stroke-linecap="round"')}${ring(0.72, 0.55)}${ring(0.56, 0.25)}</svg>`;
 }
 
 export function burst() {
   if (calm) return;
   const c = document.createElement("canvas"), W = (c.width = innerWidth), H = (c.height = innerHeight), g = c.getContext("2d");
   c.className = "burst"; document.body.append(c);
-  const tones = ["#a9fff4", "#2fe0cf", "#17a89c", "#ffffff"];
+  const tones = document.documentElement.dataset.theme === "quartz" ? ["#d3a982", "#8d5e3c", "#6b4327", "#ead0b4"] : ["#a9fff4", "#2fe0cf", "#17a89c", "#ffffff"];
   const bits = Array.from({ length: 170 }, () => { const a = Math.random() * 6.283, v = 5 + Math.random() * 13; return { x: W / 2, y: H * 0.42, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, s: 3 + Math.random() * 6, r: Math.random() * 6, w: Math.random() * 0.4 - 0.2, c: tones[(Math.random() * 4) | 0] }; });
   const t0 = performance.now();
   (function f(t) {

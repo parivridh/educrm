@@ -2,7 +2,7 @@
 const root = document.documentElement, meta = document.querySelector("meta[name=theme-color]");
 const read = () => { try { return localStorage.getItem("theme"); } catch { return null; } };
 function set(t) {
-  root.dataset.theme = t; meta?.setAttribute("content", t === "quartz" ? "#f3f2f7" : "#08080d");
+  root.dataset.theme = t; meta?.setAttribute("content", t === "quartz" ? "#f8f4ef" : "#08080d");
   for (const b of document.querySelectorAll(".theme")) label(b);
 }
 const label = (b) => { const t = root.dataset.theme === "quartz" ? "Night" : "Quartz white"; b.innerHTML = "<i></i>" + t; b.setAttribute("aria-label", "Switch to " + t + " theme"); };

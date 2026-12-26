@@ -23,7 +23,7 @@ export function liquid(host, items) {
     g.lineTo(R, t0 + h0); g.quadraticCurveTo(0, t0 + h0, 0, t0 + h0 - R); g.closePath(); g.clip();
     const cut = img.width / SLICES;
     for (let i = 0; i < SLICES; i++) { const [sx, top, tall] = shape[i], [, top2, tall2] = shape[i + 1]; g.drawImage(img, i * cut, 0, cut, img.height, sx, (top + top2) / 2, w / SLICES + 0.7, (tall + tall2) / 2); }
-    if (Math.abs(bend) > 1) { const glass = g.createLinearGradient(mid * w - 90, 0, mid * w + 90, 0); glass.addColorStop(0, "rgba(185,168,255,0)"); glass.addColorStop(0.5, `rgba(214,206,255,${Math.min(0.2, Math.abs(bend) / 200)})`); glass.addColorStop(1, "rgba(185,168,255,0)"); g.fillStyle = glass; g.fillRect(0, 0, w, h + PAD * 2); }
+    if (Math.abs(bend) > 1) { const glass = g.createLinearGradient(mid * w - 90, 0, mid * w + 90, 0); const tint = document.documentElement.dataset.theme === "quartz" ? "211,169,130" : "185,168,255"; glass.addColorStop(0, `rgba(${tint},0)`); glass.addColorStop(0.5, `rgba(${tint},${Math.min(0.2, Math.abs(bend) / 200)})`); glass.addColorStop(1, `rgba(${tint},0)`); g.fillStyle = glass; g.fillRect(0, 0, w, h + PAD * 2); }
     g.restore();
   }
   const least = () => Math.min(0, host.clientWidth - row.offsetWidth - 2 * parseFloat(getComputedStyle(host).paddingLeft));
