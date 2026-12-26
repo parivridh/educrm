@@ -110,7 +110,7 @@ const hear = (m) => S && Object.hasOwn(ON, m.t) && ON[m.t](m);
 function frame() {
   document.title = `EduCRM, ${S.me.name}`;
   $("#app").innerHTML = `<div class="desk">
-    <header class="bar"><h1 class="mark">EduCRM</h1><nav>${TABS[S.me.role].map(([k, n]) => `<button data-tab="${k}">${n}</button>`).join("")}</nav>
+    <header class="bar"><h1 class="mark"><a href="/" target="_top" title="Back to the home page">EduCRM</a></h1><nav>${TABS[S.me.role].map(([k, n]) => `<button data-tab="${k}">${n}</button>`).join("")}</nav>
       <div class="tools"><button class="tool" id="walk">${icon("plus")}<span>Walk-in</span></button>${S.me.role === "counsellor" ? "" : `<button class="tool" id="imp">${icon("up")}<span>Bring in a list</span></button>`}${S.demo ? `<button class="tool" id="sim">${icon("chat")}<span>Simulate</span></button>` : ""}<button class="tool" id="exp">${icon("down")}<span>Export</span></button>
       <button class="who" id="who"><i id="net" title="Live connection"></i><span><b>${esc(S.me.name)}</b><em>${ROLE[S.me.role]}</em></span></button></div></header>
     <main id="view" tabindex="0"></main></div>`;

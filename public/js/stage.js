@@ -5,7 +5,7 @@ import { sound } from "./sound.js";
 export function start(id = location.pathname.split("/")[2], tour = new URLSearchParams(location.search).has("tour")) {
   document.title = "EduCRM, both screens";
   $("#app").innerHTML = `<div class="stage">
-    <section><header><b>Counsellor</b><span>Ananya</span></header><iframe id="left" title="Counsellor's screen" src="/w/${id}?as=ananya" allow="camera; microphone"></iframe></section>
+    <section><header><a class="mark" href="/" title="Back to the home page">EduCRM</a><b>Counsellor</b><span>Ananya</span></header><iframe id="left" title="Counsellor's screen" src="/w/${id}?as=ananya" allow="camera; microphone"></iframe></section>
     <section class="dark"><header><b>Manager</b><span>Vikram</span></header><iframe id="right" title="Manager's screen" src="/w/${id}?as=vikram" allow="camera; microphone"></iframe></section>
     <footer id="band"></footer></div>`;
   tour ? play(id) : idle(id);

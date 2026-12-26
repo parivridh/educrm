@@ -13,7 +13,7 @@ export async function start() {
 const desk = async () => (await import("./desk.js")).start(() => { A.forget(); history.replaceState(null, "", location.pathname); show(); });
 
 const shell = (inner) => `<main class="vault">
-  <section class="door corners"><b class="mark">EduCRM</b>${inner}</section></main>`;
+  <section class="door corners"><b class="mark"><a href="/" target="_top" title="Back to the home page">EduCRM</a></b>${inner}</section></main>`;
 const checks = (d, n) => `<ul class="checks"><li class="${d ? "ok" : "no"}">${d ? "Registered device" : "Device not registered"}</li><li class="${n ? "ok" : "no"}">${n ? "Office network" : "Not on the office network"}</li></ul>`;
 
 async function show() {
