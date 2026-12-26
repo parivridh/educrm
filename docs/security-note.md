@@ -12,6 +12,17 @@
 | Bulk export blocked | There is no export. Trying it, printing or saving the page locks the person out, empties the screen and alerts the manager. Signing in again does not help. |
 | Every view logged | Messages can only be read by opening a student, and opening writes the log. Each entry is sealed (SHA-256) with the one before it, so a check names the entry that was changed or deleted. The manager's computer remembers the newest seal, so a log that was rewritten as a whole shows too. |
 
+## Controls like the big CRMs sell as extras
+
+| Control | What it does here |
+|---|---|
+| Encrypted messages | Message and note text is stored with AES-256-GCM, like the numbers. |
+| Change history | Every change to a student is kept with the old value, who made it and when. Numbers only show as changed. |
+| Office hours | The manager sets when counsellors can get in. The server refuses them outside it. |
+| Opening limit | The manager chooses how many students can be opened in a minute before a screen locks. |
+| Safety check | A score out of 100, worked out from the office's real settings. |
+| Second steps at sign-in | In demo offices, a manager's yes and a one-time code, shown on drawn phones. A real college still needs these wired to real phones. |
+
 ## What else a thief might try
 
 | Attempt | What stops it |
@@ -35,6 +46,6 @@
 
 **No cloud, if a college prefers:** `npm run office` runs the same app on one PC inside the building.
 
-**Tested:** 63 automated tests. The 26 break-in tests also pass on the office PC version. Two AI security reviews of all the code found 8 and then 14 weak spots. All are fixed and were checked again. A manager can press "Attack this office" to send 12 real attacks and watch each one be refused.
+**Tested:** More than 70 automated tests. The 26 break-in tests also pass on the office PC version. Two AI security reviews of all the code found 8 and then 14 weak spots. All are fixed and were checked again. A manager can press "Attack this office" to send 12 real attacks and watch each one be refused.
 
-**Limits:** the demo uses made-up students and a shared PIN. Names and message text are not separately encrypted. A photo cannot be prevented, only traced. An expert who takes the browser apart can get past the name on the screen and the print and copy blocks, which is why numbers are masked first. Before real use: single sign-on, provider contracts and an outside security test.
+**Limits:** the demo uses made-up students and a shared PIN. Names are not separately encrypted. A photo cannot be prevented, only traced. An expert who takes the browser apart can get past the name on the screen and the print and copy blocks, which is why numbers are masked first. Before real use: single sign-on, provider contracts and an outside security test.

@@ -86,11 +86,21 @@ export function wireLog(redraw) {
 }
 export function safety(S) {
   const unknown = S.devices.filter((d) => d.status === "pending").length, locked = S.staff.filter((s) => s.locked).length;
-  const list = [[true, "Numbers and emails are scrambled where they are stored"], [true, "Nobody can export the list, the manager included"], [true, `${S.devices.filter((d) => d.status === "approved").length} registered device${S.devices.filter((d) => d.status === "approved").length === 1 ? "" : "s"} can get in, and no others`], [S.nets.length > 0, "Only the office network is let in"], [!S.forged, "The log is as this computer remembers it"], [!unknown, unknown ? `${unknown} unknown device waiting for you` : "No unknown device is waiting"], [!locked, locked ? `${locked} locked out, have a word` : "Nobody is locked out"]];
+  const list = [[true, "Numbers and emails are scrambled where they are stored"], [true, "Nobody can export the list, the manager included"], [true, `${S.devices.filter((d) => d.status === "approved").length} registered device${S.devices.filter((d) => d.status === "approved").length === 1 ? "" : "s"} can get in, and no others`], [S.nets.length > 0, "Only the office network is let in"], [!S.forged, "The log is as this computer remembers it"], [!unknown, unknown ? `${unknown} unknown device waiting for you` : "No unknown device is waiting"], [!locked, locked ? `${locked} locked out, have a word` : "Nobody is locked out"],
+    [true, "Messages and notes are scrambled where they are stored"], [true, "Every change to a student is kept, with what it was before"],
+    [!!S.two, S.two ? "Signing in takes a PIN, the manager’s yes and a phone code" : "Signing in takes a PIN only, so far"],
+    [!!S.controls?.hours.on, S.controls?.hours.on ? `Counsellors get in only from ${S.controls.hours.from} to ${S.controls.hours.to}` : "Office hours are off: counsellors can sign in at night"],
+    [(S.controls?.burst || 15) <= 15, `A screen locks after ${S.controls?.burst || 15} students opened in a minute`]];
+  const score = Math.round((list.filter((x) => x[0]).length / list.length) * 100), c = S.controls || { hours: { on: false, from: "09:00", to: "19:00" }, burst: 15 };
   const types = {};
   for (const a of S.alerts) if (a.action.startsWith("Blocked")) { const k = a.action.replace("Blocked: ", ""); types[k] = (types[k] || 0) + 1; }
   const top = Object.entries(types).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  return `<h3>Safety checklist</h3><ul class="ticks">${list.map(([ok, t]) => `<li class="${ok ? "ok" : "no"}">${esc(t)}</li>`).join("")}</ul>
+  return `<h3>Safety check</h3><div class="score ${score >= 90 ? "good" : "fair"}"><b>${score}</b><span>out of 100, worked out from this office’s real settings</span></div><ul class="ticks">${list.map(([ok, t]) => `<li class="${ok ? "ok" : "no"}">${esc(t)}</li>`).join("")}</ul>
+    <form id="controls" class="controls"><h3>Your rules</h3>
+      <label class="tick"><input type="checkbox" name="on" ${c.hours.on ? "checked" : ""}> Office hours only for counsellors</label>
+      <label>From<input type="time" name="from" value="${c.hours.from}" required></label><label>To<input type="time" name="to" value="${c.hours.to}" required></label>
+      <label>Lock a screen after<select name="burst">${[5, 10, 15, 25].map((n) => `<option value="${n}" ${n === c.burst ? "selected" : ""}>${n} students a minute</option>`).join("")}</select></label>
+      <button class="btn line">Save the rules</button></form>
     <div class="row"><button class="btn line" id="stored">${icon("lock")}What would a thief get?</button><button class="btn line" id="dpdp">${icon("shield")}Data protection law</button></div>
     ${top.length ? `<h3 class="trap">What has been blocked</h3>${bars(top.map(([k, n]) => [k[0].toUpperCase() + k.slice(1), n / top[0][1], n]), "wide1")}` : ""}`;
 }
@@ -101,7 +111,7 @@ export function wireSafety() {
   if (s) s.onclick = async () => {
     try {
       const r = await A.api("GET", "/stored");
-      modal(`<h2>What a thief would get</h2><p>Someone who copied the whole database would see this where the numbers are:</p><div class="table"><table><thead><tr><th>Roll no.</th><th>Phone, as stored</th><th>Email, as stored</th></tr></thead><tbody>${r.rows.map((x) => `<tr><td>${esc(x.roll || "")}</td><td class="seal">${esc(x.phone.slice(0, 26))}…</td><td class="seal">${x.email ? esc(x.email.slice(0, 26)) + "…" : "None"}</td></tr>`).join("")}</tbody></table></div><p class="fine">The key that unscrambles them is kept apart from the data.</p>`);
+      modal(`<h2>What a thief would get</h2><p>Someone who copied the whole database would see this where the numbers are:</p><div class="table"><table><thead><tr><th>Roll no.</th><th>Phone, as stored</th><th>Email, as stored</th></tr></thead><tbody>${r.rows.map((x) => `<tr><td>${esc(x.roll || "")}</td><td class="seal">${esc(x.phone.slice(0, 26))}…</td><td class="seal">${x.email ? esc(x.email.slice(0, 26)) + "…" : "None"}</td></tr>`).join("")}</tbody></table></div><p>And the latest messages look like this:</p>${(r.said || []).map((t) => `<p class="seal">${esc(t.slice(3, 56))}…</p>`).join("")}<p class="fine">The key that unscrambles them is kept apart from the data.</p>`);
     } catch (e) { toast(e.message, "bad"); }
   };
 }

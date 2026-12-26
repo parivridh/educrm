@@ -10,6 +10,10 @@ import { STAFF, STAGES, LOST, REASONS, COURSES, LANGS, INBOUND, DEMO_PIN, makeLe
 const SEC = 1e3, MIN = 60 * SEC, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const SESSION_LIFE = 8 * HOUR, RANK = ["counsellor", "lead", "manager"];
 const FRESH = 7 * SEC, AHEAD = 2 * SEC; // a signed request works once and only for this long, which is shorter than the office stays in memory
+// Every change to a student, with what it was before. Phone numbers and emails are only ever noted as changed.
+const HISTORY = "CREATE TABLE IF NOT EXISTS history(lead TEXT, ts INT, id INT, who TEXT, field TEXT, was TEXT, now TEXT, PRIMARY KEY(lead, ts, id)) WITHOUT ROWID";
+const TRACKED = { name: "Name", course: "Course", lang: "Language", city: "City", stage: "Stage", lost: "Why not joining", owner: "Counsellor", due: "Follow-up", stop: "Contact stopped", phone_enc: "Phone number", email_enc: "Email" };
+const BURSTS = [5, 10, 15, 25];
 const BURST_LIMIT = 15; // different student files in one minute
 const WRONG_GUESSES = 30; // numbers looked up in an hour that no student has
 const FORM_ONLY = "Filled in the enquiry form";
@@ -63,6 +67,7 @@ export class Office extends DurableObject {
     this.use = JSON.parse(this.meta("use") || "null");
     // Offices opened before roll numbers get the column once.
     if (this.m.size && !this.m.has("roll")) { try { this.sql.exec("ALTER TABLE leads ADD COLUMN roll TEXT"); } catch { /* already there */ } this.meta("roll", 0); }
+    if (this.m.size) this.sql.exec(HISTORY);
   }
 
   // Every table keeps one copy of each row and as few indexes as possible: the free plan counts each written copy.
@@ -84,6 +89,7 @@ export class Office extends DurableObject {
       CREATE TABLE audit(seq INTEGER PRIMARY KEY, ts INT, who TEXT, role TEXT, device TEXT, action TEXT, target TEXT, detail TEXT, level TEXT, prev TEXT, hash TEXT);
       CREATE INDEX al ON audit(seq) WHERE level!='info';
     `);
+    this.sql.exec(HISTORY);
   }
 
   one(q, ...a) { return this.all(q, ...a)[0]; }
@@ -313,7 +319,7 @@ export class Office extends DurableObject {
       const l = this.newLead({ ...s, consent: { when: s.created, how: "Sample record" } }, s.created), last = s.events.at(-1);
       for (const e of s.events) this.event(l, e.ch, e.dir, e.dir === "out" ? this.user(l.owner).name : l.name, e.text, { sim: !["form", "walkin"].includes(e.ch), ts: e.ts });
       const waiting = last.dir === "in" && s.stage !== "Enrolled";
-      this.change(l, { stage: s.stage, due: s.due, touched: last.ts, unread: waiting ? 1 : 0, wait: waiting ? last.ts : null, wch: waiting ? last.ch : null, ask: waiting ? last.text : null, ...(s.lost && s.stage !== "Enrolled" && { stage: LOST, lost: s.lost, due: null, unread: 0, wait: null, ask: null }) });
+      this.change(l, { stage: s.stage, due: s.due, touched: last.ts, unread: waiting ? 1 : 0, wait: waiting ? last.ts : null, wch: waiting ? last.ch : null, ask: waiting ? this.veil(last.text) : null, ...(s.lost && s.stage !== "Enrolled" && { stage: LOST, lost: s.lost, due: null, unread: 0, wait: null, ask: null }) });
     }
     this.news = [];
   }
@@ -323,8 +329,21 @@ export class Office extends DurableObject {
   // Adds one line to a student's timeline. `change` then saves the student, and `touch` tells the screens.
   event(l, ch, dir, who, text, { sim = false, ts = Date.now(), pid = null } = {}) {
     this.lastId = Math.max((this.lastId || 0) + 1, Date.now() * 100);
-    this.news.push(this.insert("events", { lead: l.id, ts, id: this.lastId, ch, dir, who, text, sim: sim ? 1 : 0, pid }));
+    const row = this.insert("events", { lead: l.id, ts, id: this.lastId, ch, dir, who, text: this.veil(text), sim: sim ? 1 : 0, pid });
+    this.news.push({ ...row, text });
     const n = JSON.parse(l.n); n[ch] = (n[ch] || 0) + 1; l.n = JSON.stringify(n);
+  }
+  veil(text) { return text ? "e1:" + this.seal(text) : text; }
+  words(text) { return typeof text === "string" && text.startsWith("e1:") ? this.open(text.slice(3)) : text; }
+  said(q, ...a) { return this.all(q, ...a).map((r) => ({ ...r, text: this.words(r.text) })); }
+  // Notes what a change replaces. Called before the change is made.
+  trace(l, who, set) {
+    const show = (k, v) => (k === "phone_enc" || k === "email_enc" ? "Hidden" : k === "owner" ? this.user(v)?.name || "" : String(v ?? ""));
+    for (const [k, field] of Object.entries(TRACKED)) {
+      if (!(k in set) || (set[k] ?? "") === (l[k] ?? "")) continue;
+      this.lastId = Math.max((this.lastId || 0) + 1, Date.now() * 100);
+      this.insert("history", { lead: l.id, ts: Date.now(), id: this.lastId, who, field, was: this.veil(show(k, l[k])), now: this.veil(show(k, set[k])) });
+    }
   }
   change(l, set) {
     const before = this.carrier(l);
@@ -373,7 +392,7 @@ export class Office extends DurableObject {
 
   // Hides a number the student typed, also when it arrives over several messages.
   hide(l, text) {
-    const before = this.all("SELECT text FROM events WHERE lead=? AND ts>? AND dir='in'", l.id, Date.now() - 30 * MIN).slice(-6).map((e) => e.text);
+    const before = this.said("SELECT text FROM events WHERE lead=? AND ts>? AND dir='in'", l.id, Date.now() - 30 * MIN).slice(-6).map((e) => e.text);
     return leaksInPieces([...before, text]) ? "[number hidden]" : redact(text);
   }
   // A student who was not joining, and writes again, is back on their counsellor's list. One who had stopped contact may
@@ -395,7 +414,7 @@ export class Office extends DurableObject {
     this.event(l, msg.channel, "in", ["form", "walkin"].includes(msg.channel) ? redact(msg.from.name) : l.name, text, { sim, pid });
     if (!fresh && note) this.event(l, "system", "sys", "EduCRM", note, { ts: now + 1 });
     set = { ...set, ...this.back(l, !["form", "walkin"].includes(msg.channel)) };
-    this.change(l, { touched: now, wch: msg.channel, ...(spoke ? { unread: 0, wait: null, ask: null, ...(l.stage === "New" && !fresh && { stage: "Contacted" }) } : { unread: l.unread + 1, wait: l.wait || now, ask: text.slice(0, 160) }), ...(fresh ? set : { ...set, ...(pid && { guest: 1 }), consent: l.consent }) });
+    this.change(l, { touched: now, wch: msg.channel, ...(spoke ? { unread: 0, wait: null, ask: null, ...(l.stage === "New" && !fresh && { stage: "Contacted" }) } : { unread: l.unread + 1, wait: l.wait || now, ask: this.veil(text.slice(0, 160)) }), ...(fresh ? set : { ...set, ...(pid && { guest: 1 }), consent: l.consent }) });
     this.touch(l);
     if (fresh) this.push((a) => a.role && (a.role !== "counsellor" || a.user === l.owner), () => ({ t: "fresh", id: l.id, name: l.name, course: l.course, owner: this.user(l.owner)?.name, source: msg.channel }));
     return { l, fresh };
@@ -479,6 +498,10 @@ export class Office extends DurableObject {
       throw new Refuse(403, "You are not on the office network.", { gate: "network" });
     }
     if (user.locked) throw new Refuse(423, user.lock_reason, { gate: "locked" });
+    if (this.shut_(user.role)) {
+      this.signOut(user.id, () => true);
+      throw new Refuse(403, this.shut_(user.role), { gate: "network" });
+    }
     return me;
   }
 
@@ -536,9 +559,16 @@ export class Office extends DurableObject {
     if (!roles.includes(me.role)) { this.log(me, "Blocked: tried a " + roles[0] + " action", "", "", "high"); throw new Refuse(403, "Your role cannot do this."); }
   }
   // Opening a student, in full or as a summary, is checked and logged. How many different ones in the last minute?
+  get hours() { return JSON.parse(this.meta("hours") || '{"on":false,"from":"09:00","to":"19:00"}'); }
+  get burst() { return Number(this.meta("burst")) || BURST_LIMIT; }
+  // Outside office hours only the manager gets in. Times are Indian time.
+  shut_(role) {
+    const h = this.hours, now = new Date(Date.now() + 5.5 * HOUR).toISOString().slice(11, 16);
+    return h.on && role !== "manager" && (now < h.from || now >= h.to) ? `The office is closed. Sign in between ${h.from} and ${h.to}, or ask your manager.` : "";
+  }
   opens(me, id) {
     const now = Date.now(), n = new Set(this.lately.filter((r) => r.who === me.name && r.action === OPENED && now - r.ts < MIN).map((r) => r.target)).size;
-    if (me.role !== "manager" && n >= BURST_LIMIT) {
+    if (me.role !== "manager" && n >= this.burst) {
       this.lock(me, "Blocked: opened too many students too fast", "student:" + id, `${n} files in one minute`);
       throw new Refuse(423, "Too many student files opened too fast.", { gate: "locked" });
     }
@@ -549,7 +579,7 @@ export class Office extends DurableObject {
   // roll number: not one digit of the number or one letter of the email is sent, only whether there is one.
   // The student's last message is shown in the list only to their own counsellor.
   safe(l, own) {
-    return { id: l.id, name: l.name, roll: l.roll || l.id.slice(0, 6).toUpperCase(), phone: l.phone_mask ? "Hidden" : "", email: l.email_mask ? "Hidden" : "", course: l.course, lang: l.lang, city: l.city, source: l.source, stage: l.stage, lost: l.lost, pin: Number(this.meta("pin:" + l.id)) || 0, owner: l.owner, why: l.why, due: l.due, created: l.created, touched: l.touched, unread: l.unread, wait: l.wait, wch: l.wch, ask: own ? l.ask : "", n: JSON.parse(l.n), chat: !!l.pid, guest: !!l.guest, stop: l.stop, consent: JSON.parse(l.consent), online: this.studentOnline(l.id, l.pid) };
+    return { id: l.id, name: l.name, roll: l.roll || l.id.slice(0, 6).toUpperCase(), phone: l.phone_mask ? "Hidden" : "", email: l.email_mask ? "Hidden" : "", course: l.course, lang: l.lang, city: l.city, source: l.source, stage: l.stage, lost: l.lost, pin: Number(this.meta("pin:" + l.id)) || 0, owner: l.owner, why: l.why, due: l.due, created: l.created, touched: l.touched, unread: l.unread, wait: l.wait, wch: l.wch, ask: own ? this.words(l.ask) : "", n: JSON.parse(l.n), chat: !!l.pid, guest: !!l.guest, stop: l.stop, consent: JSON.parse(l.consent), online: this.studentOnline(l.id, l.pid) };
   }
   studentOnline(id, pid) { return this.ctx.getWebSockets("s:" + id).some((w) => w !== this.closing && w.deserializeAttachment()?.pid === pid); }
 
@@ -564,7 +594,7 @@ export class Office extends DurableObject {
       files: c ? [{ id: this.meta("bait"), name: "Student numbers backup", note: "Full list, 2026" }] : [],
       ...(boss && {
         ...this.recentLog(), auditTotal: this.tail?.seq || this.one("SELECT MAX(seq) n FROM audit").n,
-        devices: this.devices(), nets: this.nets, box: this.env.WHERE === "box", blocked: this.blocked, use: this.use, trap: JSON.parse(this.meta("sprung") || "null"),
+        devices: this.devices(), nets: this.nets, controls: { hours: this.hours, burst: this.burst }, two: this.demo, box: this.env.WHERE === "box", blocked: this.blocked, use: this.use, trap: JSON.parse(this.meta("sprung") || "null"),
       }),
     };
   }
@@ -636,6 +666,10 @@ export class Office extends DurableObject {
       }
       const u = this.user(str(b.user));
       if (!u || u.role === "left") throw new Refuse(403, "Unknown person.");
+      if (this.shut_(u.role)) {
+        this.log({ ...u, device: d.label }, "Blocked: outside office hours", "", "", "warn");
+        throw new Refuse(403, this.shut_(u.role), { gate: "network" });
+      }
       if (u.fails >= 5) throw new Refuse(403, "Too many wrong PINs. Ask your manager to reset this account.");
       if (!this.demo && str(b.pin) === DEMO_PIN) throw new Refuse(403, "The demo PIN does not work here. Ask your manager for a new one.");
       if (!same(u.pin, this.pinHash(u.id, str(b.pin)))) {
@@ -756,7 +790,7 @@ export class Office extends DurableObject {
       const l = mine.find((x) => x.id === b.lead) || mine[Math.floor(Math.random() * mine.length)];
       if (!l) throw new Refuse(400, "No student to simulate.");
       if (!["whatsapp", "sms", "email", "call", "video"].includes(b.channel)) throw new Refuse(400, "Unknown channel.");
-      const said = this.all("SELECT text FROM events WHERE lead=? AND dir='in'", l.id).map((e) => e.text).join("\n"), unasked = INBOUND.filter((t) => !said.includes(t)), left = unasked.length ? unasked : INBOUND; // nobody asks the same thing twice
+      const said = this.said("SELECT text FROM events WHERE lead=? AND dir='in'", l.id).map((e) => e.text).join("\n"), unasked = INBOUND.filter((t) => !said.includes(t)), left = unasked.length ? unasked : INBOUND; // nobody asks the same thing twice
       const payload = providerPayload(b.channel, { phone: this.open(l.phone_enc), email: this.open(l.email_enc), name: l.name, text: str(b.text, 500) || left[Math.floor(Math.random() * left.length)] });
       this.receive(normalise(b.channel, payload), { sim: true });
       return { id: l.id, name: l.name };
@@ -770,6 +804,7 @@ export class Office extends DurableObject {
       if (u.id === was) return;
       const before = this.user(was)?.name || "nobody";
       this.event(l, "system", "sys", me.name, `Moved from ${before} to ${u.name}`);
+      this.trace(l, me.name, { owner: u.id });
       this.change(l, { owner: u.id, why: `moved by ${me.name}` });
       this.log(me, "Reassigned a student", "student:" + l.id, `${before} to ${u.name}`);
       this.touch(l, { was });
@@ -823,6 +858,7 @@ export class Office extends DurableObject {
       for (const l of theirs) {
         const a = this.allocate(l, false), to = this.user(a.owner)?.name || "nobody yet";
         this.event(l, "system", "sys", me.name, `Moved from ${u.name} to ${to}`);
+        this.trace(l, me.name, { owner: a.owner });
         this.change(l, { owner: a.owner, why: a.why });
       }
       this.log(me, "Closed an account", u.name, `${theirs.length} student${theirs.length === 1 ? "" : "s"} shared out`);
@@ -880,7 +916,7 @@ export class Office extends DurableObject {
       // What somebody who copied the database would be holding. Scrambled text, and nothing else.
       this.need(me, "manager");
       this.log(me, "Looked at how numbers are stored", "", "Scrambled form only");
-      return { rows: this.all("SELECT roll, phone_enc, email_enc FROM leads WHERE erased=0 AND phone_enc!='' ORDER BY created DESC LIMIT 5").map((r) => ({ roll: r.roll, phone: r.phone_enc, email: r.email_enc || "" })) };
+      return { rows: this.all("SELECT roll, phone_enc, email_enc FROM leads WHERE erased=0 AND phone_enc!='' ORDER BY created DESC LIMIT 5").map((r) => ({ roll: r.roll, phone: r.phone_enc, email: r.email_enc || "" })), said: this.all("SELECT text FROM events ORDER BY ts DESC, id DESC LIMIT 3").map((e) => e.text) };
     }
     if (method === "GET" && path === "/stats") {
       // Counts for the lead and the manager: no names, no numbers, no message text.
@@ -911,6 +947,17 @@ export class Office extends DurableObject {
       this.log(me, b.status === "approved" ? "Approved a device" : "Removed a device", d.label);
       this.tellDevices();
       return;
+    }
+    if (method === "POST" && path === "/controls") {
+      this.need(me, "manager");
+      const at = /^([01]\d|2[0-3]):[0-5]\d$/, h = b.hours || {};
+      if (!at.test(h.from) || !at.test(h.to) || h.from >= h.to) throw new Refuse(400, "Choose an opening time before the closing time.");
+      if (!BURSTS.includes(Number(b.burst))) throw new Refuse(400, "Unknown limit.");
+      this.meta("hours", JSON.stringify({ on: h.on === true, from: h.from, to: h.to }));
+      this.meta("burst", Number(b.burst));
+      for (const u of this.staff()) if (this.shut_(u.role)) this.signOut(u.id, () => true);
+      this.log(me, "Changed the security controls", "", `${h.on === true ? `Office hours ${h.from} to ${h.to}` : "Office hours off"}, lock after ${Number(b.burst)} students a minute`, "warn");
+      return { hours: this.hours, burst: this.burst };
     }
     if (method === "POST" && path === "/verify") { this.need(me, "manager"); return this.verifyLog(b.seen); }
     if (method === "POST" && path === "/log") {
@@ -950,7 +997,11 @@ export class Office extends DurableObject {
       for (const ws of this.ctx.getWebSockets("u:" + me.id)) { const a = ws.deserializeAttachment(); if (a.session === me.session) { if (a.open && a.open !== id) left.add(a.open); ws.serializeAttachment({ ...a, open: id }); } }
       for (const other of [...left, id]) this.peek(other);
       if (l.owner === me.id && l.unread) this.change(l, { unread: 0 });
-      return { lead: this.safe(l, l.owner === me.id), events: this.all("SELECT id,ts,ch,dir,who,text,sim FROM events WHERE lead=? ORDER BY ts, id", id) };
+      return { lead: this.safe(l, l.owner === me.id), events: this.said("SELECT id,ts,ch,dir,who,text,sim FROM events WHERE lead=? ORDER BY ts, id", id) };
+    }
+    if (method === "GET" && act === "history") {
+      this.log(me, "Looked at a student's change history", ref);
+      return { rows: this.all("SELECT ts,who,field,was,now FROM history WHERE lead=? ORDER BY ts DESC, id DESC LIMIT 60", id).map((r) => ({ ...r, was: this.words(r.was), now: this.words(r.now) })) };
     }
     if (method !== "POST" || l.erased) throw new Refuse(400, "This is not possible.");
 
@@ -971,7 +1022,7 @@ export class Office extends DurableObject {
       this.limit("ai" + me.id, 30, 10 * MIN);
       if (this.view.get(me.session) !== id) this.opens(me, id);
       this.log(me, "Asked the AI to catch up", ref, "Number and email left out, names swapped");
-      const ask = question(l, this.all("SELECT ts,ch,dir,who,text FROM events WHERE lead=? ORDER BY ts, id", id), this.all("SELECT name FROM users").map((u) => u.name));
+      const ask = question(l, this.said("SELECT ts,ch,dir,who,text FROM events WHERE lead=? ORDER BY ts, id", id), this.all("SELECT name FROM users").map((u) => u.name));
       const draft = !l.guest; // somebody else may have opened this chat
       if (this.env.WHERE === "box") return { ask, name: l.name, draft }; // the door in front of this app asks the model: see office-box/start.mjs
       try {
@@ -986,7 +1037,7 @@ export class Office extends DurableObject {
       const text = str(b.text, 1000), ch = b.channel, note = ch === "note";
       if (!text) throw new Refuse(400, "Write a message first.");
       if (!["whatsapp", "sms", "email", "chat", "note"].includes(ch)) throw new Refuse(400, "Unknown channel.");
-      const before = this.all("SELECT text, dir, ch FROM events WHERE lead=? AND ts>? AND who=? ORDER BY ts, id", id, now - 30 * MIN, me.name).filter((e) => e.dir !== "in" && ["whatsapp", "sms", "email", "chat", "note"].includes(e.ch)).slice(-6).map((e) => e.text);
+      const before = this.said("SELECT text, dir, ch FROM events WHERE lead=? AND ts>? AND who=? ORDER BY ts, id", id, now - 30 * MIN, me.name).filter((e) => e.dir !== "in" && ["whatsapp", "sms", "email", "chat", "note"].includes(e.ch)).slice(-6).map((e) => e.text);
       if (leaksContact(text) || leaksInPieces([...before, text])) {
         this.log(me, "Blocked: tried to share a phone number or email", ref, `In a ${ch} message`, "high");
         throw new Refuse(400, "Phone numbers and emails cannot be shared here. Your manager has been told.", { gate: "leak" });
@@ -1010,6 +1061,7 @@ export class Office extends DurableObject {
       if (!STAGES.includes(b.stage) && !REASONS.includes(lost)) throw new Refuse(400, "Unknown stage.");
       if (b.stage === from) return;
       this.event(l, "system", "sys", me.name, lost ? `Not joining. ${lost}` : `Moved from ${from} to ${b.stage}`);
+      this.trace(l, me.name, { stage: b.stage, lost });
       this.change(l, { stage: b.stage, lost, touched: now, ...(closed(b.stage) && { due: null, wait: null, ask: null, unread: 0 }) });
       this.log(me, "Moved a student", ref, `${from} to ${b.stage}${lost ? `: ${lost}` : ""}`);
       if (b.stage === "Enrolled") this.push((a) => !!a.role, { t: "enrolled", name: l.name, course: l.course, by: me.name });
@@ -1017,6 +1069,7 @@ export class Office extends DurableObject {
       const due = Number(b.due);
       this.mayContact(l);
       if (!(due > now - DAY && due < now + 400 * DAY)) throw new Refuse(400, "Choose a valid time.");
+      this.trace(l, me.name, { due });
       this.change(l, { due });
       this.log(me, "Set a follow-up", ref);
     } else if (act === "edit") {
@@ -1036,6 +1089,7 @@ export class Office extends DurableObject {
       const what = Object.keys(set).map((k) => ({ name: "name", course: "course", lang: "language", city: "city", phone_enc: "phone number", email_enc: "email" })[k]).filter(Boolean).join(", ");
       if (!what) return;
       this.event(l, "system", "sys", me.name, `Changed the ${what}`);
+      this.trace(l, me.name, set);
       this.change(l, set);
       this.log(me, "Changed a student's details", ref, what);
     } else if (act === "stop") {
@@ -1062,6 +1116,7 @@ export class Office extends DurableObject {
     this.news = [];
     this.run("DELETE FROM portals WHERE lead=?", l.id);
     this.run("DELETE FROM events WHERE lead=?", l.id);
+    this.run("DELETE FROM history WHERE lead=?", l.id);
     l.n = "{}";
     this.change(l, { name: "Erased student", phone_enc: "", phone_ix: "", phone_mask: "", email_enc: "", email_ix: "", email_mask: "", city: "", consent: "{}", pid: null, guest: null, erased: 1, unread: 0, wait: null, ask: null, wa: null, em: null, stop: null });
   }
@@ -1072,7 +1127,7 @@ export class Office extends DurableObject {
   sure(p, l) { return !!p.first && !this.one("SELECT 1 FROM events WHERE lead=? AND (dir='in' OR ch IN ('call','video')) AND pid IS NOT ? LIMIT 1", l.id, p.hash); }
   // Until someone replies, the chat is with the team, because naming the counsellor would tell a stranger that the number is known.
   mine(p, l) {
-    const chat = this.all("SELECT id,ts,dir,text FROM events WHERE lead=? AND pid=? AND text!=? ORDER BY ts,id", l.id, p.hash, FORM_ONLY), c = chat.some((e) => e.dir === "out") ? this.user(l.owner) : null;
+    const chat = this.said("SELECT id,ts,dir,text FROM events WHERE lead=? AND pid=? ORDER BY ts,id", l.id, p.hash).filter((e) => e.text !== FORM_ONLY), c = chat.some((e) => e.dir === "out") ? this.user(l.owner) : null;
     return { name: p.name, course: p.course, counsellor: c?.name || "", online: c ? this.online(c.id) : this.staffed, stopped: !!p.stop, chat };
   }
   async student(method, path, b, ctx) {
@@ -1109,7 +1164,7 @@ export class Office extends DurableObject {
       if (!text) throw new Refuse(400, "Write a message first.");
       this.event(l, "chat", "in", p.name, text, { pid: p.hash });
       if (p.stop) this.run("UPDATE portals SET stop=NULL WHERE hash=?", p.hash);
-      this.change(l, { ...this.back(l, sure), pid: p.hash, guest: sure ? null : 1, touched: now, unread: l.unread + 1, wait: l.wait || now, wch: call ? "call" : "chat", ask: text.slice(0, 160) });
+      this.change(l, { ...this.back(l, sure), pid: p.hash, guest: sure ? null : 1, touched: now, unread: l.unread + 1, wait: l.wait || now, wch: call ? "call" : "chat", ask: this.veil(text.slice(0, 160)) });
       this.touch(l);
       return;
     }
@@ -1122,10 +1177,10 @@ export class Office extends DurableObject {
       // This page goes at once. The rest of the file may be somebody else's, so staff check with the student and a manager erases it.
       this.run("DELETE FROM events WHERE lead=? AND pid=?", l.id, p.hash);
       this.run("DELETE FROM portals WHERE hash=?", p.hash);
-      const left = this.all("SELECT ts,ch,dir,text FROM events WHERE lead=? AND dir!='sys' ORDER BY ts, id", l.id), last = left.at(-1), waiting = last?.dir === "in" && !closed(l.stage) && !l.stop;
+      const left = this.said("SELECT ts,ch,dir,text FROM events WHERE lead=? AND dir!='sys' ORDER BY ts, id", l.id), last = left.at(-1), waiting = last?.dir === "in" && !closed(l.stage) && !l.stop;
       l.n = JSON.stringify(this.all("SELECT ch, COUNT(*) n FROM events WHERE lead=? GROUP BY ch", l.id).reduce((n, r) => ({ ...n, [r.ch]: r.n }), {}));
       this.event(l, "system", "sys", "EduCRM", "Someone who typed this number asked us to erase everything. Check with the student");
-      this.change(l, { ...(l.pid === p.hash && { pid: null, guest: null }), ...(waiting ? { wait: last.ts, wch: last.ch, ask: last.text.slice(0, 160) } : { unread: 0, wait: null, ask: null }) });
+      this.change(l, { ...(l.pid === p.hash && { pid: null, guest: null }), ...(waiting ? { wait: last.ts, wch: last.ch, ask: this.veil(last.text.slice(0, 160)) } : { unread: 0, wait: null, ask: null }) });
       this.log({ name: "A student", role: "student" }, "Asked to be erased, to be checked", "student:" + l.id, "", "warn");
       this.touch(l, { redo: true });
       return;

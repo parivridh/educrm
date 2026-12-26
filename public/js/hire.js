@@ -4,7 +4,7 @@ import { $, $$, calm } from "./ui.js";
 import { deck } from "./glide.js";
 import { money, rupees, RIVALS } from "./boss.js";
 const MAX = 300, NOTE = "A year at each product’s published monthly price for each user, checked 26 December 2026. EduCRM runs on the host’s free plan up to about 300 counsellors, then about $5 a month for the whole office.";
-const INK = ["#54509f", "#1f7a74", "#b0612f", "#9c3b68", "#b8923f", "#3f7d55"];
+const INK = ["#54509f", "#1f7a74", "#b0612f", "#9c3b68", "#4a6fb5", "#3f7d55"];
 const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 export function hire(host) {
@@ -51,7 +51,7 @@ export function hire(host) {
     host.classList.toggle("hot", heat > 0.12 && n < MAX); host.classList.toggle("full", n === MAX);
   }
   const when = (n) => START + ((n - 1) / (MAX - 1)) * (END - START);
-  show = deck(host, $(".hr-pin", host), draw, [1, 10, 50, 150, MAX].map(when), () => 1100);
+  show = deck(host, $(".hr-pin", host), draw, [1, 10, 50, 150, MAX].map(when), () => 900, 500);
   slide.oninput = () => show.set(when(+slide.value));
   new ResizeObserver(size).observe(crowd);
   new MutationObserver(() => (shown = -1, show.redraw())).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
