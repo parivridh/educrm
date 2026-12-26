@@ -15,15 +15,6 @@
 @keyframes pop{50%{transform:scale(1.25)}}
 @media(prefers-reduced-motion:reduce){.fone,.boxes input.in{animation:none}}
 
-/* Counsellor page: the student list and the chat. "Next step" is one button; it opens a third column that stays. */
-#plan{display:none}
-@media(min-width:1181px){
-  #plan{display:inline-flex}
-  .v-students{grid-template-columns:300px minmax(0,1fr)!important}
-  .v-students>.side{display:none}
-  .v-students.plan{grid-template-columns:300px minmax(0,1fr) 290px!important}
-  .v-students.plan>.side{display:block}
-}
 /* Pipeline: a road of students above the columns, softer cards, confetti on enrolling. */
 .v-board{display:flex;flex-direction:column}
 .v-board>.board{flex:1;height:auto;min-height:0}

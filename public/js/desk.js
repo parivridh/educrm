@@ -154,14 +154,7 @@ function queue() {
 // What the screen says about contact details it is never given.
 const hidden = (l) => (l.phone && l.email ? "number and email hidden" : l.phone ? "number hidden" : l.email ? "email hidden" : "no number or email");
 function studentsView() {
-  $("#view").innerHTML = `<section class="list"><h2 class="zone"><i>1</i>Pick a student</h2><label class="search">${icon("search")}<input id="q" type="search" placeholder="Search name or roll no." aria-label="Search by name, roll number, course or city, or type a full phone number" value="${esc(filter)}" autocomplete="off"></label><p id="score" class="today"></p><div id="qtabs" class="qtabs" role="group" aria-label="Which students"></div><div id="next"></div><div id="rows"></div><div id="files"></div></section><section class="thread" id="thread"></section><aside class="side" id="side" aria-label="Next step"></aside>`;
-  $("#view").classList.toggle("plan", localStorage.getItem("plan") === "on");
-  $("#thread").addEventListener("click", (e) => {
-    const b = e.target.closest("#plan"); if (!b) return;
-    const open = $("#view").classList.toggle("plan");
-    localStorage.setItem("plan", open ? "on" : "off");
-    b.textContent = open ? "Hide next step" : "Next step"; b.setAttribute("aria-pressed", open);
-  });
+  $("#view").innerHTML = `<section class="list"><h2 class="zone">My students</h2><label class="search">${icon("search")}<input id="q" type="search" placeholder="Search name or roll no." aria-label="Search by name, roll number, course or city, or type a full phone number" value="${esc(filter)}" autocomplete="off"></label><p id="score" class="today"></p><div id="qtabs" class="qtabs" role="group" aria-label="Which students"></div><div id="next"></div><div id="rows"></div><div id="files"></div></section><section class="thread" id="thread"></section><aside class="side" id="side" aria-label="Next step"></aside>`;
   $("#q").oninput = (e) => { filter = e.target.value; paintStudents(); };
   $("#q").onkeydown = (e) => { if (e.key === "Enter" && contact(filter)) { e.preventDefault(); find(); } };
   $("#rows").onclick = (e) => { const r = e.target.closest("[data-id]"); if (r) pick(r.dataset.id); };
@@ -280,12 +273,14 @@ function drawThread() {
   const l = open && lead(open);
   $("#view").classList.toggle("reading", !!l);
   if (!l) { el.innerHTML = `<div class="empty mid"><svg class="doodle" viewBox="0 0 160 110" aria-hidden="true"><path d="M22 30h70a10 10 0 0 1 10 10v24a10 10 0 0 1-10 10H52l-18 16V74H22a10 10 0 0 1-10-10V40a10 10 0 0 1 10-10z"/><path d="M112 46h24a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10h-6v12l-14-12h-4a10 10 0 0 1-10-10"/><path d="M32 46h46M32 58h30"/></svg><p>Pick a student to see every call, message and visit in one place.</p></div>`; return; }
-  el.innerHTML = `<h2 class="zone"><i>2</i>Read and reply</h2><header class="th"><button class="back" id="back" aria-label="Back to list">${icon("back")}</button><div><h2>${esc(l.name)}</h2><p class="masked">${icon("lock")}<span class="num">Roll no. ${esc(l.roll)}</span><span class="mail">${hidden(l)}</span></p><p class="tags">${chip(l.course)}${l.lang === "English" ? chip(l.lang) : chip("Prefers " + l.lang, "lang")}${l.city ? chip(l.city) : ""}<span id="topics"></span></p></div>
-      <div class="row"><button class="btn dark" id="call">${icon("call")}<span>Call</span></button><button class="btn line" id="video">${icon("video")}<span>Video</span></button><button class="btn line" id="plan" aria-pressed="${$("#view").classList.contains("plan")}">${$("#view").classList.contains("plan") ? "Hide next step" : "Next step"}</button></div></header>
+  el.innerHTML = `<h2 class="zone">Activity</h2><header class="th"><button class="back" id="back" aria-label="Back to list">${icon("back")}</button><div><h2>${esc(l.name)}</h2><p class="masked">${icon("lock")}<span class="num">Roll no. ${esc(l.roll)}</span><span class="mail">${hidden(l)}</span></p><p class="tags">${chip(l.course)}${l.lang === "English" ? chip(l.lang) : chip("Prefers " + l.lang, "lang")}${l.city ? chip(l.city) : ""}<span id="topics"></span></p></div>
+      <div class="row"><button class="btn dark" id="call">${icon("call")}<span>Call</span></button><button class="btn line" id="video">${icon("video")}<span>Video</span></button></div></header>
+    <nav class="path" id="path" aria-label="Stage"></nav>
     <div id="notices"></div><div id="ask"></div><div id="brief"></div><div class="only" role="group" aria-label="Show">${[["all", "All"], ["msg", "Messages"], ["calls", "Calls"], ["notes", "Notes"]].map(([k, n]) => `<button type="button" data-only="${k}" aria-pressed="${k === only}">${n}</button>`).join("")}</div><div class="evwrap"><button type="button" id="latest" class="btn line" hidden>Jump to newest</button><div class="events" id="events" role="region" aria-label="Conversation" tabindex="0"></div><p id="typing" aria-live="polite"></p></div>
     <form class="composer" id="composer"><b class="yours">Your reply</b><div id="suggest"></div><div class="chs" role="radiogroup" aria-label="Send by">${["whatsapp", "sms", "email", "chat", "note"].map((c) => `<label title="${CH[c]}"><input type="radio" name="ch" value="${c}" ${c === channel ? "checked" : ""}><span>${icon(c)}<em>${CH[c]}</em></span></label>`).join("")}</div>
       <div class="cw"><textarea id="text" rows="1" maxlength="1000" placeholder="Write to ${esc(l.name.split(" ")[0])}" aria-label="Message"></textarea><button class="btn dark send" aria-label="Send">${icon("send")}</button></div><p class="err" id="cerr" role="alert"></p><div id="after"></div><p class="hint"><span id="hint"></span><span id="count"></span></p></form>`;
   $("#back").onclick = () => { open = null; drawThread(); paintStudents(); };
+  drawPath();
   $("#call").onclick = () => ring("call"); $("#video").onclick = () => ring("video");
   $$("[name=ch]").forEach((r) => (r.onchange = () => { channel = r.value; hint(); }));
   $$("[data-only]").forEach((b) => (b.onclick = () => { only = b.dataset.only; $$("[data-only]").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawEvents(); }));
@@ -409,17 +404,24 @@ function drawEvents() {
   enter(news.slice(-8), { y: 22, step: 55 });
   news.forEach((x) => seen.add(x.dataset.ev));
 }
-let more = false; // the details stay open once someone has opened them
+let more = true; // the details stay open unless someone closes them
+// Where the student has got to, as a row of arrows above the chat. Pressing one moves them there.
+function drawPath() {
+  const el = $("#path"), l = open && lead(open); if (!el || !l) return;
+  const at = S.stages.indexOf(l.stage), next = S.stages[at + 1];
+  el.innerHTML = l.stage === S.lost ? `<p class="late">Not joining. ${esc(l.lost)}</p>` : `<ol>${S.stages.map((x, i) => `<li><button type="button" data-to="${esc(x)}" class="${i < at ? "past" : i === at ? "now" : ""}"${i === at ? ' aria-current="step"' : ""}>${i < at ? "✓" : esc(x)}<span class="name">${esc(x)}</span></button></li>`).join("")}</ol>${next ? `<button type="button" class="btn main" data-to="${esc(next)}">✓ Move to ${esc(next)}</button>` : ""}`;
+  $$("[data-to]", el).forEach((b) => (b.onclick = () => moveTo(l.id, b.dataset.to)));
+}
 function drawSide() {
+  drawPath();
   const el = $("#side"); hint(); if (!el) return;
   const l = open && lead(open);
   if (!l) { el.innerHTML = ""; return; }
   if (el.contains(document.activeElement) && document.activeElement.matches("select,input")) return;
-  el.innerHTML = `<h2 class="zone"><i>3</i>Plan the next step</h2><h3>When to follow up</h3>${l.stop ? `<p>None. They asked for no contact.</p>` : `<p class="${l.due && l.due < Date.now() ? "late" : ""}">${l.due ?`${day(l.due) === "Today" ? "" : new Date(l.due).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) + ", "}${clock(l.due)} (${until(l.due)})` : "Not set"}</p>
+  el.innerHTML = `<h2 class="zone">Next step</h2><h3>When to follow up</h3>${l.stop ? `<p>None. They asked for no contact.</p>` : `<p class="${l.due && l.due < Date.now() ? "late" : ""}">${l.due ?`${day(l.due) === "Today" ? "" : new Date(l.due).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) + ", "}${clock(l.due)} (${until(l.due)})` : "Not set"}</p>
     <div class="row chips">${followUps().map(([k, t]) => `<button data-due="${t}">${k}</button>`).join("")}</div><label class="when">Or pick a time<input type="datetime-local" id="when"></label>`}
     ${l.stop || over(l) ? "" : `<button class="btn line wide" id="visit">${icon("walkin")}Book a campus visit</button>`}
     ${over(l) ? "" : (() => { const h = score(l, S.stages); return `<details class="why"><summary><i class="heat ${h.label.toLowerCase()}">${h.label}</i> Why this score</summary><ul>${h.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>`; })()}
-    <h3>How close to joining</h3><ol class="steps">${S.stages.map((s) => `<li><button data-stage="${s}" class="${S.stages.indexOf(s) < S.stages.indexOf(l.stage) ? "past" : s === l.stage ? "now" : ""}" ${s === l.stage ? 'aria-current="step"' : ""}>${s}</button></li>`).join("")}</ol>
     <div id="lost">${l.stage === S.lost ? `<p class="late">Not joining. ${esc(l.lost)}</p>` : l.stage === "Enrolled" ? "" : `<button class="link quiet" id="nojoin">Not joining</button>`}</div>
     <details class="more" ${more ? "open" : ""}><summary>Student details</summary><button class="link quiet" id="edit">Edit details</button><dl><dt>Course</dt><dd>${esc(l.course)}</dd><dt>Language</dt><dd>${esc(l.lang)}</dd>${l.city ? `<dt>City</dt><dd>${esc(l.city)}</dd>` : ""}<dt>Came by</dt><dd>${CH[l.source] || (l.source === "import" ? "Old list" : esc(l.source))}</dd>
     <dt>Counsellor</dt><dd>${S.me.role === "counsellor" ? esc(staffName(l.owner)) : `<select id="own" aria-label="Counsellor">${S.staff.filter((s) => s.role === "counsellor").map((s) => `<option value="${s.id}" ${s.id === l.owner ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>`}<small>${esc(l.why)}</small></dd>
