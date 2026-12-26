@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "educrm",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/hooks/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "OFFICE", "class_name": "Office" }] },
+  "ai": { "binding": "AI" }, // optional: writes summaries, within the free daily allowance
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Office"] }],
+  "observability": { "enabled": false }
+}

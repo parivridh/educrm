@@ -1,0 +1,26 @@
+{
+  "name": "educrm",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Admissions CRM where student data never leaves the office",
+  "scripts": {
+    "dev": "wrangler dev --local --port 8799",
+    "office": "node office-box/start.mjs",
+    "test": "node test/run.mjs",
+    "cost": "node test/cost.mjs",
+    "load": "node test/load.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "workerd": "*",
+    "wrangler": "^4.177.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "MASTER_KEY": {
+        "description": "Any long random text, at least 40 letters and numbers. It encrypts every phone number and email. Keep a copy somewhere safe."
+      }
+    }
+  }
+}

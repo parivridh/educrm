@@ -1,0 +1,71 @@
+export const $ = (s, r = document) => r.querySelector(s);
+export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+export const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const P = {
+  whatsapp: '<path d="M4 20l1.2-4A8 8 0 1 1 8 18.8L4 20z"/><path d="M9 9.2c0 3 2.8 5.8 5.8 5.8l1.2-1.4-2-1.2-1 .8c-1-.5-1.7-1.2-2.2-2.200l.8-1-1.2-2L9 9.200z"/>',
+  sms: '<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M8 10.500h.01M12 10.500h.01M16 10.500h.01"/>',
+  email: '<rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M4 7l8 6 8-6"/>',
+  call: '<path d="M5 4h4l1.5 4.5-2 1.500a11 11 0 0 0 5.5 5.500l1.5-2L20 15v4a1.5 1.5 0 0 1-1.5 1.500A15 15 0 0 1 3.5 5.5 1.5 1.5 0 0 1 5 4z"/>',
+  chat: '<circle cx="12" cy="12" r="8.5"/><path d="M8 11h8M8 14h5"/>',
+  video: '<rect x="3" y="6.5" width="12" height="11" rx="1.5"/><path d="M15 11l6-3.500v9L15 13z"/>',
+  walkin: '<circle cx="13" cy="4.8" r="1.8"/><path d="M9 20l2.5-5.500L10 11l3-3 3 3.500h2.500M14.5 20l-1-4.5-2-2.500M10 8.500L7 10.500V13"/>',
+  form: '<path d="M6 3.500h12v17H6z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  note: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>',
+  system: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.5"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', search: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.500L20 20"/>',
+  play: '<path d="M8 5.500v13l10.5-6.500z"/>',
+  shield: '<path d="M12 3l7.5 3v5.500c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.500V6z"/>', down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', up: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>', send: '<path d="M4 12l16-7-6 15-3-6z"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+};
+export const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ""}</svg>`;
+export const CH = { whatsapp: "WhatsApp", sms: "SMS", email: "Email", call: "Call", chat: "Web chat", video: "Video", walkin: "Walk-in", form: "Enquiry form", note: "Note", system: "Update" };
+
+export function ago(ts, now = Date.now()) {
+  const s = Math.max(0, (now - ts) / 1000);
+  return s < 45 ? "just now" : s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`;
+}
+export const until = (ts) => { const s = (ts - Date.now()) / 1000, a = Math.abs(s), t = a < 3600 ? `${Math.max(1, Math.round(a / 60))} min` : a < 86400 ? `${Math.round(a / 3600)} h` : `${Math.round(a / 86400)} d`; return s < 0 ? `${t} late` : `in ${t}`; };
+export const clock = (ts) => new Date(ts).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+export const clockS = (ts) => new Date(ts).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" });
+export const day = (ts) => { const d = new Date(ts), t = new Date(); const y = new Date(t); y.setDate(t.getDate() - 1); return d.toDateString() === t.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }); };
+
+export function toast(text, kind = "") {
+  const el = document.createElement("div");
+  el.className = "toast " + kind; el.textContent = text;
+  $("#toasts").append(el);
+  const stay = kind ? 4200 : 2200; setTimeout(() => el.classList.add("out"), stay); setTimeout(() => el.remove(), stay + 400);
+}
+export function modal(html, onReady) {
+  const d = document.createElement("dialog");
+  d.className = "modal"; d.innerHTML = `<button class="x" data-x aria-label="Close">${icon("close")}</button>${html}`;
+  document.body.append(d);
+  const close = () => { d.close(); d.remove(); };
+  d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-x]")) close(); });
+  d.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+  d.showModal(); onReady?.(d, close);
+  return close;
+}
+
+// Soft rings of light, behind counts and calls.
+export function halo(size) {
+  const c = size / 2, ring = (k, o, extra = "") => `<circle cx="${c}" cy="${c}" r="${(c * k).toFixed(1)}" stroke="url(#halo)" stroke-opacity="${o}" ${extra}/>`;
+  return `<svg class="rosette halo" viewBox="0 0 ${size} ${size}" fill="none" stroke-width="1.2" aria-hidden="true"><defs><linearGradient id="halo" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8b6cff"/><stop offset="1" stop-color="#2fe0cf"/></linearGradient></defs>${ring(0.98, 0.3)}${ring(0.86, 0.8, 'stroke-dasharray="0 9" stroke-width="3.2" stroke-linecap="round"')}${ring(0.72, 0.55)}${ring(0.56, 0.25)}</svg>`;
+}
+
+export function burst() {
+  if (calm) return;
+  const c = document.createElement("canvas"), W = (c.width = innerWidth), H = (c.height = innerHeight), g = c.getContext("2d");
+  c.className = "burst"; document.body.append(c);
+  const tones = ["#a9fff4", "#2fe0cf", "#17a89c", "#ffffff"];
+  const bits = Array.from({ length: 170 }, () => { const a = Math.random() * 6.283, v = 5 + Math.random() * 13; return { x: W / 2, y: H * 0.42, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, s: 3 + Math.random() * 6, r: Math.random() * 6, w: Math.random() * 0.4 - 0.2, c: tones[(Math.random() * 4) | 0] }; });
+  const t0 = performance.now();
+  (function f(t) {
+    const p = (t - t0) / 2200; g.clearRect(0, 0, W, H);
+    if (p >= 1) return c.remove();
+    g.globalAlpha = Math.min(1, 2.4 * (1 - p));
+    for (const b of bits) { b.x += b.vx; b.y += b.vy; b.vy += 0.32; b.vx *= 0.985; b.r += b.w; g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.scale(1, Math.cos(b.r * 2)); g.fillStyle = b.c; g.fillRect(-b.s / 2, -b.s / 2, b.s, b.s * 0.7); g.restore(); }
+    requestAnimationFrame(f);
+  })(t0);
+}

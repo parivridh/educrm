@@ -1,0 +1,1108 @@
+// One Office = one college. It owns its own private database (SQLite inside a
+// Durable Object), so two colleges can never see each other's rows.
+import { DurableObject } from "cloudflare:workers";
+import nodeCrypto from "node:crypto";
+import { normalise, providerPayload, leaksContact, longNumber, redact, leaksInPieces, cleanPhone, maskPhone, maskEmail, fmtDuration, UNNAMED } from "./gateway.js";
+import * as providers from "./providers.js";
+import { FREE, ready, question, think, answer } from "./brief.js";
+import { STAFF, STAGES, LOST, REASONS, COURSES, LANGS, INBOUND, DEMO_PIN, makeLeads } from "./seed.js";
+
+const SEC = 1e3, MIN = 60 * SEC, HOUR = 60 * MIN, DAY = 24 * HOUR;
+const SESSION_LIFE = 8 * HOUR, RANK = ["counsellor", "lead", "manager"];
+const FRESH = 7 * SEC, AHEAD = 2 * SEC; // a signed request works once and only for this long, which is shorter than the office stays in memory
+const BURST_LIMIT = 15; // different student files in one minute
+const WRONG_GUESSES = 30; // numbers looked up in an hour that no student has
+const FORM_ONLY = "Filled in the enquiry form";
+// Quiet snooping: eight students opened in half an hour, and hardly any of them helped. Only what reaches the student counts as
+// help, because a note or a new follow-up could be made just to look busy.
+const LOOK = { span: 30 * MIN, opened: 8, share: 0.2 }, OPENED = "Opened a student", SNOOP = "Opened many students, helped few";
+const helps = (r) => /^(Sent a message|Rang a student)/.test(r.action) || (/ through the gateway$/.test(r.action) && r.detail !== UNANSWERED);
+const UNANSWERED = "Not answered";
+const OFFICE_LOCK = "The office is locked for now";
+const GENESIS = "0".repeat(64), CHECK = 50000, PAGE = 2000; // entries read by one check of the log, and by one step further back
+
+const sha = (s) => nodeCrypto.createHash("sha256").update(s).digest("hex");
+const token = () => nodeCrypto.randomBytes(24).toString("base64url");
+const uid = () => nodeCrypto.randomBytes(6).toString("hex");
+const same = (a, b) => a.length === b.length && nodeCrypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const closed = (stage) => stage === "Enrolled" || stage === LOST;
+const letters = (t) => String(t || "").toLowerCase().replace(/[^a-z]/g, "");
+const match = (list, v) => letters(v) && list.find((x) => letters(x) === letters(v)); // "b com" is "B.Com"
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/, NAME = /^\p{L}[\p{L}\p{M} .'’-]+$/u;
+class Refuse extends Error { constructor(status, error, extra) { super(error); this.status = status; this.extra = extra; } }
+
+// Home and office routers hand out changing IPv6 addresses inside one /64, so compare that.
+export function network(ip) {
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("::");
+  const h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+  const full = ip.includes("::") ? [...h, ...Array(8 - h.length - t.length).fill("0"), ...t] : h;
+  return full.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+// True when an address belongs to one of the office's networks: one address, an IPv4 range such as 192.168.1.0/24, or an IPv6 /64.
+const v4 = (ip) => ip.split(".").reduce((n, x) => n * 256 + Number(x), 0);
+export const within = (ip, nets) => nets.some((n) => {
+  if (n.includes(":") || ip.includes(":")) return n.includes(":") && ip.includes(":") && network(ip.replace(/\/\d+$/, "")) === network(n.replace(/\/\d+$/, ""));
+  const [base, bits = 32] = n.split("/"), size = 2 ** (32 - bits);
+  return Math.floor(v4(ip) / size) === Math.floor(v4(base) / size);
+});
+
+export class Office extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.seen = new Map(); // signatures already used, to stop replays
+    this.hits = new Map(); // rate limits
+    this.warned = new Map(); // when a copied login was last reported
+    this.view = new Map(); // which student each signed-in screen has open
+    this.news = []; // timeline entries not yet sent to the screens
+    this.m = new Map();
+    // An address that was never created reads nothing and writes nothing.
+    if (this.one("SELECT 1 FROM sqlite_master WHERE name='meta'")) for (const r of this.all("SELECT k, v FROM meta")) this.m.set(r.k, r.v);
+    this.use = JSON.parse(this.meta("use") || "null");
+  }
+
+  // Every table keeps one copy of each row and as few indexes as possible: the free plan counts each written copy.
+  migrate() {
+    this.sql.exec(`
+      CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID;
+      CREATE TABLE users(id TEXT PRIMARY KEY, name TEXT, role TEXT, langs TEXT, focus TEXT, pin TEXT, fails INT DEFAULT 0, locked INT DEFAULT 0, lock_reason TEXT, load INT DEFAULT 0) WITHOUT ROWID;
+      CREATE TABLE devices(id TEXT PRIMARY KEY, label TEXT, pubkey TEXT, status TEXT, founder INT, net TEXT, created INT) WITHOUT ROWID;
+      CREATE TABLE challenges(nonce TEXT PRIMARY KEY, exp INT) WITHOUT ROWID;
+      CREATE TABLE sessions(hash TEXT PRIMARY KEY, user TEXT, device TEXT, net TEXT, exp INT) WITHOUT ROWID;
+      CREATE TABLE tickets(hash TEXT PRIMARY KEY, session TEXT, exp INT) WITHOUT ROWID;
+      CREATE TABLE leads(id TEXT PRIMARY KEY, name TEXT, phone_enc TEXT, phone_ix TEXT, phone_mask TEXT, email_enc TEXT, email_ix TEXT, email_mask TEXT,
+        course TEXT, lang TEXT, city TEXT, source TEXT, stage TEXT, owner TEXT, why TEXT, consent TEXT, pid TEXT, due INT, created INT, touched INT,
+        unread INT, erased INT, wait INT, wch TEXT, ask TEXT, n TEXT, wa INT, em INT, lost TEXT, stop INT, guest INT) WITHOUT ROWID;
+      CREATE INDEX lp ON leads(phone_ix); CREATE INDEX le ON leads(email_ix); CREATE INDEX lo ON leads(owner);
+      CREATE TABLE events(lead TEXT, ts INT, id INT, ch TEXT, dir TEXT, who TEXT, text TEXT, sim INT, pid TEXT, PRIMARY KEY(lead, ts, id)) WITHOUT ROWID;
+      CREATE TABLE portals(hash TEXT PRIMARY KEY, lead TEXT, name TEXT, course TEXT, first INT, gave TEXT, stop INT, created INT) WITHOUT ROWID;
+      CREATE TABLE inbox(id TEXT PRIMARY KEY, ts INT) WITHOUT ROWID;
+      CREATE TABLE audit(seq INTEGER PRIMARY KEY, ts INT, who TEXT, role TEXT, device TEXT, action TEXT, target TEXT, detail TEXT, level TEXT, prev TEXT, hash TEXT);
+      CREATE INDEX al ON audit(seq) WHERE level!='info';
+    `);
+  }
+
+  one(q, ...a) { return this.all(q, ...a)[0]; }
+  all(q, ...a) { const c = this.sql.exec(q, ...a), r = c.toArray(); this.count(0, c.rowsRead, c.rowsWritten); return r; }
+  run(q, ...a) { this.all(q, ...a); }
+  insert(table, row) { const k = Object.keys(row); this.run(`INSERT INTO ${table}(${k}) VALUES(${k.map(() => "?")})`, ...Object.values(row)); return row; }
+  // Running meter of what the host would bill, kept per day (the free allowance resets at midnight UTC).
+  count(req, read, written) {
+    const d = new Date().toISOString().slice(0, 10);
+    if (this.use?.d !== d) this.use = { d, req: 0, read: 0, written: 0 };
+    this.use.req += req; this.use.read += read; this.use.written += written;
+  }
+  // Settings are few, so they stay in memory and are written through.
+  meta(k, v) {
+    if (v === undefined) return this.m.get(k);
+    this.m.set(k, String(v));
+    this.run("INSERT INTO meta VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, String(v));
+  }
+
+  // ---------- keys and encryption ----------
+  // With MASTER_KEY set, the key never sits next to the data. Without it (local demo) a random key is stored per office,
+  // and that office keeps it, so setting MASTER_KEY later does not lock anyone out.
+  key(purpose) {
+    this.keys ||= {};
+    if (!this.keys[purpose]) {
+      let root = this.meta("devkey") || this.env.MASTER_KEY;
+      if (!root) this.meta("devkey", (root = token()));
+      this.keys[purpose] = Buffer.from(nodeCrypto.hkdfSync("sha256", root, this.meta("id"), purpose, 32));
+    }
+    return this.keys[purpose];
+  }
+  seal(text) {
+    if (!text) return "";
+    const iv = nodeCrypto.randomBytes(12), c = nodeCrypto.createCipheriv("aes-256-gcm", this.key("contact"), iv);
+    const body = Buffer.concat([c.update(text, "utf8"), c.final()]);
+    return Buffer.concat([iv, c.getAuthTag(), body]).toString("base64");
+  }
+  open(blob) {
+    if (!blob) return "";
+    const b = Buffer.from(blob, "base64"), d = nodeCrypto.createDecipheriv("aes-256-gcm", this.key("contact"), b.subarray(0, 12));
+    d.setAuthTag(b.subarray(12, 28));
+    return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8");
+  }
+  index(v) { return v ? nodeCrypto.createHmac("sha256", this.key("index")).update(v).digest("hex") : ""; }
+  pinHash(user, pin) { return nodeCrypto.createHmac("sha256", this.key("pin")).update(user + ":" + pin).digest("hex"); }
+
+  // ---------- tamper-evident audit log ----------
+  log(actor, action, target = "", detail = "", level = "info", ts = Date.now()) {
+    this.tail ||= this.one("SELECT seq, hash FROM audit ORDER BY seq DESC LIMIT 1") || { seq: 0, hash: GENESIS };
+    const row = { seq: this.tail.seq + 1, ts, who: actor.name, role: actor.role || "", device: actor.device || "", action, target, detail, level, prev: this.tail.hash };
+    row.hash = sha(this.auditText(row));
+    this.insert("audit", row);
+    this.tail = row;
+    if (level === "high" && action.startsWith("Blocked")) this.meta("blocked", this.blocked + 1);
+    this.push((a) => a.role === "manager", () => ({ t: "audit", row: this.named(row), alert: level === "high", blocked: this.blocked, use: this.use }));
+    this.watch(row);
+    return row;
+  }
+  get blocked() { return Number(this.meta("blocked") || 0); }
+  // The log stores a student's record number, not their name, so erasing a student also clears them from the log.
+  named(r) { return { ...r, helped: helps(r), on: r.target.startsWith("student:") ? this.one("SELECT name FROM leads WHERE id=?", r.target.slice(8))?.name || "Erased student" : r.target }; }
+  auditText(r) { return JSON.stringify([r.seq, r.ts, r.who, r.role, r.device, r.action, r.target, r.detail, r.level, r.prev]); }
+  // Walks the whole chain and names the first entry that is not as it was written. An entry that was changed and then
+  // sealed again fits itself, but not the entry after it. Every entry could be sealed again, and the last ones cut off.
+  // Then only somebody who remembers an old seal can tell, so a manager's browser does, and sends it along as `seen`.
+  newest(limit) { return this.all("SELECT * FROM audit ORDER BY seq DESC LIMIT ?", limit).reverse(); }
+  verifyLog(seen, rows = this.newest(CHECK)) {
+    const first = rows.length < CHECK ? 1 : rows[0].seq;
+    let n = first - 1, prev = first === 1 ? GENESIS : rows[0].prev;
+    for (const r of rows) {
+      if (r.seq !== ++n) return { ok: false, at: n, how: "removed" };
+      if (r.hash !== sha(this.auditText(r))) return { ok: false, at: n, how: "changed" };
+      if (r.prev !== prev) return { ok: false, at: Math.max(n - 1, 1), how: "changed" };
+      prev = r.hash;
+    }
+    const seq = Number(seen?.seq) || 0;
+    if (seq >= first && rows[seq - first]?.hash !== seen.hash) return { ok: false, at: seq, how: "rebuilt" };
+    return { ok: true, count: rows.length, from: first };
+  }
+  // The manager's screen starts with the newest entries. Whatever was blocked comes as a list of its own, so that nobody can
+  // push it out of sight by filling the log with other things.
+  recentLog() { return { audit: this.newest(150).reverse().map((r) => this.named(r)), alerts: this.all("SELECT * FROM audit WHERE level!='info' ORDER BY seq DESC LIMIT 80").map((r) => this.named(r)) }; }
+
+  // ---------- quiet snooping ----------
+  // Fast theft locks an account by itself. Slow theft looks like work, except that nobody gets helped, so that is what is compared.
+  get lately() { return (this.work ||= this.newest(200)); }
+  watch(row) {
+    const look = row.action === OPENED && row.role !== "manager";
+    if (this.work) this.work.push(row); else if (!look) return; // read back from the log only when it is needed
+    this.work = this.lately.filter((r) => row.ts - r.ts < LOOK.span);
+    if (!look) return;
+    const mine = this.work.filter((r) => r.who === row.who), opened = new Set(mine.filter((r) => r.action === OPENED).map((r) => r.target)), helped = [...opened].filter((t) => mine.some((r) => r.target === t && helps(r))).length;
+    if (opened.size >= LOOK.opened && helped <= opened.size * LOOK.share && !mine.some((r) => r.action === SNOOP)) this.log({ name: row.who, role: row.role, device: row.device }, SNOOP, "", `${opened.size} opened and ${helped} helped in half an hour`, "warn");
+  }
+
+  // ---------- live updates ----------
+  // Screens are sent the change itself, so they never have to ask again. Outgoing messages are free;
+  // this is why one action costs one request however many people are watching.
+  send(ws, msg) { try { ws.send(JSON.stringify(msg)); } catch {} }
+  // Every screen that may still be sent something. A locked person's screens stay connected, so that they open again the
+  // moment a manager unlocks them, but until then nothing goes to them. A line also ends when its login does.
+  screens() {
+    const now = Date.now(), list = [];
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment() || {};
+      if (a.exp < now) this.hangUp(ws); else if (!a.shut) list.push([ws, a]);
+    }
+    return list;
+  }
+  push(test, make) {
+    let msg;
+    for (const [ws, a] of this.screens()) if (test(a, ws)) this.send(ws, (msg ||= typeof make === "function" ? make() : make));
+  }
+  shut(id, shut) { for (const ws of this.ctx.getWebSockets("u:" + id)) ws.serializeAttachment({ ...ws.deserializeAttachment(), shut }); }
+  // Message text only goes to screens that have this student open, because opening is what gets logged.
+  touch(l, { was, redo } = {}) {
+    const news = this.news.filter((e) => e.lead === l.id); this.news = [];
+    const mine = this.safe(l, true), others = this.safe(l, false), ev = news.map(({ lead, pid, ...e }) => e);
+    for (const [ws, a] of this.screens()) {
+      if (a.student) {
+        if (a.student !== l.id) continue;
+        const first = !a.met && news.some((e) => e.dir === "out" && e.pid && e.pid === a.pid);
+        if (first || a.owner !== l.owner) ws.serializeAttachment({ ...a, owner: l.owner, met: a.met || first });
+        if (was || l.erased) this.send(ws, { t: "you" });
+        if (first) this.send(ws, { t: "me", me: this.mine(this.one("SELECT * FROM portals WHERE hash=?", a.pid), l) }); // the first reply also says who the counsellor is
+        else for (const e of news) if (e.pid && e.pid === a.pid) this.send(ws, { t: "msg", m: { id: e.id, ts: e.ts, dir: e.dir, text: e.text } });
+      } else if (a.role !== "counsellor" || a.user === l.owner) this.send(ws, l.erased ? { t: "gone", id: l.id } : { t: "lead", lead: a.user === l.owner ? mine : others, ...(a.open === l.id && (redo ? { redo } : { ev })) });
+      else if (a.user === was) this.send(ws, { t: "gone", id: l.id });
+    }
+  }
+  // Many students at once go out as one message per screen.
+  touchAll(list) {
+    this.news = [];
+    for (const [ws, a] of this.screens()) {
+      const leads = a.role ? list.filter((l) => a.role !== "counsellor" || a.user === l.owner).map((l) => this.safe(l, a.user === l.owner)) : [];
+      if (leads.length) this.send(ws, { t: "leads", leads });
+      if (a.student && list.some((l) => l.id === a.student)) this.send(ws, { t: "you" });
+    }
+  }
+  bosses(a) { return a.role === "manager" || a.role === "lead"; }
+  staffRow(u) { return { id: u.id, name: u.name, role: u.role, langs: JSON.parse(u.langs), focus: JSON.parse(u.focus), locked: u.locked, paused: u.lock_reason === OFFICE_LOCK, lock_reason: u.lock_reason, fails: u.fails, online: this.online(u.id) }; }
+  online(id, except) { return this.ctx.getWebSockets("u:" + id).some((w) => w !== except && !w.deserializeAttachment()?.shut); }
+  get staffed() { return this.ctx.getWebSockets().some((w) => { const a = w !== this.closing && w.deserializeAttachment(); return a?.role && !a.shut; }); }
+  tellStaff(id) { this.push(this.bosses, () => ({ t: "staff", u: this.staffRow(this.user(id)) })); }
+  tellDevices() { this.push((a) => a.role === "manager", () => ({ t: "devices", devices: this.devices() })); }
+  devices() { return this.all("SELECT id,label,status,founder,net,created FROM devices").sort((a, b) => b.created - a.created).map((d) => ({ ...d, near: within(d.net, this.nets) })); }
+
+  recent(key, per) { const now = Date.now(), list = (this.hits.get(key) || []).filter((t) => now - t < per); this.hits.set(key, list); return list; }
+  limit(key, max, per) {
+    const list = this.recent(key, per);
+    list.push(Date.now());
+    if (list.length > max) throw new Refuse(429, "Too many requests. Please wait a minute.");
+  }
+  // Anything that says whether a number is known goes through here, because guessing a number means many wrong tries.
+  asking(me) {
+    this.limit("find" + me.id, 20, 5 * MIN);
+    if (this.recent("miss" + me.id, HOUR).length >= WRONG_GUESSES) throw new Refuse(429, "Too many numbers that no student has. Please wait an hour.");
+  }
+  missed(me) {
+    const list = this.recent("miss" + me.id, HOUR); list.push(Date.now());
+    if (list.length === WRONG_GUESSES) this.log(me, "Blocked: looked up too many numbers", "", `${WRONG_GUESSES} in an hour that no student has`, "high");
+  }
+
+  // ---------- requests ----------
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (request.headers.get("x-office-count")) {
+      try { this.limit("new" + network(request.headers.get("x-office-ip")), Number(this.env.OFFICES_PER_HOUR || 40), HOUR); } catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: e.status }); }
+      return new Response("{}");
+    }
+    const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+    try {
+      const ctx = { ip: network(request.headers.get("x-office-ip")), request, url };
+      if (request.headers.get("x-office-create")) return reply(await this.create(request.headers.get("x-office-id"), ctx, await request.json().catch(() => ({}))));
+      if (!this.meta("id")) throw new Refuse(404, "This office does not exist, or its demo has expired.");
+      this.count(1, 0, 0);
+      if (this.use.req % 50 === 0) this.meta("use", JSON.stringify(this.use));
+      const path = url.pathname.replace(/^\/(api|hooks)\/[a-z0-9]{12}/, "");
+      if (url.pathname.startsWith("/hooks/")) { const r = await this.hook(path.slice(1), ctx); return r instanceof Response ? r : reply(r || { ok: true }); }
+      if (path === "/live") return this.live(ctx);
+      const raw = request.method === "GET" ? "" : await request.text();
+      if (raw.length > 20000) throw new Refuse(413, "Request too large.");
+      let body = {};
+      if (raw) try { body = JSON.parse(raw) || {}; } catch { throw new Refuse(400, "Unreadable request."); }
+      return reply((await this.route(request.method, path, body, raw, ctx)) ?? { ok: true });
+    } catch (e) {
+      if (e instanceof Refuse) return reply({ error: e.message, ...e.extra }, e.status);
+      console.error(e);
+      return reply({ error: "Something went wrong on the server." }, 500);
+    }
+  }
+
+  async create(id, ctx, { name } = {}) {
+    if (this.meta("id")) throw new Refuse(409, "Already exists.");
+    this.migrate();
+    this.meta("id", id);
+    this.meta("nets", JSON.stringify([ctx.ip]));
+    this.meta("bait", uid());
+    const boot = token();
+    this.meta("boot", sha(boot));
+    const pin = this.demo ? this.seed() : this.firstManager(name);
+    if (this.days) await this.ctx.storage.setAlarm(Date.now() + this.days * DAY);
+    return { id, boot, pin };
+  }
+  get days() { return Number(this.env.DEMO_DAYS ?? 14); } // how long a demo office lives; 0 keeps it for good
+  async alarm() {
+    if (!this.days || (this.env.LIVE_OFFICE && this.env.LIVE_OFFICE === this.meta("id"))) return; // the office with real channels stays
+    this.ctx.getWebSockets().forEach((w) => w.close(1000, "Expired"));
+    await this.ctx.storage.deleteAll();
+    this.m.clear();
+  }
+
+  // A real office starts empty, with one manager whose PIN is shown once.
+  firstManager(name) {
+    const id = uid(); let pin; do pin = String(nodeCrypto.randomInt(1e6)).padStart(6, "0"); while (pin === DEMO_PIN);
+    this.insert("users", { id, name: NAME.test(String(name).trim()) ? String(name).trim().slice(0, 40) : "Manager", role: "manager", langs: "[]", focus: "[]", pin: this.pinHash(id, pin), fails: 0, locked: 0 });
+    this.log({ name: "System" }, "Office opened", "", "Empty, with one manager");
+    return pin;
+  }
+  // A demo office is full of made-up students, and everyone in it has the same PIN.
+  seed() {
+    const now = Date.now();
+    for (const s of STAFF) this.insert("users", { id: s.id, name: s.name, role: s.role, langs: JSON.stringify(s.langs), focus: JSON.stringify(s.focus), pin: this.pinHash(s.id, DEMO_PIN), fails: 0, locked: 0 });
+    this.log({ name: "System" }, "Office opened", "", "Synthetic data loaded");
+    for (const s of makeLeads(now).sort((a, b) => a.created - b.created)) {
+      const l = this.newLead({ ...s, consent: { when: s.created, how: "Sample record" } }, s.created), last = s.events.at(-1);
+      for (const e of s.events) this.event(l, e.ch, e.dir, e.dir === "out" ? this.user(l.owner).name : l.name, e.text, { sim: !["form", "walkin"].includes(e.ch), ts: e.ts });
+      const waiting = last.dir === "in" && s.stage !== "Enrolled";
+      this.change(l, { stage: s.stage, due: s.due, touched: last.ts, unread: waiting ? 1 : 0, wait: waiting ? last.ts : null, wch: waiting ? last.ch : null, ask: waiting ? last.text : null, ...(s.lost && s.stage !== "Enrolled" && { stage: LOST, lost: s.lost, due: null, unread: 0, wait: null, ask: null }) });
+    }
+    this.news = [];
+  }
+
+  user(id) { return this.one("SELECT * FROM users WHERE id=?", id); }
+  staff() { return this.all("SELECT * FROM users WHERE role!='left'").sort((a, b) => a.name.localeCompare(b.name)); }
+  // Adds one line to a student's timeline. `change` then saves the student, and `touch` tells the screens.
+  event(l, ch, dir, who, text, { sim = false, ts = Date.now(), pid = null } = {}) {
+    this.lastId = Math.max((this.lastId || 0) + 1, Date.now() * 100);
+    this.news.push(this.insert("events", { lead: l.id, ts, id: this.lastId, ch, dir, who, text, sim: sim ? 1 : 0, pid }));
+    const n = JSON.parse(l.n); n[ch] = (n[ch] || 0) + 1; l.n = JSON.stringify(n);
+  }
+  change(l, set) {
+    const before = this.carrier(l);
+    set = { ...set, n: l.n };
+    this.run(`UPDATE leads SET ${Object.keys(set).map((k) => k + "=?")} WHERE id=?`, ...Object.values(set), l.id);
+    Object.assign(l, set);
+    this.carry(before, this.carrier(l));
+  }
+  // Each counsellor's number of open students is kept as a running count, so nothing has to be counted again.
+  carrier(l) { return !closed(l.stage) && !l.erased ? l.owner : null; }
+  carry(from, to) {
+    if (from === to) return;
+    if (from) this.run("UPDATE users SET load=load-1 WHERE id=?", from);
+    if (to) this.run("UPDATE users SET load=load+1 WHERE id=?", to);
+  }
+
+  // ---------- lead allocation: someone who can answer now, then language, course and the lightest load ----------
+  allocate(lead, now = true) {
+    const ranked = this.all("SELECT * FROM users WHERE role='counsellor' AND (locked=0 OR lock_reason=?)", OFFICE_LOCK).map((u) => {
+      const here = now && this.online(u.id), lang = JSON.parse(u.langs).includes(lead.lang), focus = JSON.parse(u.focus).includes(lead.course), n = u.load;
+      return { u, score: (here ? 6 : 0) + (lang ? 3 : 0) + (focus ? 2 : 0) - n * 0.6, why: [here && "at their desk", lang && `speaks ${lead.lang}`, focus && `handles ${lead.course}`, `${n} open student${n === 1 ? "" : "s"}`].filter(Boolean).join(", ") };
+    }).sort((a, b) => b.score - a.score);
+    return ranked[0] ? { owner: ranked[0].u.id, why: ranked[0].why } : { owner: null, why: "No counsellor is free" };
+  }
+
+  newLead(l, ts = Date.now()) {
+    const a = this.allocate(l, l.source !== "import"), phone = cleanPhone(l.phone), email = (l.email || "").toLowerCase().trim();
+    this.carry(null, a.owner);
+    return this.insert("leads", {
+      id: uid(), name: redact(l.name), phone_enc: this.seal(phone), phone_ix: this.index(phone), phone_mask: maskPhone(phone), email_enc: this.seal(email), email_ix: this.index(email), email_mask: maskEmail(email), stop: null, guest: null,
+      course: l.course || "Not decided", lang: l.lang || "English", city: l.city || "", source: l.source, stage: "New", owner: a.owner, why: a.why, consent: JSON.stringify(l.consent || {}),
+      pid: null, due: l.due ?? ts + 15 * MIN, created: ts, touched: ts, unread: 0, erased: 0, wait: null, wch: null, ask: null, n: "{}", wa: null, em: null, lost: null,
+    });
+  }
+  findLead({ phone, email }) {
+    phone = cleanPhone(phone); email = (email || "").toLowerCase().trim();
+    return (phone && this.one("SELECT * FROM leads WHERE phone_ix=? AND erased=0", this.index(phone))) || (email && this.one("SELECT * FROM leads WHERE email_ix=? AND erased=0", this.index(email))) || null;
+  }
+
+  // Hides a number the student typed, also when it arrives over several messages.
+  hide(l, text) {
+    const before = this.all("SELECT text FROM events WHERE lead=? AND ts>? AND dir='in'", l.id, Date.now() - 30 * MIN).slice(-6).map((e) => e.text);
+    return leaksInPieces([...before, text]) ? "[number hidden]" : redact(text);
+  }
+  // A student who was not joining, and writes again, is back on their counsellor's list. One who had stopped contact may
+  // be answered again, but only if it is surely them: anyone can type a number into the form, and staff can add a walk-in.
+  back(l, sure = true) {
+    const set = {};
+    if (l.stage === LOST) { this.event(l, "system", "sys", "EduCRM", "Back in touch", { ts: Date.now() + 2 }); Object.assign(set, { stage: "Contacted", lost: null }); }
+    if (l.stop && sure) { this.event(l, "system", "sys", "EduCRM", "Got in touch again, so you may reply", { ts: Date.now() + 3 }); set.stop = null; }
+    return set;
+  }
+  // Every inbound message from every channel ends up here. A student is waiting from their first
+  // unanswered message until someone replies.
+  receive(msg, { sim = false, pid = null, set = {}, note } = {}) {
+    const now = Date.now();
+    let l = this.findLead(msg.from); const fresh = !l;
+    l ||= this.newLead({ ...msg.from, name: (msg.from.name || UNNAMED).slice(0, 60), source: msg.channel, consent: { when: now, how: "Contacted us first on " + msg.channel } });
+    const text = this.hide(l, msg.text), spoke = msg.meta?.duration > 0 && !msg.meta.missed; // a call that was picked up leaves nobody waiting
+    // A form or the front desk gives the name that was typed, which may not be the student on file.
+    this.event(l, msg.channel, "in", ["form", "walkin"].includes(msg.channel) ? redact(msg.from.name) : l.name, text, { sim, pid });
+    if (!fresh && note) this.event(l, "system", "sys", "EduCRM", note, { ts: now + 1 });
+    set = { ...set, ...this.back(l, !["form", "walkin"].includes(msg.channel)) };
+    this.change(l, { touched: now, wch: msg.channel, ...(spoke ? { unread: 0, wait: null, ask: null, ...(l.stage === "New" && !fresh && { stage: "Contacted" }) } : { unread: l.unread + 1, wait: l.wait || now, ask: text.slice(0, 160) }), ...(fresh ? set : { ...set, ...(pid && { guest: 1 }), consent: l.consent }) });
+    this.touch(l);
+    if (fresh) this.push((a) => a.role && (a.role !== "counsellor" || a.user === l.owner), () => ({ t: "fresh", id: l.id, name: l.name, course: l.course, owner: this.user(l.owner)?.name, source: msg.channel }));
+    return { l, fresh };
+  }
+
+  // Real providers call this. Off until the secrets are set; each call must carry a valid signature.
+  async hook(channel, ctx) {
+    const env = this.env, id = this.meta("id"), h = ctx.request.headers;
+    if (channel === "whatsapp" && this.real.whatsapp) {
+      if (ctx.request.method === "GET") {
+        const answer = providers.handshake(env, ctx.url.searchParams);
+        if (answer === null) throw new Refuse(403, "Wrong verify token.");
+        return new Response(answer, { headers: { "content-type": "text/plain" } });
+      }
+      const raw = await ctx.request.text();
+      if (!providers.signedByMeta(env, raw, h.get("x-hub-signature-256"))) throw new Refuse(401, "Bad signature.");
+      let list; try { list = providers.whatsappMessages(JSON.parse(raw)); } catch { throw new Refuse(400, "Unreadable message."); }
+      for (const m of list) if (this.once(m.id)) this.receive(normalise("whatsapp", m.payload), { set: { wa: Date.now() } });
+      return;
+    }
+    if (!env.WEBHOOK_SECRET) throw new Refuse(404, "Webhooks are switched off.");
+    const raw = await ctx.request.text();
+    if (!providers.signedByUs(env, id, raw, h.get("x-signature"))) throw new Refuse(401, "Bad signature.");
+    let msg, p; try { p = JSON.parse(raw); msg = normalise(channel, p); } catch { throw new Refuse(400, "Unreadable message."); }
+    if (!p.id || this.once(channel + p.id)) this.receive(msg, { set: channel === "email" ? { em: 1 } : {} });
+  }
+  // Providers repeat a message until it is acknowledged, so each one is taken once.
+  once(id) {
+    if (this.one("SELECT 1 FROM inbox WHERE id=?", id)) return false;
+    this.run("DELETE FROM inbox WHERE ts<?", Date.now() - 7 * DAY);
+    this.insert("inbox", { id, ts: Date.now() });
+    return true;
+  }
+  get ai() { return ready(this.env) && !this.aiOff; }
+  get real() { return providers.live(this.env, this.meta("id")); }
+  // Sends for real where the channel is connected and the student really used it. Returns false when it is only simulated.
+  async deliver(l, ch, text, who) {
+    if (ch === "whatsapp" && this.real.whatsapp && l.wa) {
+      if (Date.now() - l.wa > providers.WHATSAPP_WINDOW) throw new Refuse(400, "WhatsApp only allows a reply within 24 hours of the student’s last message. Try email or a call.");
+      if (!(await providers.sendWhatsApp(this.env, this.open(l.phone_enc), text))) throw new Refuse(502, "WhatsApp did not accept this message. It was not sent.");
+      return true;
+    }
+    if (ch === "email" && this.real.email && l.em && l.email_enc) {
+      if (!(await providers.sendEmail(this.env, this.meta("id"), this.open(l.email_enc), "Your admission enquiry", `${text}\n\n${who}\nAdmissions`))) throw new Refuse(502, "The email could not be sent. Please try again.");
+      return true;
+    }
+    return ch === "chat" || ch === "note";
+  }
+
+  // ---------- identity: device + network + person ----------
+  get demo() { return this.env.DEMO !== "off"; }
+  // A college lists its networks in OFFICE_NETS, where only IT can change them. A demo office uses the network it was opened on.
+  get fixedNets() { return (this.env.OFFICE_NETS || "").split(/[\s,]+/).filter(Boolean); }
+  get nets() { return this.fixedNets.length ? this.fixedNets : JSON.parse(this.meta("nets")); }
+  onNetwork(ctx) { return within(ctx.ip, this.nets) && ctx.request.headers.get("x-demo-outside") !== "1"; }
+  async verify(device, text, sig) {
+    try {
+      const k = await crypto.subtle.importKey("jwk", JSON.parse(device.pubkey), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+      return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, k, Buffer.from(sig, "base64url"), new TextEncoder().encode(text));
+    } catch { return false; }
+  }
+
+  async auth(method, path, raw, ctx) {
+    const h = ctx.request.headers, t = h.get("authorization")?.replace("Bearer ", "") || "", ts = Number(h.get("x-ts")), sig = h.get("x-sig") || "", now = Date.now();
+    const s = this.one("SELECT * FROM sessions WHERE hash=? AND exp>?", sha(t), now);
+    if (!s) throw new Refuse(401, "Please sign in again.");
+    const user = this.user(s.user), device = this.one("SELECT * FROM devices WHERE id=?", s.device), me = { ...user, device: device?.label, session: s.hash, deviceId: s.device };
+    if (device?.status !== "approved") throw new Refuse(403, "This device is no longer registered.", { gate: "device" });
+    // Each request is signed by a key that the browser never gives out, so a stolen login is useless elsewhere.
+    if (!(now - ts < FRESH && ts - now < AHEAD)) throw new Refuse(401, "Request signature refused.", { now });
+    // What was signed is remembered, not the signature: one signature can be written in many ways.
+    const text = `${method} ${path} ${ts} ${sha(raw)}`, once = s.hash + " " + text, again = () => this.seen.has(once) && this.suspect(me, "The same signed request came twice", "warn");
+    again();
+    if (!(await this.verify(device, text, sig))) this.suspect(me, "The request was not signed by this device", "high");
+    again();
+    for (const [k, v] of this.seen) if (now - v > FRESH + AHEAD) this.seen.delete(k);
+    this.seen.set(once, now);
+    if (!this.onNetwork(ctx)) {
+      this.log(me, "Blocked: outside the office network", "", ctx.ip, "high");
+      this.signOut(user.id, (h) => h === s.hash);
+      throw new Refuse(403, "You are not on the office network.", { gate: "network" });
+    }
+    if (user.locked) throw new Refuse(423, user.lock_reason, { gate: "locked" });
+    return me;
+  }
+
+  // A working login with a wrong or repeated signature means that somebody copied it. Logged once a minute, so it cannot flood the log.
+  suspect(me, how, level) {
+    const now = Date.now(), key = me.session + level;
+    if (now - (this.warned.get(key) || 0) > MIN) { this.warned.set(key, now); this.log(me, "Blocked: a copied login was used", "", how, level); }
+    throw new Refuse(401, "Request signature refused.");
+  }
+  // Ends the logins that fit the test, and closes their screens.
+  signOut(user, test) {
+    for (const { hash } of this.all("SELECT hash FROM sessions WHERE user=?", user)) if (test(hash)) this.run("DELETE FROM sessions WHERE hash=?", hash);
+    for (const ws of this.ctx.getWebSockets("u:" + user)) if (test(ws.deserializeAttachment()?.session)) this.hangUp(ws);
+  }
+  hangUp(ws) { this.send(ws, { t: "out" }); ws.close(4001, "Signed out"); }
+  checkPin(pin) {
+    if (!/^\d{6}$/.test(String(pin))) throw new Refuse(400, "A PIN needs 6 digits.");
+    if (!this.demo && String(pin) === DEMO_PIN) throw new Refuse(400, "Everyone knows this PIN. Choose another one.");
+  }
+  // A new PIN also ends every other login of that person.
+  newPin(id, pin, keep) {
+    this.checkPin(pin);
+    this.run("UPDATE users SET pin=?, fails=0 WHERE id=?", this.pinHash(id, String(pin)), id);
+    this.signOut(id, (h) => h !== keep);
+  }
+  lock(me, action, target, detail) {
+    this.log(me, action, target, detail, "high");
+    if (me.role !== "manager") this.bar(me.id, action); // managers are blocked and logged; nobody else could unlock them
+  }
+  bar(id, reason) {
+    this.run("UPDATE users SET locked=1, lock_reason=? WHERE id=?", reason, id);
+    this.push((a) => a.user === id, { t: "locked", reason });
+    this.shut(id, true);
+    this.tellStaff(id);
+    this.presence(id, false);
+  }
+  free(id) {
+    this.run("UPDATE users SET locked=0, lock_reason=NULL WHERE id=?", id);
+    this.shut(id, false);
+    this.push((a) => a.user === id, { t: "unlocked" });
+    this.tellStaff(id);
+    this.presence(id, this.online(id));
+  }
+
+  myLead(me, id) {
+    const l = this.one("SELECT * FROM leads WHERE id=?", String(id));
+    if (!l) throw new Refuse(404, "Student not found.");
+    if (me.role === "counsellor" && l.owner !== me.id) {
+      this.log(me, "Blocked: opened a student assigned to someone else", "student:" + l.id, "", "high");
+      throw new Refuse(403, "This student is assigned to another counsellor. Your manager has been told.");
+    }
+    return l;
+  }
+  need(me, ...roles) {
+    if (!roles.includes(me.role)) { this.log(me, "Blocked: tried a " + roles[0] + " action", "", "", "high"); throw new Refuse(403, "Your role cannot do this."); }
+  }
+  // Opening a student, in full or as a summary, is checked and logged. How many different ones in the last minute?
+  opens(me, id) {
+    const now = Date.now(), n = new Set(this.lately.filter((r) => r.who === me.name && r.action === OPENED && now - r.ts < MIN).map((r) => r.target)).size;
+    if (me.role !== "manager" && n >= BURST_LIMIT) {
+      this.lock(me, "Blocked: opened too many students too fast", "student:" + id, `${n} files in one minute`);
+      throw new Refuse(423, "Too many student files opened too fast.", { gate: "locked" });
+    }
+    this.log(me, OPENED, "student:" + id);
+    this.view.set(me.session, id);
+  }
+  // The only shape in which a student ever leaves the server. No full number or email, for any role.
+  // The student's last message is shown in the list only to their own counsellor.
+  safe(l, own) {
+    return { id: l.id, name: l.name, phone: l.phone_mask, email: l.email_mask, course: l.course, lang: l.lang, city: l.city, source: l.source, stage: l.stage, lost: l.lost, owner: l.owner, why: l.why, due: l.due, created: l.created, touched: l.touched, unread: l.unread, wait: l.wait, wch: l.wch, ask: own ? l.ask : "", n: JSON.parse(l.n), chat: !!l.pid, guest: !!l.guest, stop: l.stop, consent: JSON.parse(l.consent), online: this.studentOnline(l.id, l.pid) };
+  }
+  studentOnline(id, pid) { return this.ctx.getWebSockets("s:" + id).some((w) => w !== this.closing && w.deserializeAttachment()?.pid === pid); }
+
+  // Everything a screen needs to start. After this, only changes are sent.
+  state(u, device) {
+    const c = u.role === "counsellor", boss = u.role === "manager";
+    const leads = (c ? this.all("SELECT * FROM leads WHERE owner=? AND erased=0", u.id) : this.all("SELECT * FROM leads WHERE erased=0")).sort((a, b) => b.touched - a.touched);
+    return {
+      me: { id: u.id, name: u.name, role: u.role, device }, leads: leads.map((l) => this.safe(l, l.owner === u.id)),
+      staff: this.staff().map((x) => (c ? { id: x.id, name: x.name, role: x.role } : this.staffRow(x))),
+      stages: STAGES, lost: LOST, reasons: REASONS, courses: COURSES, langs: LANGS, now: Date.now(), demo: this.demo, real: this.real, ai: this.ai,
+      files: c ? [{ id: this.meta("bait"), name: "Student numbers backup", note: "Full list, 2026" }] : [],
+      ...(boss && {
+        ...this.recentLog(), auditTotal: this.tail?.seq || this.one("SELECT MAX(seq) n FROM audit").n,
+        devices: this.devices(), nets: this.nets, box: this.env.WHERE === "box", blocked: this.blocked, use: this.use, trap: JSON.parse(this.meta("sprung") || "null"),
+      }),
+    };
+  }
+
+  async route(method, path, b, raw, ctx) {
+    const now = Date.now(), str = (v, n = 200) => String(v ?? "").trim().slice(0, n);
+
+    // ----- open to anyone: the enquiry page and the door -----
+    if (method === "GET" && path === "/public") return { courses: COURSES, langs: LANGS };
+    if (method === "POST" && path === "/enquire") {
+      this.limit("enq" + ctx.ip, 30, 5 * MIN); // a whole admissions fair may share one Wi-Fi
+      if (this.demo && this.one("SELECT COUNT(*) n FROM leads").n > 2000) throw new Refuse(429, "This demo office is full.");
+      const phone = cleanPhone(b.phone), email = str(b.email, 120).toLowerCase();
+      if (!str(b.name)) throw new Refuse(400, "Please enter your name.");
+      if (!/^\d{11,15}$/.test(phone)) throw new Refuse(400, "Please enter a 10-digit phone number.");
+      if (email && !EMAIL.test(email)) throw new Refuse(400, "Please check the email address.");
+      if (b.consent !== true) throw new Refuse(400, "Please tick the consent box so we may contact you.");
+      const from = { name: str(b.name, 60), phone, email, course: COURSES.includes(b.course) ? b.course : "Not decided", lang: LANGS.includes(b.lang) ? b.lang : "English", city: redact(str(b.city, 40)) };
+      // Never tell a visitor that a number is already known, and never show them the earlier chat:
+      // each enquiry gets its own chat, and only sees what was said in it.
+      const portal = token(), pid = sha(portal), question = str(b.question, 500);
+      const { l, fresh } = this.receive({ channel: "form", from, text: question || FORM_ONLY }, {
+        pid, note: "New enquiry with a number or email we already have. Check it is the same student",
+        set: { pid, ...(email && { em: 1 }), consent: JSON.stringify({ when: now, how: "Ticked the box on the enquiry form", purpose: "Admission counselling only" }) },
+      });
+      this.insert("portals", { hash: pid, lead: l.id, name: redact(from.name), course: from.course, first: fresh ? 1 : 0, gave: JSON.stringify({ phone: maskPhone(phone), email: maskEmail(email), lang: from.lang, city: from.city }), stop: null, created: now });
+      this.log({ name: "A student", role: "student" }, fresh ? "New enquiry" : "Repeat enquiry joined to the same student", "student:" + l.id, fresh ? l.why : "", "info");
+      return { portal };
+    }
+    if (path.startsWith("/me")) return this.student(method, path, b, ctx);
+
+    if (method === "GET" && path.startsWith("/door/")) {
+      const d = this.one("SELECT * FROM devices WHERE id=?", path.slice(6));
+      return { now, device: d?.status || "unknown", founder: !!d?.founder && this.demo && !this.fixedNets.length, network: this.onNetwork(ctx), ...(d?.status === "approved" ? { staff: this.staff().sort((a, b) => RANK.indexOf(a.role) - RANK.indexOf(b.role)).map((u) => ({ id: u.id, name: u.name, role: u.role, locked: u.locked })), pin: this.demo ? DEMO_PIN : "" } : { staff: [] }) };
+    }
+    if (method === "POST" && path === "/device") {
+      this.limit("dev" + ctx.ip, 20, 5 * MIN);
+      const k = b.pubkey || {};
+      if (k.kty !== "EC" || k.crv !== "P-256" || !k.x || !k.y) throw new Refuse(400, "Bad device key.");
+      const founder = !!b.boot && this.meta("boot") === sha(str(b.boot));
+      if (founder) this.meta("boot", "used");
+      const id = uid(), label = str(b.label, 40) || "Unknown device";
+      this.insert("devices", { id, label, pubkey: JSON.stringify({ kty: k.kty, crv: k.crv, x: String(k.x), y: String(k.y) }), status: founder ? "approved" : "pending", founder: founder ? 1 : 0, net: ctx.ip, created: now });
+      this.log({ name: "Unregistered device", device: label }, founder ? "First office device registered" : "Blocked: unregistered device tried to get in", label, this.onNetwork(ctx) ? "On the office network" : "Outside the office network", founder ? "info" : "high");
+      this.tellDevices();
+      return { id };
+    }
+    if (method === "POST" && path === "/challenge") {
+      this.limit("ch" + ctx.ip, 300, MIN); // everyone signs in at nine; wrong PINs are limited per person
+      this.run("DELETE FROM challenges WHERE exp<?", now);
+      const nonce = token();
+      this.insert("challenges", { nonce, exp: now + 2 * MIN });
+      return { nonce };
+    }
+    if (method === "POST" && (path === "/login" || path === "/relocate")) {
+      const c = this.one("SELECT * FROM challenges WHERE nonce=? AND exp>?", str(b.nonce), now);
+      this.run("DELETE FROM challenges WHERE nonce=?", str(b.nonce));
+      const d = this.one("SELECT * FROM devices WHERE id=?", str(b.device));
+      if (!c || !d || d.status !== "approved" || !(await this.verify(d, `${path} ${this.meta("id")} ${b.nonce} ${b.user || ""}`, str(b.sig)))) throw new Refuse(403, "This device is not registered with the office.", { gate: "device" });
+      if (path === "/relocate") {
+        if (!d.founder || !this.demo || this.fixedNets.length) throw new Refuse(403, "The office networks are fixed. Only IT can change them.");
+        this.meta("nets", JSON.stringify([ctx.ip]));
+        this.log({ name: "First office device", device: d.label }, "Office network changed", ctx.ip, "Demo offices only", "high");
+        return;
+      }
+      if (!this.onNetwork(ctx)) {
+        this.log({ name: this.user(str(b.user))?.name || "Unknown", device: d.label }, "Blocked: outside the office network", "", ctx.request.headers.get("x-demo-outside") === "1" ? "Simulated home network" : ctx.ip, "high");
+        throw new Refuse(403, "You are not on the office network.", { gate: "network" });
+      }
+      const u = this.user(str(b.user));
+      if (!u || u.role === "left") throw new Refuse(403, "Unknown person.");
+      if (u.fails >= 5) throw new Refuse(403, "Too many wrong PINs. Ask your manager to reset this account.");
+      if (!this.demo && str(b.pin) === DEMO_PIN) throw new Refuse(403, "The demo PIN does not work here. Ask your manager for a new one.");
+      if (!same(u.pin, this.pinHash(u.id, str(b.pin)))) {
+        this.run("UPDATE users SET fails=fails+1 WHERE id=?", u.id);
+        this.log({ ...u, device: d.label }, "Wrong PIN", "", `${u.fails + 1} of 5`, u.fails >= 2 ? "high" : "warn");
+        this.tellStaff(u.id);
+        throw new Refuse(403, "Wrong PIN.");
+      }
+      if (u.fails) this.run("UPDATE users SET fails=0 WHERE id=?", u.id);
+      const t = token();
+      this.run("DELETE FROM sessions WHERE exp<?", now);
+      this.insert("sessions", { hash: sha(t), user: u.id, device: d.id, net: ctx.ip, exp: now + SESSION_LIFE });
+      this.log({ ...u, device: d.label }, "Signed in");
+      return { token: t, user: { id: u.id, name: u.name, role: u.role } };
+    }
+
+    // ----- everything below needs a registered device, the office network and a person -----
+    const me = await this.auth(method, path, raw, ctx);
+
+    if (method === "GET" && path === "/state") return this.state(me, me.device);
+    if (method === "GET" && path === "/ice") return { ice: await providers.iceServers(this.env) };
+    if (method === "POST" && path === "/ticket") {
+      const t = token();
+      this.run("DELETE FROM tickets WHERE exp<?", now);
+      this.insert("tickets", { hash: sha(t), session: me.session, exp: now + 30 * SEC });
+      return { ticket: t };
+    }
+    if (method === "POST" && path === "/logout") {
+      this.signOut(me.id, (h) => h === me.session);
+      this.log(me, "Signed out", "", b.idle ? "Away for too long" : "");
+      return;
+    }
+
+    // ----- the traps -----
+    if (path === "/export") {
+      this.lock(me, "Blocked: tried to export the student list", "All students", "Nothing left the server");
+      throw new Refuse(me.role === "manager" ? 403 : 423, "Bulk export is blocked for everyone. This attempt has been recorded.", me.role === "manager" ? {} : { gate: "locked" });
+    }
+    if (method === "POST" && path === "/incident") {
+      const kinds = { print: "Blocked: tried to print student data", save: "Blocked: tried to save the page", screenshot: "Screenshot key pressed" };
+      const where = /^[a-f0-9]{12}$/.test(b.where) ? "student:" + b.where : str(b.where, 60);
+      if (Object.hasOwn(kinds, b.kind)) { this.lock(me, kinds[b.kind], where, ""); return; }
+      this.limit("incident" + me.id, 20, 5 * MIN); // enough to notice, too few to flood the log
+      if (b.kind === "copy") this.log(me, "Blocked: tried to copy student data", where, "", "warn");
+      if (b.kind === "mark") {
+        const times = this.recent("mark" + me.id, 10 * MIN); times.push(Date.now());
+        if (times.length > 2) this.lock(me, "Blocked: kept taking their name off the screen", where, `${times.length} times`);
+        else this.log(me, "Blocked: took their name off the screen", where, "It was put back at once", "high");
+      }
+      return;
+    }
+    if (method === "GET" && path.startsWith("/file/")) {
+      // The only shared file is a trap. It holds nothing, and honest work never needs it.
+      if (path.slice(6) !== this.meta("bait")) throw new Refuse(404, "Not found.");
+      const trap = { who: me.name, ts: now };
+      this.meta("sprung", JSON.stringify(trap));
+      this.lock(me, "Blocked: opened the trap file", "Student numbers backup", "The file is fake and empty");
+      this.push((a) => a.role === "manager", { t: "trap", trap });
+      throw new Refuse(423, "Blocked: opened the trap file", { gate: "locked" });
+    }
+
+    const m = path.match(/^\/lead\/([a-f0-9]{12})(?:\/(\w+))?$/);
+    if (m) return this.leadAction(method, me, m[1], m[2], b, str);
+
+    if (method === "POST" && path === "/walkin") {
+      if (!str(b.name) || !/^\d{11,15}$/.test(cleanPhone(b.phone))) throw new Refuse(400, "A walk-in needs a name and a 10-digit phone number.");
+      if (b.consent !== true) throw new Refuse(400, "Ask the student for consent and tick the box.");
+      this.asking(me);
+      const { l, fresh } = this.receive({ channel: "walkin", from: { name: str(b.name, 60), phone: b.phone, course: COURSES.includes(b.course) ? b.course : undefined, lang: LANGS.includes(b.lang) ? b.lang : undefined }, text: str(b.note, 500) || "Visited the front desk" }, { set: { consent: JSON.stringify({ when: now, how: "Agreed at the front desk", purpose: "Admission counselling only" }) } });
+      this.log(me, fresh ? "Added a walk-in" : "Walk-in joined to an existing student", "student:" + l.id);
+      const mine = me.role !== "counsellor" || l.owner === me.id;
+      return { owner: this.user(l.owner)?.name, name: mine ? l.name : redact(str(b.name, 60)), fresh, stop: mine && !!l.stop };
+    }
+    if (method === "POST" && path === "/find") {
+      // For a caller who gives their number: finds the student it belongs to, and never shows a number back.
+      this.asking(me);
+      const l = this.findLead({ phone: b.text, email: str(b.text, 120) }), mine = l && (me.role !== "counsellor" || l.owner === me.id);
+      this.log(me, "Looked up a number", l ? "student:" + l.id : "", l ? (mine ? "" : "Assigned to someone else") : "Nobody has it");
+      if (!l) this.missed(me);
+      return mine ? { id: l.id } : { with: l ? this.user(l.owner)?.name || "nobody yet" : null };
+    }
+    if (method === "POST" && path === "/pin") {
+      this.limit("pin" + me.id, 5, 5 * MIN);
+      if (!same(this.user(me.id).pin, this.pinHash(me.id, str(b.old)))) { this.log(me, "Wrong PIN", "", "While changing it", "warn"); throw new Refuse(400, "The old PIN is wrong."); }
+      this.newPin(me.id, b.pin, me.session);
+      this.log(me, "Changed their PIN");
+      return;
+    }
+    if (method === "POST" && path === "/simulate" && this.demo) {
+      // Builds the exact payload a provider would post and sends it through the same gateway.
+      const mine = this.all("SELECT * FROM leads WHERE erased=0 AND phone_ix!='' AND email_ix!='' AND stage!='Enrolled'" + (me.role === "counsellor" ? " AND owner=?" : ""), ...(me.role === "counsellor" ? [me.id] : []));
+      const l = mine.find((x) => x.id === b.lead) || mine[Math.floor(Math.random() * mine.length)];
+      if (!l) throw new Refuse(400, "No student to simulate.");
+      if (!["whatsapp", "sms", "email", "call", "video"].includes(b.channel)) throw new Refuse(400, "Unknown channel.");
+      const said = this.all("SELECT text FROM events WHERE lead=? AND dir='in'", l.id).map((e) => e.text).join("\n"), unasked = INBOUND.filter((t) => !said.includes(t)), left = unasked.length ? unasked : INBOUND; // nobody asks the same thing twice
+      const payload = providerPayload(b.channel, { phone: this.open(l.phone_enc), email: this.open(l.email_enc), name: l.name, text: str(b.text, 500) || left[Math.floor(Math.random() * left.length)] });
+      this.receive(normalise(b.channel, payload), { sim: true });
+      return { id: l.id, name: l.name };
+    }
+
+    // ----- team lead and manager -----
+    if (method === "POST" && path === "/assign") {
+      this.need(me, "lead", "manager");
+      const l = this.myLead(me, b.lead), u = this.user(str(b.to)), was = l.owner;
+      if (u?.role !== "counsellor") throw new Refuse(400, "Choose a counsellor.");
+      if (u.id === was) return;
+      const before = this.user(was)?.name || "nobody";
+      this.event(l, "system", "sys", me.name, `Moved from ${before} to ${u.name}`);
+      this.change(l, { owner: u.id, why: `moved by ${me.name}` });
+      this.log(me, "Reassigned a student", "student:" + l.id, `${before} to ${u.name}`);
+      this.touch(l, { was });
+      this.push((a) => a.user === u.id, { t: "moved", id: l.id, name: l.name, by: me.name });
+      return;
+    }
+
+    if (method === "POST" && path === "/import") {
+      // The way in. There is no way out: numbers are encrypted and masked as they arrive.
+      this.need(me, "lead", "manager");
+      if (b.consent !== true) throw new Refuse(400, "Please confirm that these students agreed to be contacted.");
+      const rows = Array.isArray(b.rows) ? b.rows.slice(0, 100) : [], done = { added: 0, known: 0, bad: 0 }, fresh = [];
+      if (this.demo && this.one("SELECT COUNT(*) n FROM leads").n + rows.length > 2000) throw new Refuse(429, "This demo office is full. It holds 2,000 students.");
+      for (const r of rows) {
+        const phone = cleanPhone(r?.phone), email = str(r?.email, 120).toLowerCase(), name = str(r?.name, 60);
+        if (!name || !/^\d{11,15}$/.test(phone)) { done.bad++; continue; }
+        if (this.findLead({ phone, email })) { done.known++; continue; }
+        const l = this.newLead({ name, phone, email: EMAIL.test(email) ? email : "", course: match(COURSES, r.course), lang: match(LANGS, r.lang), city: redact(str(r.city, 40)), source: "import", due: now + (1 + (done.added % 5)) * DAY, consent: { when: now, how: "On the college’s own list", purpose: "Admission counselling only" } });
+        this.event(l, "system", "sys", me.name, "Brought in from the old list");
+        this.change(l, {}); fresh.push(l); done.added++;
+      }
+      this.log(me, "Brought in an old list", "", `${done.added} added, ${done.known} already here, ${done.bad} without a usable number`);
+      this.touchAll(fresh);
+      return done;
+    }
+
+    // ----- manager only -----
+    if (method === "POST" && path === "/staff") {
+      this.need(me, "manager");
+      const name = str(b.name, 40), role = RANK.includes(b.role) ? b.role : "counsellor", all = this.staff();
+      if (!NAME.test(name)) throw new Refuse(400, "Please enter the person’s name.");
+      if (this.one("SELECT 1 FROM users WHERE name=? COLLATE NOCASE", name)) throw new Refuse(400, "Someone with this name is already on the list. Add an initial.");
+      if (all.length >= 500) throw new Refuse(400, "This office is full.");
+      const id = uid(), some = (list, v) => JSON.stringify(role === "counsellor" ? list.filter((x) => Array.isArray(v) && v.includes(x)) : []);
+      this.checkPin(b.pin);
+      this.insert("users", { id, name, role, langs: some(LANGS, b.langs), focus: some(COURSES, b.focus), pin: this.pinHash(id, String(b.pin)), fails: 0, locked: 0 });
+      this.log(me, "Added a person", name, { counsellor: "Counsellor", lead: "Team lead", manager: "Manager" }[role]);
+      this.tellStaff(id);
+      return { id, name };
+    }
+    if (method === "POST" && path === "/leave") {
+      // Someone leaves the college: their account closes at once and their students are shared out.
+      this.need(me, "manager");
+      const u = this.user(str(b.user));
+      if (!u || u.role === "left") throw new Refuse(404, "Unknown person.");
+      if (u.id === me.id) throw new Refuse(400, "You cannot close your own account.");
+      const theirs = this.all("SELECT * FROM leads WHERE owner=? AND erased=0", u.id);
+      this.run("UPDATE users SET role='left', locked=1, lock_reason='This account is closed' WHERE id=?", u.id);
+      this.run("DELETE FROM sessions WHERE user=?", u.id);
+      for (const ws of this.ctx.getWebSockets("u:" + u.id)) { this.send(ws, { t: "locked", reason: "This account is closed" }); ws.close(4001, "Account closed"); }
+      for (const l of theirs) {
+        const a = this.allocate(l, false), to = this.user(a.owner)?.name || "nobody yet";
+        this.event(l, "system", "sys", me.name, `Moved from ${u.name} to ${to}`);
+        this.change(l, { owner: a.owner, why: a.why });
+      }
+      this.log(me, "Closed an account", u.name, `${theirs.length} student${theirs.length === 1 ? "" : "s"} shared out`);
+      this.touchAll(theirs);
+      this.push(this.bosses, { t: "left", id: u.id });
+      return { moved: theirs.length };
+    }
+    if (method === "POST" && path === "/lock") {
+      // One person, or every screen in the office with one press.
+      this.need(me, "manager");
+      const all = b.everyone === true, who = (all ? this.staff() : [this.user(str(b.user))]).filter((u) => u && !u.locked && ["counsellor", "lead"].includes(u.role));
+      if (!who.length && !all) throw new Refuse(400, "This account cannot be locked.");
+      for (const u of who) this.bar(u.id, all ? OFFICE_LOCK : "Your manager locked this account");
+      this.log(me, all ? "Locked every screen" : "Locked an account", all ? "" : who[0].name, all ? `${who.length} people` : "");
+      return { locked: who.length };
+    }
+    if (method === "POST" && path === "/unlock" && b.everyone === true) {
+      // Opens the office again. Someone who was locked for an attempt of their own stays locked.
+      this.need(me, "manager");
+      const who = this.staff().filter((u) => u.locked && u.lock_reason === OFFICE_LOCK);
+      for (const u of who) this.free(u.id);
+      this.log(me, "Opened the office again", "", `${who.length} people`);
+      return { opened: who.length };
+    }
+    if (method === "POST" && path === "/unlock") {
+      this.need(me, "manager");
+      const u = this.user(str(b.user));
+      if (!u || u.role === "left") throw new Refuse(404, "Unknown person.");
+      if (b.pin) { this.newPin(u.id, b.pin, me.session); this.log(me, "Gave a new PIN", u.name); return this.tellStaff(u.id); }
+      this.log(me, "Unlocked an account", u.name, u.lock_reason || "");
+      if (u.fails) this.run("UPDATE users SET fails=0 WHERE id=?", u.id);
+      this.free(u.id);
+      return;
+    }
+    if (method === "POST" && path === "/devices") {
+      this.need(me, "manager");
+      const d = this.one("SELECT * FROM devices WHERE id=?", str(b.id));
+      if (!d || !["approved", "revoked"].includes(b.status)) throw new Refuse(400, "Unknown device.");
+      if (d.id === me.deviceId) throw new Refuse(400, "You are using this device, so you cannot remove it.");
+      this.run("UPDATE devices SET status=? WHERE id=?", b.status, d.id);
+      if (b.status === "revoked") {
+        this.run("DELETE FROM sessions WHERE device=?", d.id);
+        for (const ws of this.ctx.getWebSockets("d:" + d.id)) ws.close(4001, "Device removed");
+      }
+      this.log(me, b.status === "approved" ? "Approved a device" : "Removed a device", d.label);
+      this.tellDevices();
+      return;
+    }
+    if (method === "POST" && path === "/verify") { this.need(me, "manager"); return this.verifyLog(b.seen); }
+    if (method === "POST" && path === "/log") {
+      // Further back in the log: everything, only what was blocked, one person, or everyone who touched one student.
+      this.need(me, "manager");
+      const before = Number(b.before) || Number.MAX_SAFE_INTEGER, on = /^[a-f0-9]{12}$/.test(b.lead) ? "student:" + b.lead : "", who = str(b.who, 60), most = on || who ? PAGE : 61;
+      const rows = this.all(`SELECT * FROM audit WHERE seq<?${b.bad ? " AND level!='info'" : ""} ORDER BY seq DESC LIMIT ?`, before, most), found = rows.filter((r) => (!on || r.target === on) && (!who || r.who === who)), page = found.slice(0, 60);
+      return { rows: page.map((r) => this.named(r)), next: found.length > 60 ? page.at(-1).seq : rows.length === most ? rows.at(-1).seq : 0 };
+    }
+    if (method === "POST" && path === "/cheat" && this.demo) {
+      // Shows the check at work. A copy of the log is changed the way a thief would change it, and the same check runs on the copy.
+      this.need(me, "manager");
+      const rows = this.newest(CHECK), pick = (test) => rows.findLastIndex((r, i) => i < rows.length - 1 && test(r)), bad = pick((r) => r.level === "high"), i = bad > 0 ? bad : Math.max(1, pick((r) => !["Signed in", "Practised cheating the log"].includes(r.action))), from = Math.max(0, i - 2), was = rows[i];
+      const brief = (r) => ({ seq: r.seq, ts: r.ts, who: r.who, action: r.action, seal: r.hash.slice(0, 6) }), before = rows.slice(from, from + 5).map(brief);
+      if (b.how === "remove") rows.splice(i, 1);
+      else rows[i] = { ...was, action: "Signed in", target: "", detail: "", level: "info" };
+      if (b.how === "rebuild") for (let k = i; k < rows.length; k++) { const r = (rows[k] = { ...rows[k], prev: rows[k - 1].hash }); r.hash = sha(this.auditText(r)); }
+      const found = this.verifyLog(b.seen, rows), after = rows.slice(from, from + 5 - (b.how === "remove")).map(brief);
+      this.log(me, "Practised cheating the log", "", "On a copy");
+      return { before, after, at: was.seq, found, count: rows.length };
+    }
+    if (method === "POST" && path === "/drill") {
+      // The manager may attack their own office. The log says when a drill began and how it ended.
+      this.need(me, "manager");
+      const tried = Math.min(Number(b.tried) || 0, 99), stopped = Math.min(Number(b.stopped) || 0, tried);
+      this.log(me, b.done ? "Finished a break-in drill" : "Started a break-in drill", "", b.done ? `${stopped} of ${tried} attacks refused` : "The attacks after this line are practice");
+      return;
+    }
+    throw new Refuse(404, "Not found.");
+  }
+
+  async leadAction(method, me, id, act, b, str) {
+    const l = this.myLead(me, id), now = Date.now(), ref = "student:" + id;
+    if (method === "GET" && !act) {
+      this.opens(me, id);
+      for (const ws of this.ctx.getWebSockets("u:" + me.id)) { const a = ws.deserializeAttachment(); if (a.session === me.session) ws.serializeAttachment({ ...a, open: id }); }
+      if (l.owner === me.id && l.unread) this.change(l, { unread: 0 });
+      return { lead: this.safe(l, l.owner === me.id), events: this.all("SELECT id,ts,ch,dir,who,text,sim FROM events WHERE lead=? ORDER BY ts, id", id) };
+    }
+    if (method !== "POST" || l.erased) throw new Refuse(400, "This is not possible.");
+
+    if (act === "brief") {
+      // The model gets what was said, without numbers or emails, and with the names we know swapped out. Its answer is a draft on
+      // this screen. Nothing is saved. Each office stops at the free daily allowance, and on Cloudflare's free plan that is where it ends.
+      if (!this.ai) return { off: "none" };
+      if ((this.use.ai || 0) >= (this.demo ? FREE / 10 : FREE)) return { off: "used" };
+      this.limit("ai" + me.id, 30, 10 * MIN);
+      if (this.view.get(me.session) !== id) this.opens(me, id);
+      this.log(me, "Asked the AI to catch up", ref, "Number and email left out, names swapped");
+      const ask = question(l, this.all("SELECT ts,ch,dir,who,text FROM events WHERE lead=? ORDER BY ts, id", id), this.all("SELECT name FROM users").map((u) => u.name));
+      const draft = !l.guest; // somebody else may have opened this chat
+      if (this.env.WHERE === "box") return { ask, name: l.name, draft }; // the door in front of this app asks the model: see office-box/start.mjs
+      try {
+        const r = await think(this.env, ask);
+        this.use.ai = (this.use.ai || 0) + r.units; this.meta("use", JSON.stringify(this.use));
+        const a = answer(r.text, l.name, draft);
+        if (a.summary) return a;
+      } catch (e) { console.error("The AI did not answer.", e.message); if (/remotely/.test(e.message)) this.aiOff = true; }
+      return { off: "none" };
+    }
+    if (act === "send") {
+      const text = str(b.text, 1000), ch = b.channel, note = ch === "note";
+      if (!text) throw new Refuse(400, "Write a message first.");
+      if (!["whatsapp", "sms", "email", "chat", "note"].includes(ch)) throw new Refuse(400, "Unknown channel.");
+      const before = this.all("SELECT text, dir, ch FROM events WHERE lead=? AND ts>? AND who=? ORDER BY ts, id", id, now - 30 * MIN, me.name).filter((e) => e.dir !== "in" && ["whatsapp", "sms", "email", "chat", "note"].includes(e.ch)).slice(-6).map((e) => e.text);
+      if (leaksContact(text) || leaksInPieces([...before, text])) {
+        this.log(me, "Blocked: tried to share a phone number or email", ref, `In a ${ch} message`, "high");
+        throw new Refuse(400, "Phone numbers and emails cannot be shared here. Your manager has been told.", { gate: "leak" });
+      }
+      if (!note) this.mayContact(l, ch);
+      if (ch === "chat" && !l.pid) throw new Refuse(400, "This student has not opened the web chat.");
+      const real = await this.deliver(l, ch, text, me.name);
+      this.event(l, ch, note ? "sys" : "out", me.name, text, { sim: !real, pid: ch === "chat" ? l.pid : null });
+      this.change(l, { touched: now, unread: 0, ...(!note && { wait: null, ask: null, ...(l.stage === "New" && { stage: "Contacted" }) }) });
+      // Seven to nine digits may be a form number or most of a phone number. It goes out, and the manager can see that it did.
+      const long = longNumber(text);
+      this.log(me, note ? "Added a note" : `Sent a message on ${ch}`, ref, long ? "It has a long number in it" : "", long ? "warn" : "info");
+    } else if (act === "call") {
+      this.mayContact(l, b.real && "chat"); // a call that rings on their page is as good as a chat they opened
+      const ch = b.channel === "video" ? "video" : "call", secs = Math.min(Math.max(Number(b.seconds) || 0, 0), 4 * 3600);
+      this.event(l, ch, "out", me.name, `${ch === "video" ? "Video session" : "Outgoing call"}, ${secs ? fmtDuration(secs) : "not answered"}`, { sim: !b.real, pid: b.real ? l.pid : null });
+      this.change(l, { touched: now, ...(secs && { unread: 0, wait: null, ask: null, ...(l.stage === "New" && { stage: "Contacted" }) }) }); // whoever did not pick up is still waiting
+      this.log(me, ch === "video" ? "Video session through the gateway" : "Call through the gateway", ref, secs ? fmtDuration(secs) : UNANSWERED);
+    } else if (act === "stage") {
+      const lost = b.stage === LOST ? b.reason : null, from = l.stage;
+      if (!STAGES.includes(b.stage) && !REASONS.includes(lost)) throw new Refuse(400, "Unknown stage.");
+      if (b.stage === from) return;
+      this.event(l, "system", "sys", me.name, lost ? `Not joining. ${lost}` : `Moved from ${from} to ${b.stage}`);
+      this.change(l, { stage: b.stage, lost, touched: now, ...(closed(b.stage) && { due: null, wait: null, ask: null, unread: 0 }) });
+      this.log(me, "Moved a student", ref, `${from} to ${b.stage}${lost ? `: ${lost}` : ""}`);
+      if (b.stage === "Enrolled") this.push((a) => !!a.role, { t: "enrolled", name: l.name, course: l.course, by: me.name });
+    } else if (act === "due") {
+      const due = Number(b.due);
+      this.mayContact(l);
+      if (!(due > now - DAY && due < now + 400 * DAY)) throw new Refuse(400, "Choose a valid time.");
+      this.change(l, { due });
+      this.log(me, "Set a follow-up", ref);
+    } else if (act === "edit") {
+      // A new number or email can be put in, but the old one is never shown.
+      const name = redact(str(b.name, 60)), set = name.length > 1 && name !== l.name ? { name } : {}, course = match(COURSES, b.course), lang = match(LANGS, b.lang), phone = cleanPhone(b.phone), email = str(b.email, 120).toLowerCase();
+      if (course && course !== l.course) set.course = course;
+      if (lang && lang !== l.lang) set.lang = lang;
+      if (b.city !== undefined && redact(str(b.city, 40)) !== l.city) set.city = redact(str(b.city, 40));
+      if (b.phone && !/^\d{11,15}$/.test(phone)) throw new Refuse(400, "Please enter a 10-digit phone number.");
+      if (email && !EMAIL.test(email)) throw new Refuse(400, "Please check the email address.");
+      if (phone || email) { this.mayContact(l); this.asking(me); }
+      const other = [{ phone }, { email }].map((x) => this.findLead(x)).find((x) => x && x.id !== id);
+      if (other) { this.log(me, "Could not change a student's details", ref, "Another student already has that number or email", "warn"); throw new Refuse(400, "Another student already has this number or email."); }
+      if (phone && this.index(phone) !== l.phone_ix) Object.assign(set, { phone_enc: this.seal(phone), phone_ix: this.index(phone), phone_mask: maskPhone(phone), wa: null });
+      if (email && this.index(email) !== l.email_ix) Object.assign(set, { email_enc: this.seal(email), email_ix: this.index(email), email_mask: maskEmail(email), em: null });
+      if (set.phone_ix || set.email_ix) this.missed(me); // a wrong guess looks just like a new number, so it counts as one
+      const what = Object.keys(set).map((k) => ({ name: "name", course: "course", lang: "language", city: "city", phone_enc: "phone number", email_enc: "email" })[k]).filter(Boolean).join(", ");
+      if (!what) return;
+      this.event(l, "system", "sys", me.name, `Changed the ${what}`);
+      this.change(l, set);
+      this.log(me, "Changed a student's details", ref, what);
+    } else if (act === "stop") {
+      // They said it on the phone or at the desk, or someone checked a request from the web page. Only the student can start it again.
+      if (l.stop) return;
+      this.halt(l, me.name, "Noted that this student wants no contact");
+      this.log(me, "Recorded that a student wants no contact", ref);
+    } else if (act === "erase") {
+      this.need(me, "manager");
+      this.limit("erase" + me.id, 10, HOUR);
+      this.wipe(l);
+      this.log(me, "Erased a student who asked for it", ref);
+    } else throw new Refuse(404, "Not found.");
+    this.touch(l);
+  }
+
+  // A student who asked for no contact is left alone. If someone opens a new chat, that chat can still be answered.
+  mayContact(l, ch) { if (l.stop && !(ch === "chat" && l.pid)) throw new Refuse(400, "This student asked not to be contacted. You can reply if they write again."); }
+  halt(l, who, text = "Asked us to stop contacting them") {
+    this.event(l, "system", "sys", who, text);
+    this.change(l, { stop: Date.now(), pid: null, guest: null, due: null, wait: null, ask: null, unread: 0 });
+  }
+  wipe(l) {
+    this.news = [];
+    this.run("DELETE FROM portals WHERE lead=?", l.id);
+    this.run("DELETE FROM events WHERE lead=?", l.id);
+    l.n = "{}";
+    this.change(l, { name: "Erased student", phone_enc: "", phone_ix: "", phone_mask: "", email_enc: "", email_ix: "", email_mask: "", city: "", consent: "{}", pid: null, guest: null, erased: 1, unread: 0, wait: null, ask: null, wa: null, em: null, stop: null });
+  }
+
+  // ---------- the student's own page ----------
+  // Anyone can type somebody else's number into the form. So a page only ever shows what was typed on that page, and nothing on it
+  // says whether the college knew the number. It is surely the student's own only while nobody wrote or talked to us any other way.
+  sure(p, l) { return !!p.first && !this.one("SELECT 1 FROM events WHERE lead=? AND (dir='in' OR ch IN ('call','video')) AND pid IS NOT ? LIMIT 1", l.id, p.hash); }
+  // Until someone replies, the chat is with the team, because naming the counsellor would tell a stranger that the number is known.
+  mine(p, l) {
+    const chat = this.all("SELECT id,ts,dir,text FROM events WHERE lead=? AND pid=? AND text!=? ORDER BY ts,id", l.id, p.hash, FORM_ONLY), c = chat.some((e) => e.dir === "out") ? this.user(l.owner) : null;
+    return { name: p.name, course: p.course, counsellor: c?.name || "", online: c ? this.online(c.id) : this.staffed, stopped: !!p.stop, chat };
+  }
+  async student(method, path, b, ctx) {
+    this.limit("me" + ctx.ip, 240, MIN);
+    const p = this.one("SELECT * FROM portals WHERE hash=?", sha(ctx.request.headers.get("x-portal") || "-")), l = p && this.one("SELECT * FROM leads WHERE id=? AND erased=0", p.lead);
+    if (!l) throw new Refuse(404, "This chat has ended.");
+    if (method === "GET" && path === "/me") return this.mine(p, l);
+    if (method === "GET" && path === "/me/about") {
+      const talks = this.all("SELECT ch FROM events WHERE lead=? AND pid=? AND ch!='form'", l.id, p.hash).reduce((n, e) => ({ ...n, [e.ch]: (n[e.ch] || 0) + 1 }), {});
+      return { name: p.name, course: p.course, ...JSON.parse(p.gave), n: talks, agreed: p.created, stopped: !!p.stop };
+    }
+    if (method === "POST" && path === "/me/stop") {
+      if (p.stop) return;
+      this.limit("stop" + p.hash, 3, HOUR);
+      this.run("UPDATE portals SET stop=? WHERE hash=?", Date.now(), p.hash);
+      if (p.first) this.halt(l, "The student");
+      else {
+        // The number was here before this page. Staff check with the student once, and then record it.
+        this.event(l, "system", "sys", "EduCRM", "Someone who typed this number asked for no contact. Check with the student");
+        this.change(l, l.pid === p.hash ? { pid: null, guest: null } : {});
+      }
+      this.log({ name: "A student", role: "student" }, p.first ? "Withdrew consent to be contacted" : "Asked for no contact, to be checked", "student:" + l.id, "", p.first ? "info" : "warn");
+      this.touch(l);
+      return;
+    }
+    if (method === "GET" && path === "/me/ice") return { ice: await providers.iceServers(this.env) };
+    if (method === "POST" && path === "/me/ticket") {
+      const t = token();
+      this.insert("tickets", { hash: sha(t), session: "p:" + p.hash, exp: Date.now() + 30 * SEC });
+      return { ticket: t };
+    }
+    if (method === "POST" && path === "/me/chat") {
+      const call = b.call === true, text = call ? "Asked for a call" : this.hide(l, String(b.text || "").trim().slice(0, 500)), now = Date.now(), sure = this.sure(p, l);
+      if (!text) throw new Refuse(400, "Write a message first.");
+      this.event(l, "chat", "in", p.name, text, { pid: p.hash });
+      if (p.stop) this.run("UPDATE portals SET stop=NULL WHERE hash=?", p.hash);
+      this.change(l, { ...this.back(l, sure), pid: p.hash, guest: sure ? null : 1, touched: now, unread: l.unread + 1, wait: l.wait || now, wch: call ? "call" : "chat", ask: text.slice(0, 160) });
+      this.touch(l);
+      return;
+    }
+    if (method === "POST" && path === "/me/erase") {
+      if (this.sure(p, l)) {
+        this.wipe(l);
+        this.log({ name: "A student", role: "student" }, "Withdrew consent and erased their data", "student:" + l.id);
+        return this.touch(l);
+      }
+      // This page goes at once. The rest of the file may be somebody else's, so staff check with the student and a manager erases it.
+      this.run("DELETE FROM events WHERE lead=? AND pid=?", l.id, p.hash);
+      this.run("DELETE FROM portals WHERE hash=?", p.hash);
+      const left = this.all("SELECT ts,ch,dir,text FROM events WHERE lead=? AND dir!='sys' ORDER BY ts, id", l.id), last = left.at(-1), waiting = last?.dir === "in" && !closed(l.stage) && !l.stop;
+      l.n = JSON.stringify(this.all("SELECT ch, COUNT(*) n FROM events WHERE lead=? GROUP BY ch", l.id).reduce((n, r) => ({ ...n, [r.ch]: r.n }), {}));
+      this.event(l, "system", "sys", "EduCRM", "Someone who typed this number asked us to erase everything. Check with the student");
+      this.change(l, { ...(l.pid === p.hash && { pid: null, guest: null }), ...(waiting ? { wait: last.ts, wch: last.ch, ask: last.text.slice(0, 160) } : { unread: 0, wait: null, ask: null }) });
+      this.log({ name: "A student", role: "student" }, "Asked to be erased, to be checked", "student:" + l.id, "", "warn");
+      this.touch(l, { redo: true });
+      return;
+    }
+    throw new Refuse(404, "Not found.");
+  }
+
+  // ---------- live socket ----------
+  live(ctx) {
+    if (ctx.request.headers.get("upgrade") !== "websocket") throw new Refuse(426, "Expected a live connection.");
+    const t = sha(ctx.url.searchParams.get("t") || "-"), k = this.one("SELECT session FROM tickets WHERE hash=? AND exp>?", t, Date.now())?.session;
+    this.run("DELETE FROM tickets WHERE hash=?", t);
+    if (!k) throw new Refuse(403, "Not allowed.");
+    const [client, server] = Object.values(new WebSocketPair());
+    if (k.startsWith("p:")) {
+      const p = this.one("SELECT * FROM portals WHERE hash=?", k.slice(2)), l = p && this.one("SELECT * FROM leads WHERE id=? AND erased=0", p.lead);
+      if (!l) throw new Refuse(403, "This chat has ended.");
+      this.ctx.acceptWebSocket(server, ["s:" + l.id]); // hibernates while idle, so quiet offices cost nothing
+      const me = this.mine(p, l);
+      server.serializeAttachment({ student: l.id, pid: p.hash, owner: l.owner, met: !!me.counsellor });
+      this.send(server, { t: "me", me });
+      this.touch(l);
+    } else {
+      const s = this.one("SELECT * FROM sessions WHERE hash=? AND exp>?", k, Date.now());
+      if (!s || !within(ctx.ip, this.nets)) throw new Refuse(403, "Not allowed.");
+      const u = this.user(s.user), d = this.one("SELECT label FROM devices WHERE id=?", s.device);
+      if (u.locked) throw new Refuse(423, u.lock_reason, { gate: "locked" });
+      this.ctx.acceptWebSocket(server, ["u:" + u.id, "d:" + s.device]);
+      server.serializeAttachment({ user: u.id, role: u.role, session: s.hash, exp: s.exp, device: d.label, open: this.view.get(s.hash) });
+      this.send(server, { t: "state", s: this.state(u, d.label) });
+      this.presence(u.id, true);
+    }
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  presence(id, online) {
+    this.push(this.bosses, { t: "on", id, online });
+    this.push((a) => a.student && a.met && a.owner === id, { t: "who", online });
+    this.push((a) => a.student && !a.met, () => ({ t: "who", online: this.staffed }));
+  }
+  // Sockets carry the handshake for a browser-to-browser call, and "is typing". Nothing is stored.
+  webSocketMessage(ws, text) {
+    if (typeof text !== "string" || text.length > 20000) return;
+    let m; try { m = JSON.parse(text); } catch { return; }
+    const a = ws.deserializeAttachment();
+    if (a.student) {
+      if (m.t === "rtc") this.push((x) => x.rtc === a.pid, { t: "rtc", id: a.student, data: m.data });
+      if (m.t === "type") this.push((x) => x.open === a.student, { t: "type", id: a.student });
+      return;
+    }
+    if (m.t !== "rtc" && m.t !== "type") return;
+    const l = this.one("SELECT * FROM leads WHERE id=?", String(m.id)), u = this.user(a.user);
+    if (!l?.pid || u.locked || !this.one("SELECT 1 FROM sessions WHERE hash=? AND exp>?", a.session, Date.now()) || (a.role === "counsellor" && l.owner !== a.user)) return;
+    // Ringing is logged here, because the call itself runs between the two browsers.
+    if (m.t === "rtc" && m.data?.ring) {
+      try { this.limit("ring" + u.id, 20, 5 * MIN); } catch { return; }
+      this.log({ ...u, device: a.device }, m.data.ring === "video" ? "Rang a student for a video session" : "Rang a student", "student:" + l.id);
+    }
+    if (m.t === "rtc" && a.rtc !== l.pid) ws.serializeAttachment({ ...a, rtc: l.pid });
+    this.push((x) => x.student === l.id && x.pid === l.pid, m.t === "rtc" ? { t: "rtc", from: u.name, data: m.data } : { t: "type" });
+  }
+  webSocketClose(ws) {
+    const a = ws.deserializeAttachment() || {}; this.closing = ws;
+    if (a.user && !this.online(a.user, ws)) this.presence(a.user, false);
+    const l = a.student && this.one("SELECT * FROM leads WHERE id=? AND erased=0", a.student);
+    if (l) this.touch(l);
+    this.closing = null;
+  }
+  webSocketError(ws) { this.webSocketClose(ws); }
+}

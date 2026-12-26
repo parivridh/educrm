@@ -1,0 +1,103 @@
+// The student's side: enquiry form, then a live chat, call and video with the counsellor.
+import { $, esc, icon, clock, toast, modal, halo, CH } from "./ui.js";
+import * as A from "./api.js";
+import { peer, camera, voice, wave } from "./call.js";
+import { sound } from "./sound.js";
+import { t, language, setLanguage, NAMES } from "./words.js";
+const KEY = "educrm:me:" + A.office;
+const me = () => ({ "x-portal": localStorage.getItem(KEY) || "" });
+let line, vid;
+
+export async function start() {
+  document.title = "Admissions enquiry";
+  if (localStorage.getItem(KEY)) { try { return await chat(await A.open("GET", "/me", null, me())); } catch (e) { if (e.status === 404) localStorage.removeItem(KEY); } }
+  form();
+}
+async function form(keep = {}) {
+  let p; try { p = await A.open("GET", "/public"); } catch (e) { $("#app").innerHTML = `<main class="enq"><section><h1>Enquiries are closed</h1><p>${esc(e.message)}</p></section></main>`; return; }
+  const opt = (a) => a.map((x) => `<option>${esc(x)}</option>`).join("");
+  $("#app").innerHTML = `<main class="enq"><section><div class="langs" role="group" aria-label="Language">${Object.entries(NAMES).map(([k, n]) => `<button type="button" data-l="${k}" lang="${k}" aria-pressed="${k === language()}">${n}</button>`).join("")}</div><b class="mark">${t("brand")}</b><h1>${t("title")}</h1><p>${t("sub")}</p>
+    <form class="form" id="f"><label>${t("name")}<input name="name" required maxlength="60" autocomplete="name"></label><label>${t("phone")}<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="${t("digits")}"></label><label>${t("email")}<input name="email" type="email" autocomplete="email"></label>
+    <div class="two"><label>${t("course")}<select name="course">${opt(p.courses)}</select></label><label>${t("lang")}<select name="lang">${opt(p.langs)}</select></label></div><label>${t("question")}<textarea name="question" rows="3" maxlength="500"></textarea></label>
+    <label class="tick"><input type="checkbox" name="consent" required><span>${t("consent")}</span></label><button class="btn dark wide">${t("send")}</button><p class="err" id="err" role="alert"></p>
+    <p class="fine">${t("demo")}</p></form></section></main>`;
+  document.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => { const keep = Object.fromEntries(new FormData($("#f"))); setLanguage(b.dataset.l); form(keep); }));
+  for (const [k, v] of Object.entries(keep)) { const i = $("#f").elements[k]; if (i && i.type !== "checkbox") i.value = v; else if (i) i.checked = true; }
+  $("[name=lang]").value = { en: keep.lang || "English", hi: "Hindi", kn: "Kannada" }[language()];
+  $("#f").onsubmit = async (e) => {
+    e.preventDefault(); const b = $("#f .btn"), d = Object.fromEntries(new FormData(e.target)); b.disabled = true;
+    try {
+      const r = await A.open("POST", "/enquire", { ...d, consent: d.consent === "on" });
+      localStorage.setItem(KEY, r.portal);
+      try { await chat(await A.open("GET", "/me", null, me())); }
+      catch { localStorage.removeItem(KEY); $("#app").innerHTML = `<main class="enq"><section><h1>${t("thanks")}</h1><p>${t("thanks2")}</p></section></main>`; }
+    } catch (x) { b.disabled = false; $("#err").textContent = x.message; }
+  };
+}
+async function chat(s) {
+  let me1 = s, typing;
+  $("#app").innerHTML = `<main class="stu"><header><div><h1 id="cn"></h1><span id="st" aria-live="polite"></span></div><button class="link" id="mydata">${t("myData")}</button></header><div class="log" id="log" aria-live="polite"></div>
+    <form id="c"><button type="button" class="btn line" id="callme" title="${t("askCall")}" aria-label="${t("askCall")}">${icon("call")}</button><input id="t" maxlength="500" placeholder="${t("write")}" aria-label="${t("write")}" autocomplete="off"><button class="btn dark" aria-label="Send">${icon("send")}</button></form></main>`;
+  const status = (typing) => ($("#st").textContent = me1.stopped ? t("noContact") : typing ? t("typing") : me1.online ? t("online") : t("soon"));
+  const draw = (x) => {
+    me1 = x; $("#cn").textContent = x.counsellor || t("team"); status();
+    $("#log").innerHTML = `<p class="first">${t(x.counsellor ? "hello" : "helloTeam", esc(x.name.split(" ")[0]), esc(x.course), esc(x.counsellor))}</p>` + x.chat.map((m) => `<p class="b ${m.dir}">${esc(m.text)}<i>${clock(m.ts)}</i></p>`).join("") + (x.stopped ? `<p class="first stopped">${t("stopped")}</p>` : "");
+    $("#log").scrollTop = 1e9;
+  };
+  draw(s);
+  const load = async () => { try { draw(await A.open("GET", "/me", null, me())); } catch (e) { if (e.status === 404) gone(); } };
+  const post = async (data) => { try { await A.open("POST", "/me/chat", data, me()); if (me1.stopped) load(); return true; } catch (x) { x.status === 404 ? gone() : toast(x.message, "bad"); } };
+  $("#c").onsubmit = async (e) => { e.preventDefault(); const msg = $("#t").value.trim(); if (!msg) return; $("#t").value = ""; if (!(await post({ text: msg })) && $("#t")) $("#t").value = msg; };
+  $("#callme").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; if (await post({ call: true })) toast(t("willCall"), "good"); setTimeout(() => (b.disabled = false), 20000); };
+  let told = 0; $("#t").oninput = () => { if (Date.now() - told > 2500) { told = Date.now(); line.send({ t: "type" }); } };
+  $("#mydata").onclick = async () => { try { mine(await A.open("GET", "/me/about", null, me()), load); } catch (e) { e.status === 404 ? gone() : toast(e.message, "bad"); } };
+  // The server sends each change as it happens; the page only asks again when the counsellor changes.
+  line = A.live("student", async () => (await A.open("POST", "/me/ticket", {}, me())).ticket, (m) => {
+    if (m.t === "me") draw(m.me);
+    else if (m.t === "msg") { if (!me1.chat.some((x) => x.id === m.m.id)) draw({ ...me1, chat: [...me1.chat, m.m] }); }
+    else if (m.t === "who") { me1.online = m.online; status(); }
+    else if (m.t === "type") { status(true); clearTimeout(typing); typing = setTimeout(() => $("#st") && status(), 3500); }
+    else if (m.t === "you") load();
+    else if (m.t === "rtc") rtc(m);
+  }, (up, e) => { if (e?.status === 404) gone(); });
+}
+// What the college holds, and what the student can do about it.
+function mine(m, changed) {
+  const row = (k, v) => (v ? `<dt>${t(k)}</dt><dd>${esc(v)}</dd>` : ""), date = (ts) => new Date(ts).toLocaleDateString({ en: "en-IN", hi: "hi-IN", kn: "kn-IN" }[language()], { day: "numeric", month: "long", year: "numeric" });
+  modal(`<h2>${t("myData")}</h2><p>${t("hold")}</p><dl class="mine">${row("name", m.name)}${row("phone", m.phone)}${row("mail", m.email)}${row("course", m.course)}${row("lang", m.lang)}${row("city", m.city)}${row("talks", Object.entries(m.n).map(([c, k]) => `${CH[c]} ${k}`).join(", "))}${row("agreed", t("only", date(m.agreed)))}</dl>
+    <p class="fine">${icon("lock")}${t("hidden")}</p><p class="fine">${t("wrong")}</p>
+    <div class="stack">${m.stopped ? `<p class="stopped">${t("stopped")}</p>` : `<button class="btn line wide" id="stop">${t("stop")}</button><p class="fine">${t("stopP")}</p>`}<button class="btn red wide" id="erase">${t("erase")}</button><p class="fine">${t("eraseP")}</p></div><p class="fine law">${t("law")}</p>`, (d, close) => {
+    const oops = (e) => toast(e.message, "bad"); let sure = false;
+    if ($("#stop", d)) $("#stop", d).onclick = async () => { try { await A.open("POST", "/me/stop", {}, me()); close(); toast(t("stopDone"), "good"); changed(); } catch (e) { oops(e); } };
+    $("#erase", d).onclick = async (e) => {
+      if (!sure) { sure = true; e.target.textContent = t("eraseB"); return; }
+      try { await A.open("POST", "/me/erase", {}, me()); close(); gone(true); } catch (x) { oops(x); }
+    };
+  });
+}
+function gone(erased) { line?.stop(); hang(); localStorage.removeItem(KEY); $("#app").innerHTML = `<main class="enq"><section><h1>${erased ? t("gone") : t("ended")}</h1><p>${erased ? t("gone2") : t("ended2")}</p><button class="btn dark" id="again">${t("again")}</button></section></main>`; $("#again").onclick = () => form(); }
+
+const hang = () => { if (!vid) return; vid.hush?.(); vid.p?.pc.close(); vid.stream?.getTracks().forEach((x) => x.stop()); vid.el.remove(); vid = null; };
+const say = (data) => line.send({ t: "rtc", data });
+async function rtc(m) {
+  const d = m.data;
+  if (d.bye) return hang();
+  if (d.ring) {
+    if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([200, 100, 200]);
+    hang(); sound("ring");
+    const video = d.ring === "video", el = document.createElement("aside"); el.className = "ringing";
+    el.innerHTML = `<div class="ring-art">${halo(700)}</div>${video ? `<div class="cb-video"><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video></div>` : wave + `<audio id="rv" autoplay></audio>`}<b>${esc(m.from)}</b><p>${t(video ? "calling" : "ringing")}</p><div class="row"><button class="btn red" id="no">${t("decline")}</button><button class="btn main" id="yes">${t("answer")}</button></div>`;
+    document.body.append(el); vid = { el, hush: () => sound("hush") };
+    $("#no", el).onclick = () => { say({ bye: 1 }); hang(); };
+    $("#yes", el).onclick = async () => {
+      const v = vid; v.hush(); $("#yes", el).remove(); $("#no", el).textContent = t(video ? "endVideo" : "endCall"); $("p", el).textContent = "";
+      try { v.stream = await camera(video); } catch { toast(video ? "Allow the camera or microphone to answer." : "Allow the microphone to answer.", "bad"); say({ bye: 1 }); return hang(); }
+      if (vid !== v) return v.stream.getTracks().forEach((x) => x.stop());
+      el.classList.add("on"); if (video) $("#lv", el).srcObject = v.stream;
+      const ice = await A.open("GET", "/me/ice", null, me()).then((r) => r.ice, () => []); if (vid !== v) return;
+      v.p = peer(say, ice, { onStream: (s) => { $("#rv", el).srcObject = s; if (!video) { v.hush(); v.hush = voice(s, [...el.querySelectorAll(".cb-wave i")]); } }, onEnd: hang });
+      v.stream.getTracks().forEach((x) => v.p.pc.addTrack(x, v.stream));
+      say({ ready: 1 });
+    };
+  } else vid?.p?.signal(d);
+}

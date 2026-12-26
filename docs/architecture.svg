@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 744" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" role="img" aria-label="EduCRM architecture: students reach one gateway, the security gate and one encrypted database per college; staff screens only receive masked records">
+<rect width="1240" height="744" fill="#050909"/><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="#2fe0cf"/></marker></defs>
+<text x="40" y="52" font-size="28" fill="#f2fffd" font-weight="400" text-anchor="start" font-family="Georgia,'Times New Roman',serif">EduCRM: how it fits together</text>
+<text x="40" y="100" font-size="18" fill="#a9fff4" font-weight="600" text-anchor="start">Students</text>
+<text x="430" y="100" font-size="18" fill="#a9fff4" font-weight="600" text-anchor="start">One small server per college</text>
+<text x="960" y="100" font-size="18" fill="#a9fff4" font-weight="600" text-anchor="start">Inside the office</text>
+<rect x="40" y="120" width="290" height="140" rx="8" fill="#0a1514" stroke="#17605a"/>
+<rect x="40" y="120" width="4" height="140" rx="2" fill="#2fe0cf"/>
+<text x="62" y="150" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">Works live now</text>
+<text x="62" y="176" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Enquiry form, web chat</text>
+<text x="62" y="199" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Voice and video in the browser</text>
+<text x="62" y="222" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Walk-ins at the front desk</text>
+<text x="62" y="245" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">The student’s own data page</text>
+<rect x="40" y="284" width="290" height="118" rx="8" fill="#0a1514" stroke="#17605a"/>
+<rect x="40" y="284" width="4" height="118" rx="2" fill="#ffd08a"/>
+<text x="62" y="314" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">Built, needs an account</text>
+<text x="62" y="340" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">WhatsApp (Meta Cloud API)</text>
+<text x="62" y="363" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Email (any Gmail inbox)</text>
+<rect x="40" y="426" width="290" height="118" rx="8" fill="#0a1514" stroke="#17605a"/>
+<rect x="40" y="426" width="4" height="118" rx="2" fill="#5b7a76"/>
+<text x="62" y="456" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">Simulated and labelled</text>
+<text x="62" y="482" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">SMS</text>
+<text x="62" y="505" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Phone line</text>
+<rect x="410" y="120" width="440" height="470" rx="12" fill="#081211" stroke="#2fe0cf"/>
+<rect x="430" y="140" width="400" height="97" rx="8" fill="#0d201e" stroke="#1d5752"/>
+<text x="448" y="168" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">1  Front door</text>
+<text x="812" y="168" font-size="13" fill="#8ba5a2" font-weight="400" text-anchor="end">src/worker.js</text>
+<text x="448" y="194" font-size="14.5" fill="#cfe5e2" font-weight="400" text-anchor="start">Reads the real network address.</text>
+<text x="448" y="216" font-size="14.5" fill="#cfe5e2" font-weight="400" text-anchor="start">Refuses requests from other websites.</text>
+<path d="M630 237V250" stroke="#2fe0cf" stroke-width="2" marker-end="url(#a)"/>
+<rect x="430" y="251" width="400" height="97" rx="8" fill="#0d201e" stroke="#1d5752"/>
+<text x="448" y="279" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">2  Gateway</text>
+<text x="812" y="279" font-size="13" fill="#8ba5a2" font-weight="400" text-anchor="end">src/gateway.js, src/providers.js</text>
+<text x="448" y="305" font-size="14.5" fill="#cfe5e2" font-weight="400" text-anchor="start">One adapter turns each channel into one message.</text>
+<text x="448" y="327" font-size="14.5" fill="#cfe5e2" font-weight="400" text-anchor="start">Finds numbers hidden in text, words or pieces.</text>
+<path d="M630 348V361" stroke="#2fe0cf" stroke-width="2" marker-end="url(#a)"/>
+<rect x="430" y="362" width="400" height="97" rx="8" fill="#0d201e" stroke="#1d5752"/>
+<text x="448" y="390" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">3  Security gate</text>
+<text x="812" y="390" font-size="13" fill="#8ba5a2" font-weight="400" text-anchor="end">src/office.js</text>
+<text x="448" y="416" font-size="14.5" fill="#cfe5e2" font-weight="400" text-anchor="start">Device key, office network, PIN, role, lock.</text>
+<text x="448" y="438" font-size="14.5" fill="#cfe5e2" font-weight="400" text-anchor="start">Every request is signed and works once.</text>
+<path d="M630 459V472" stroke="#2fe0cf" stroke-width="2" marker-end="url(#a)"/>
+<rect x="430" y="473" width="400" height="97" rx="8" fill="#0d201e" stroke="#1d5752"/>
+<text x="448" y="501" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">4  Office database</text>
+<text x="812" y="501" font-size="13" fill="#8ba5a2" font-weight="400" text-anchor="end">SQLite, one per college</text>
+<text x="448" y="527" font-size="14.5" fill="#cfe5e2" font-weight="400" text-anchor="start">Contacts encrypted. Every view in a sealed log.</text>
+<text x="448" y="549" font-size="14.5" fill="#cfe5e2" font-weight="400" text-anchor="start">Allocation, pipeline, timeline.</text>
+<rect x="940" y="120" width="260" height="122" rx="8" fill="#0a1514" stroke="#17605a"/>
+<text x="960" y="150" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">Counsellor</text>
+<text x="960" y="176" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Only their own students</text>
+<text x="960" y="199" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Next step, one timeline</text>
+<text x="960" y="222" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Contacts masked</text>
+<rect x="940" y="274" width="260" height="122" rx="8" fill="#0a1514" stroke="#17605a"/>
+<text x="960" y="304" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">Team lead</text>
+<text x="960" y="330" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Workload and waiting list</text>
+<text x="960" y="353" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Moves students between staff</text>
+<text x="960" y="376" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Contacts masked</text>
+<rect x="940" y="428" width="260" height="122" rx="8" fill="#0a1514" stroke="#17605a"/>
+<text x="960" y="458" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">Manager</text>
+<text x="960" y="484" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Alarms, devices, audit log</text>
+<text x="960" y="507" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Numbers and hosting bill</text>
+<text x="960" y="530" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Contacts masked</text>
+<path fill="none" stroke="#2fe0cf" stroke-width="2" marker-end="url(#a)" d="M330 190H426"/><path fill="none" stroke="#2fe0cf" stroke-width="2" marker-end="url(#a)" d="M330 343H378V299H426"/><path fill="none" stroke="#2fe0cf" stroke-width="2" marker-end="url(#a)" d="M330 485H378V299H426"/>
+<path fill="none" stroke="#2fe0cf" stroke-width="2" marker-end="url(#a)" d="M830 410H895V181H936"/><path fill="none" stroke="#2fe0cf" stroke-width="2" marker-end="url(#a)" d="M830 410H895V335H936"/><path fill="none" stroke="#2fe0cf" stroke-width="2" marker-end="url(#a)" d="M830 410H895V489H936"/>
+<path d="M185 590V640H1070V558" fill="none" stroke="#2fe0cf" stroke-width="2" stroke-dasharray="6 6"/><path d="M185 640V552" fill="none" stroke="#2fe0cf" stroke-width="2" stroke-dasharray="6 6" marker-end="url(#a)"/>
+<rect x="400" y="626" width="460" height="28" fill="#050909"/>
+<text x="630" y="645" font-size="15" fill="#a9fff4" font-weight="400" text-anchor="middle">Voice and video run straight between the two browsers</text>
+<text x="40" y="682" font-size="15" fill="#8ba5a2">Screens are sent only what changed, so one action is one request however many people are watching.</text>
+<text x="40" y="705" font-size="15" fill="#8ba5a2">The server runs on Cloudflare’s free plan (Workers and Durable Objects), or on one PC inside the college with the same code: npm run office</text>
+<text x="40" y="728" font-size="15" fill="#8ba5a2">AI is optional. On request it sums up a conversation. It gets the text without numbers or emails, and cannot send or change anything.</text>
+</svg>

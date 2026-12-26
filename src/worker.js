@@ -1,0 +1,50 @@
+// Entry point. Static files are served by Cloudflare for free; only /api and /hooks reach this code.
+import { Office } from "./office.js";
+export { Office };
+
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+  });
+
+const newId = () => {
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  return [...crypto.getRandomValues(new Uint8Array(12))].map((b) => alphabet[b % alphabet.length]).join("");
+};
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    // Other websites may not call the API from a visitor's browser.
+    const origin = request.headers.get("origin");
+    if (url.pathname.startsWith("/api/") && origin && origin !== url.origin)
+      return json({ error: "Requests from other websites are refused." }, 403);
+    if (Number(request.headers.get("content-length") || 0) > (url.pathname.startsWith("/hooks/") ? 1e6 : 2e4)) return json({ error: "Request too large." }, 413);
+
+    // The visitor's network address comes from Cloudflare, never from the browser.
+    const headers = new Headers(request.headers);
+    headers.set("x-office-ip", request.headers.get("cf-connecting-ip") || (env.WHERE === "box" ? "0.0.0.0" : "127.0.0.1"));
+
+    if (url.pathname === "/api/about") return json({ days: Number(env.DEMO_DAYS ?? 14), box: env.WHERE === "box", demo: env.DEMO !== "off" });
+    if (url.pathname === "/api/office" && request.method === "POST") {
+      // A shared counter stops one visitor from opening offices without end.
+      headers.set("x-office-count", "1");
+      const ok = await env.OFFICE.get(env.OFFICE.idFromName("lobby")).fetch(new Request(url, { method: "POST", headers }));
+      if (!ok.ok) return ok;
+      headers.delete("x-office-count");
+      const id = newId(), body = (await request.text()).slice(0, 500);
+      headers.set("x-office-create", "1");
+      headers.set("x-office-id", id);
+      return env.OFFICE.get(env.OFFICE.idFromName(id)).fetch(new Request(url, { method: "POST", headers, body: body || "{}" }));
+    }
+
+    const m = url.pathname.match(/^\/(api|hooks)\/([a-z0-9]{12})(\/.*)$/);
+    if (!m) return json({ error: "Not found." }, 404);
+    headers.delete("x-office-create");
+    headers.delete("x-office-count");
+    headers.set("x-office-id", m[2]);
+    return env.OFFICE.get(env.OFFICE.idFromName(m[2])).fetch(new Request(request, { headers }));
+  },
+};
