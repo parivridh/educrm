@@ -813,3 +813,4 @@ body:has(.welbox[open]) .pv-note{display:none}
 :root[data-theme=quartz] .st1{background:color-mix(in srgb,var(--c,var(--dim)) 7%,#fff);color:color-mix(in srgb,var(--c,var(--dim)) 88%,#000)}
 .cd-grid .cd-w .av{display:grid;box-sizing:border-box;min-width:21px;margin-right:-3px}
 .sk-town{bottom:-1px}:root:not([data-theme=quartz]) .st1{color:color-mix(in srgb,var(--c,var(--dim)) 72%,#fff)}:root:not([data-theme=quartz]) .ib-row.on .st1{background:#0b1030a6}.dp-one.late b{color:var(--text)}.cd-grid button.late b{color:var(--text)}
+@media(max-width:560px){.cd-grid button:nth-child(n) .cd-w .av{min-width:7px}.sk-hours li:nth-child(even){display:none!important}}#path h3 .st1{color:color-mix(in srgb,var(--c) 70%,var(--text))}
