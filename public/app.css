@@ -650,3 +650,18 @@ textarea.byai{border-color:var(--ai)!important;box-shadow:0 0 0 3px color-mix(in
 .sc-check li span{flex:1}.sc-check li .btn{margin:-4px 0}
 .rights th[scope],.rights tbody th{font-weight:500;text-align:left}.rights :is(td,thead th:not(:first-child)){text-align:center;color:var(--dim)}.rights td.yes{color:var(--good)}.rights td .i{width:16px;height:16px}
 @media(max-width:560px){.link2{grid-template-columns:1fr}.link2 .qr{width:176px;margin:auto}.br3>li{grid-template-columns:26px minmax(0,1fr)}.br3>li>.btn{grid-column:2;justify-self:start}}
+
+/* ---------- rules that work by themselves ---------- */
+#ru .rule .btn{padding-inline:12px}#ru .rule i{font-style:normal;color:var(--good)}.ru-did{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:8px;background:var(--goodbg)}.ru-did span{flex:1}.ru-did>.i{color:var(--good);width:18px;height:18px}
+@media(max-width:560px){#ru .rule{flex-wrap:wrap}#ru .rule>span{flex-basis:100%}#ru .rule .switch{margin-left:auto}}
+
+/* ---------- a parent's yes, undo, seats ---------- */
+.toast button{margin-left:14px;padding:4px 10px;border:0;border-radius:6px;background:rgb(0 0 0/.16);color:inherit;font:inherit;font-weight:650;cursor:pointer}.toast{pointer-events:auto}
+.seats{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:11px}.seats li{display:grid;grid-template-columns:52px minmax(0,1fr) 62px 118px;gap:12px;align-items:center}.seats b{font-weight:600}.seats span{font-variant-numeric:tabular-nums}.seats em{font-style:normal;color:var(--dim);font-size:13px}.seats em.bad{color:var(--bad)}.seats em.warn{color:var(--warn)}
+.fillbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--in)}.fillbar i{background:var(--good)}.fillbar u{background:color-mix(in srgb,var(--good) 38%,transparent)}
+.seatf{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}.seatf .btn{grid-column:1/-1}
+.relf{display:flex;gap:8px}.relf label{flex:1;position:relative;margin:0}.relf input{position:absolute;opacity:0;inset:0}.relf span{display:grid;place-items:center;min-height:44px;border:1px solid var(--rule2);border-radius:8px;font-weight:500}.relf input:checked+span{border-color:var(--act);background:var(--pick);font-weight:650}.relf input:focus-visible+span{outline:2px solid var(--act);outline-offset:2px}
+.parl{list-style:none;margin:4px 0 18px;padding:0;display:grid;gap:9px}.parl li{display:flex;gap:10px;align-items:flex-start}.parl .i{flex:none;width:18px;height:18px;margin-top:2px;color:var(--act)}
+@media(max-width:560px){.seats li{grid-template-columns:48px minmax(0,1fr) auto}.seats em{grid-column:2/-1;margin-top:-6px}.seatf{grid-template-columns:1fr 1fr}}
+#par span{display:grid;gap:2px;padding:9px 0;flex:1}#par em{font-style:normal;font-weight:400;color:inherit}
+body .toast{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--rule2);background:var(--box);color:var(--text);font-weight:500;box-shadow:0 10px 30px rgb(0 0 0/.28)}body .toast::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--dim)}body .toast.good::before{background:var(--good)}body .toast.bad::before{background:var(--bad)}body .toast.look::before{background:var(--warn)}body .toast button{margin-left:4px;background:var(--in);color:var(--act)}

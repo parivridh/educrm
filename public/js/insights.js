@@ -145,9 +145,11 @@ export function moves(leads, stages, lost, now = Date.now()) {
 
 // What messages cost for a thousand applicants, at the prices the networks publish. The office's own share, hosting, is ₹0.
 export const PRICES = { wa: 0.115, free: 1000, sms: 0.25 };
+// Under 18, and no parent has agreed yet: nobody may write or call.
+export const young = (l) => !!l.consent?.minor && !l.consent.parent;
 // Who a message reaches on this channel, who is left out and why, and what it costs before tax.
 export function reach(list, ch, text = "", kind = "utility") {
-  const why = (l) => (l.stop ? "asked for no contact" : ch === "email" ? (l.email ? "" : "no email yet") : l.phone ? "" : "no phone number yet"), go = list.filter((l) => !why(l)), out = {};
+  const why = (l) => (l.stop ? "asked for no contact" : young(l) ? "under 18, waiting for a parent" : ch === "email" ? (l.email ? "" : "no email yet") : l.phone ? "" : "no phone number yet"), go = list.filter((l) => !why(l)), out = {};
   for (const l of list) if (why(l)) out[why(l)] = (out[why(l)] || 0) + 1;
   return { go, skipped: Object.entries(out), cost: ch === "whatsapp" ? go.length * PRICE[kind] : ch === "sms" ? go.reduce((n, l) => n + smsParts(fill(text, l)), 0) * PRICES.sms : 0 };
 }

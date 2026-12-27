@@ -5,7 +5,7 @@ import { flip, enter, shutter, wipe } from "./anim.js";
 import { startCall } from "./call.js";
 import { gist } from "./brief.js";
 import * as A from "./api.js";
-import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, SAVED, fill, readyFor, nextUp, twinOf, pair } from "./insights.js";
+import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, SAVED, fill, readyFor, nextUp, twinOf, pair, young } from "./insights.js";
 import { papersBox, bindPapers, view, kindOf } from "./paperdesk.js";
 import { TEMPLATES, PRICE, PLACES, template, suited } from "./templates.js";
 import { times, pickTime, picking } from "./when.js";
@@ -78,7 +78,7 @@ function paint(isFirst) {
 // ---------- one student ----------
 // What the screen says about contact details it is never given.
 const hidden = (l) => (l.phone && l.email ? "contacts hidden" : l.phone ? "number hidden" : l.email ? "email hidden" : "no number yet");
-const can = (l, ch) => (ch === "note" ? true : ch === "chat" ? l.chat : l.stop ? false : !!(ch === "email" ? l.email : l.phone));
+const can = (l, ch) => (ch === "note" ? true : ch === "chat" ? l.chat : l.stop || young(l) ? false : !!(ch === "email" ? l.email : l.phone));
 // Answer where the student is: their open page first, then the channel they last wrote on.
 export const channelFor = (l) => (l.online || l.stop ? ["chat"] : [l.wch === "chat" ? "" : l.wch, "whatsapp", "email", "chat"]).find((ch) => ["whatsapp", "sms", "email", "chat"].includes(ch) && can(l, ch)) || "note";
 export async function pick(id, focus) {
@@ -226,11 +226,12 @@ function hint() {
   // A student who asked for no contact is left alone until they write again.
   const was = form.classList.contains("quiet"), box = $("#text"), rule = $("#rule"), say = (t, warn) => { el.textContent = el.title = warn ? "" : t; rule.hidden = !warn; rule.innerHTML = warn ? icon("alert") + `<span>${esc(t)}</span>` : ""; };
   form.classList.toggle("quiet", !!l.stop); $$("[name=ch]", form).forEach((r) => (r.disabled = !can(l, r.value)));
-  for (const b of $$("#call,#video")) b.disabled = !!l.stop && !(l.chat && l.online);
-  $("#later").disabled = !!l.stop;
+  for (const b of $$("#call,#video")) b.disabled = young(l) || (!!l.stop && !(l.chat && l.online));
+  $("#later").disabled = !!l.stop || young(l);
   if ($("[name=ch]:checked", form)?.disabled || (was && !l.stop)) { channel = channelFor(l); $$("[name=ch]", form).find((r) => r.value === channel).checked = true; }
   box.placeholder = channel === "note" ? "Write a note that only staff can see" : `Write to ${first(l)}, rough words are fine`; pen?.face();
   if (l.guest && channel === "chat") return say(`Someone typed this number on the website. Make sure it is ${first(l)} before you share anything.`, true);
+  if (young(l)) return say(`Under 18. A parent has to agree first.${l.chat ? " You may answer their chat." : ""}`);
   if (l.stop) return say(l.chat ? "They asked for no contact. Someone opened a new chat with their number, and you may answer it there." : `${first(l)} asked for no contact. You can only add a note. If they write again, you can reply.`);
   const win = channel === "whatsapp" && thread.length > 0 && whatsappWindow(thread);
   say(channel === "chat" ? (l.online ? "Free, and they are on their page right now." : l.chat ? "Free. They will see it when they open their page." : "This student has not opened the web chat yet.") : (win ? win.text + " " : "") + COST[channel]); letters(); readyOnes(l, channel === "whatsapp" && thread.length > 0 && !win?.open, win);
@@ -333,7 +334,7 @@ function drawPath() {
   el.innerHTML = l.stage === lost ? `<h3>Stage</h3><p class="bad">Not joining. ${esc(l.lost)}</p>` : `<h3>Stage<b>${esc(l.stage)}</b></h3><ol>${stages.map((x, i) => `<li class="${i <= at ? "past" : ""}"><button type="button" data-to="${esc(x)}" title="Move to ${esc(x)}" aria-label="${esc(x)}"${i === at ? ' aria-current="step"' : ""}></button></li>`).join("")}</ol>${next ? `<button type="button" class="btn line" data-to="${esc(next)}">Move to ${esc(next)}</button>` : ""}`;
   $$("[data-to]", el).forEach((b) => (b.onclick = () => app.moveTo(l.id, b.dataset.to)));
 }
-const setDue = (l, t, ok = "Follow-up set") => app.act(() => A.api("POST", `/lead/${l.id}/due`, { due: t }), ok);
+const setDue = (l, t, ok = "Follow-up set", visit) => app.act(() => A.api("POST", `/lead/${l.id}/due`, { due: t, ...(visit && { visit }) }), ok);
 function later(l) { modal(`<h2>When will you get back to ${esc(first(l))}?</h2><p>They come back to the top of your Home page at that time.</p>${times()}`, (d, close) => pickTime(d, (t) => { close(); setDue(l, t); })); }
 const date = (t) => new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 function drawSide() {
@@ -346,12 +347,12 @@ function drawSide() {
     ${l.stage === S.lost ? "" : papersBox(l)}
     <section><h3>Student</h3><dl><dt>Course</dt><dd>${esc(l.course)}</dd><dt>Language</dt><dd>${esc(l.lang)}</dd>${l.city ? `<dt>City</dt><dd>${esc(l.city)}</dd>` : ""}<dt>Came by</dt><dd>${esc(cameBy(l.source))}${l.via ? `<small>${esc(PLACES[l.via])}</small>` : ""}</dd>${asked.length ? `<dt>Asked about</dt><dd>${esc(asked.join(", "))}</dd>` : ""}
       ${["Applied", "Enrolled"].includes(l.stage) ? `<dt>Fee</dt><dd>${l.fee ? `Received ${day(l.fee).toLowerCase()}` : "Not received yet"}</dd>` : ""}<dt>Counsellor</dt><dd>${S.me.role === "counsellor" ? esc(app.staffName(l.owner)) : `<select id="own" aria-label="Counsellor">${S.staff.filter((s) => s.role === "counsellor").map((s) => `<option value="${s.id}" ${s.id === l.owner ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>`}<small>${esc(l.why)}</small></dd>
-      <dt>Agreed to contact</dt><dd>${l.stop ? `<span class="bad">Withdrawn on ${date(l.stop)}</span>` : l.consent?.when ? `${date(l.consent.when)}<small>${esc(l.consent.how)}</small>` : "Not recorded"}</dd></dl><button class="btn line" id="edit">Edit details</button></section>
+      <dt>Agreed to contact</dt><dd>${l.stop ? `<span class="bad">Withdrawn on ${date(l.stop)}</span>` : l.consent?.when ? `${date(l.consent.when)}<small>${esc(l.consent.how)}</small>` : "Not recorded"}</dd>${l.consent?.minor ? `<dt>Under 18</dt><dd>${l.consent.parent ? `Their ${l.consent.parent.rel} agreed<small>${date(l.consent.parent.when)}</small>` : `<span class="warn">Waiting for a parent</span>`}</dd>` : ""}</dl><button class="btn line" id="edit">Edit details</button></section>
     ${over(l) ? "" : `<section><h3>Chance of joining</h3><p class="lead1"><span class="heat1 ${h.label.toLowerCase()}">${h.label}</span>${h.points} out of 100</p><ul class="why1">${h.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>`}
     <section><h3>More</h3><div class="links">${over(l) ? "" : `<button id="nojoin">Mark as not joining</button>`}<button id="past">See every change</button>${boss ? `<button id="looked">See who opened this student</button>` : ""}${l.stop ? "" : `<button id="nocall">They asked for no contact</button>`}${boss ? `<button id="wipe" class="bad">Erase this student</button>` : ""}</div></section>`;
   pickTime(el, (t) => { el.dataset.of = ""; setDue(l, t); }); bindPapers(el, l, app, channelFor(l));
   const on = (id, fn) => { const b = $("#" + id, el); if (b) b.onclick = fn; };
-  on("visit", () => { const via = channelFor(l) === "note" ? "whatsapp" : channelFor(l); visit(first(l), via, async (text, at) => { await deliver(l, via, text); await setDue(l, at, "Visit booked"); }); });
+  on("visit", () => { const via = channelFor(l) === "note" ? "whatsapp" : channelFor(l); visit(first(l), via, async (text, at) => { await deliver(l, via, text); await setDue(l, at, "Visit booked", true); }); });
   on("looked", () => app.go("security", { part: "log", lead: l.id })); on("edit", () => edit(l)); on("nojoin", () => app.moveTo(l.id, S.lost));
   on("nocall", () => app.sure(`Did ${esc(first(l))} ask for no contact?`, `Nobody here can message or call them after this. Only ${esc(first(l))} can start it again, by writing to you.`, "Yes, stop all contact", () => A.api("POST", `/lead/${l.id}/stop`), "Saved. They will be left alone."));
   on("wipe", () => app.sure(`Erase ${esc(l.name)}?`, "Do this only when the student has asked for it. Their name, number, email and every message are deleted for good. Nobody can bring them back.", "Erase for good", () => A.api("POST", `/lead/${l.id}/erase`), "Erased"));

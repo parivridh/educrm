@@ -1,5 +1,6 @@
 // Reports, on short pages of their own: how it is going, where students come from, the team, and the cost.
-import { $, $$, esc, CH, cameBy } from "./ui.js";
+import { $, $$, esc, CH, cameBy, modal } from "./ui.js";
+import * as A from "./api.js";
 import { enter } from "./anim.js";
 import { pins } from "./pins.js";
 import { isLate, came } from "./insights.js";
@@ -34,8 +35,20 @@ function overview(el, S, st, app) {
   el.innerHTML = `${tiles([["Students", n, `${lost.length} not joining`, "people", "h-blue"], ["Enrolled", won, `${n ? Math.round((won / n) * 100) : 0}% of all enquiries`, "cap", "h-violet"], ["First reply", st ? B.span(middle(Object.values(st.reply))) : "…", "the usual wait", "clock", "h-cyan"], ["Waiting now", wait, "for a reply", "inbox", "h-red"]])}
     ${st ? fixes(S, st) : ""}${box("From enquiry to enrolment", "How many students got this far", B.bars(S.stages.map((s, i) => [s === "New" ? "Enquired" : s, reach[i] / Math.max(1, n), `${reach[i]} <small>${n ? Math.round((reach[i] / n) * 100) : 0}%</small>`, `s${i}`])))}
     ${box("New enquiries", "Last 14 days", st ? column(st.days.map((v, i) => [String(day(i).getDate()), v, day(i).toLocaleDateString("en-IN", { day: "numeric", month: "short" })]), "New enquiries each day") : `<p class="fine">Counting…</p>`)}
-    ${why.length ? box("Why students are lost", "", B.bars(why.map(([r, k]) => [r, k / why[0][1], k, "dim"]))) : ""}`;
+    ${seats(S)}${why.length ? box("Why students are lost", "", B.bars(why.map(([r, k]) => [r, k / why[0][1], k, "dim"]))) : ""}`;
+  if ($("#seats", el)) $("#seats", el).onclick = () => plan(S, app);
   const list = st ? findings(S, st) : []; $$("[data-fix]", el).forEach((b) => (b.onclick = () => app.go("students", { ids: list[b.dataset.fix].ids, name: list[b.dataset.fix].title })));
+}
+// Seats per course: how many are taken, and how many more have applied than there is room for.
+function seats(S) {
+  const list = S.courses.map((c) => { const at = S.leads.filter((l) => l.course === c), won = at.filter((l) => l.stage === "Enrolled").length, asked = at.filter((l) => l.stage === "Applied").length; return [c, won, asked, S.seats?.[c] || 0]; }).filter((x) => x[3] || x[1] || x[2]), boss = S.me.role === "manager";
+  if (!list.length && !boss) return "";
+  return box("Seats", "Taken, and how many more have applied", `<ul class="seats">${list.map(([c, won, asked, n]) => { const left = n - won, full = n && left <= 0; return `<li><b>${esc(c)}</b><i class="fillbar" role="img" aria-label="${won} of ${n} seats taken, ${asked} applied"><i style="width:${n ? Math.min(100, (won / n) * 100) : 0}%"></i><u style="width:${n ? Math.max(0, Math.min(100 - (won / n) * 100, (asked / n) * 100)) : 0}%"></u></i><span>${n ? `${won} of ${n}` : `${won}, no limit set`}</span><em class="${full ? "bad" : n && asked > left ? "warn" : ""}">${full ? "Full" : n && asked > left ? `${asked - left} too many applied` : `${asked} applied`}</em></li>`; }).join("")}</ul>${boss ? `<button class="btn line" id="seats">Change the seats</button>` : ""}`);
+}
+function plan(S, app) {
+  modal(`<h2>Seats per course</h2><p>Reports then shows how full each course is.</p><form class="form seatf">${S.courses.map((c, i) => `<label>${esc(c)}<input name="s${i}" type="number" min="0" max="99999" value="${S.seats?.[c] || ""}" placeholder="No limit"></label>`).join("")}<button class="btn main wide">Save</button></form>`, (d, close) => {
+    $("form", d).onsubmit = async (e) => { e.preventDefault(); const f = e.target.elements, r = await app.act(() => A.api("POST", "/seats", { seats: Object.fromEntries(S.courses.map((c, i) => [c, +f["s" + i].value || 0])) }), "Seats saved"); if (r) { S.seats = r.seats; close(); app.redraw(); } };
+  });
 }
 function where(el, S) {
   const places = came(S.leads);

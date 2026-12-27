@@ -6,6 +6,7 @@ import { sound } from "./sound.js";
 import { t, language, setLanguage, NAMES } from "./words.js";
 import { initials, tone } from "./insights.js";
 import { papersRow, openPapers } from "./mypapers.js";
+import qrcode from "./qrcode.mjs";
 const KEY = "educrm:me:" + A.office;
 const from = new URLSearchParams(location.search).get("from") || ""; // which poster, fair or website sent them here
 const me = () => ({ "x-portal": localStorage.getItem(KEY) || "" });
@@ -24,7 +25,7 @@ async function form(keep = {}) {
   $("#app").innerHTML = `<main class="enq"><section>${languages()}<b class="mark">${t("brand")}</b><h1>${t("title")}</h1><p>${t("sub")}</p>
     <form class="form" id="f"><label>${t("name")}<input name="name" required maxlength="60" autocomplete="name"></label><label>${t("phone")}<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="${t("digits")}"></label><label>${t("email")}<input name="email" type="email" autocomplete="email"></label>
     <div class="two"><label>${t("course")}<select name="course">${opt(p.courses)}</select></label><label>${t("lang")}<select name="lang">${opt(p.langs)}</select></label></div><label>${t("question")}<textarea name="question" rows="3" maxlength="500"></textarea></label>
-    <label class="tick"><input type="checkbox" name="consent" required><span>${t("consent")} <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></span></label><button class="btn dark wide">${t("send")}</button><p class="err" id="err" role="alert"></p>
+    <label class="tick"><input type="checkbox" name="consent" required><span>${t("consent")} <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></span></label><label class="tick"><input type="checkbox" name="minor"><span>${t("under18")}</span></label><button class="btn dark wide">${t("send")}</button><p class="err" id="err" role="alert"></p>
     <p class="fine">${t("demo")}</p></form></section></main>`;
   document.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => { const keep = Object.fromEntries(new FormData($("#f"))); setLanguage(b.dataset.l); form(keep); }));
   // What was typed survives a reload, on this computer only, until the form is sent.
@@ -37,7 +38,7 @@ async function form(keep = {}) {
   $("#f").onsubmit = async (e) => {
     e.preventDefault(); const b = $("#f .btn"), d = Object.fromEntries(new FormData(e.target)); b.disabled = true;
     try {
-      const r = await A.open("POST", "/enquire", { ...d, ...(from && { from }), consent: d.consent === "on" });
+      const r = await A.open("POST", "/enquire", { ...d, ...(from && { from }), consent: d.consent === "on", minor: d.minor === "on" });
       sessionStorage.removeItem("educrm:form"); await enter(r.portal);
     } catch (x) { b.disabled = false; $("#err").textContent = x.message; }
   };
@@ -57,6 +58,7 @@ async function enter(portal, papers) {
 async function desk(code) {
   let p; try { p = await A.open("POST", "/desk/open", { code }); } catch { if (localStorage.getItem(KEY)) return start(); $("#app").innerHTML = `<main class="enq"><section><b class="mark">${t("brand")}</b><h1>${t("deskOld")}</h1><p>${t("deskOld2")}</p></section></main>`; return; }
   setLanguage({ Hindi: "hi", Kannada: "kn" }[p.lang] || "en"); // the language they asked for at the desk
+  if (p.parent) return parents(code, p);
   // A private link from the college. It is used up only by a press, because some mail programs open every link to look at it.
   if (p.link) {
     const show = () => {
@@ -79,10 +81,22 @@ async function desk(code) {
   };
   draw();
 }
+// A mother, father or guardian, on their own phone: what the college asks for, in their language, and one press to agree.
+function parents(code, p) {
+  $("#app").innerHTML = `<main class="enq"><section>${languages()}<b class="mark">${t("brand")}</b><h1>${t("parHi", esc(p.name))}</h1><p>${t("parP", esc(p.name))}</p><ul class="parl"><li>${icon("lock")}${t("par1")}</li><li>${icon("shield")}${t("par2")}</li><li>${icon("close")}${t("par3")}</li></ul>
+    <form class="form" id="f"><label>${t("parName")}<input name="name" required minlength="3" maxlength="60" autocomplete="name"></label><div class="relf" role="radiogroup" aria-label="${t("parRel")}">${["mother", "father", "guardian"].map((r, i) => `<label><input type="radio" name="rel" value="${r}" required><span>${t(r)}</span></label>`).join("")}</div>
+    <label class="tick"><input type="checkbox" name="adult" required><span>${t("parAdult")} <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></span></label><button class="btn dark wide">${t("parGo")}</button><p class="err" id="err" role="alert"></p></form></section></main>`;
+  document.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => { setLanguage(b.dataset.l); parents(code, p); }));
+  $("#f").onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target.elements, b = $("#f .btn"); b.disabled = true;
+    try { await A.open("POST", "/desk/parent", { code, name: f.name.value, rel: f.rel.value, adult: f.adult.checked }); $("#app").innerHTML = `<main class="enq"><section><b class="mark">${t("brand")}</b><h1>${t("thanks")}</h1><p>${t("parDone", esc(p.name))}</p></section></main>`; }
+    catch (x) { b.disabled = false; $("#err").textContent = x.message; }
+  };
+}
 const languages = () => `<div class="langs" role="group" aria-label="Language">${Object.entries(NAMES).map(([k, n]) => `<button type="button" data-l="${k}" lang="${k}" aria-pressed="${k === language()}">${n}</button>`).join("")}</div>`;
 async function chat(s, papers) {
   let me1 = s, typing;
-  $("#app").innerHTML = `<main class="stu"><header><span class="av" id="face" aria-hidden="true"></span><div><h1 id="cn"></h1><span id="st" aria-live="polite"></span></div><button class="btn mini" id="mydata">${icon("lock")}${t("myData")}</button></header><p class="privacy">${icon("lock")}${t("private")}</p><ol class="way" id="way" aria-label="${t("way")}" hidden></ol><button type="button" class="paprow" id="paps" hidden></button><p class="offline" id="off" role="status" hidden>${t("offline")}</p><div class="log" id="log" aria-live="polite"></div>
+  $("#app").innerHTML = `<main class="stu"><header><span class="av" id="face" aria-hidden="true"></span><div><h1 id="cn"></h1><span id="st" aria-live="polite"></span></div><button class="btn mini" id="mydata">${icon("lock")}${t("myData")}</button></header><p class="privacy">${icon("lock")}${t("private")}</p><ol class="way" id="way" aria-label="${t("way")}" hidden></ol><button type="button" class="paprow need" id="par" hidden></button><button type="button" class="paprow" id="paps" hidden></button><p class="offline" id="off" role="status" hidden>${t("offline")}</p><div class="log" id="log" aria-live="polite"></div>
     <div class="quick">${["qFees", "qHostel", "qDate"].map((k) => `<button type="button" data-q="${k}">${t(k)}</button>`).join("")}<button type="button" id="visit">${t("qVisit")}</button></div>
     <form id="c"><button type="button" class="btn line" id="callme" title="${t("askCall")}" aria-label="${t("askCall")}">${icon("call")}</button><input id="t" maxlength="500" placeholder="${t("write")}" aria-label="${t("write")}" autocomplete="off"><button class="btn dark" aria-label="Send">${icon("send")}</button></form></main>`;
   const status = (typing) => { $("#st").textContent = me1.stopped ? t("noContact") : typing ? t("typing") : me1.online ? t("online") : t("soon"); $("#st").classList.toggle("dots", !!typing); $("#st").classList.toggle("on", !!me1.online && !me1.stopped); };
@@ -94,11 +108,17 @@ async function chat(s, papers) {
   let had = s.chat.length;
   const draw = (x) => {
     if (parent !== window && x.chat.slice(had).some((m) => m.dir === "out")) parent.postMessage({ educrm: "new" }, "*"); // the website puts a dot on its button
-    had = x.chat.length; me1 = x; way(x.step); const row = $("#paps"); row.hidden = !x.papers || x.stopped; if (x.papers) { row.innerHTML = papersRow(x.papers); row.classList.toggle("need", x.papers.some((p) => p.s === 0 || p.s === 3)); } setTimeout(tell); const by = x.counsellor || t("team"); $("#cn").textContent = by; $("#face").textContent = initials(by); $("#face").className = "av t" + tone(by); status();
+    had = x.chat.length; me1 = x; way(x.step); $("#par").hidden = x.parent !== 1 || x.stopped; $("#par").innerHTML = `${icon("people")}<span><b>${t("parRow")}</b><em>${t("parRow2")}</em></span>${icon("arrow")}`; const row = $("#paps"); row.hidden = !x.papers || x.stopped; if (x.papers) { row.innerHTML = papersRow(x.papers); row.classList.toggle("need", x.papers.some((p) => p.s === 0 || p.s === 3)); } setTimeout(tell); const by = x.counsellor || t("team"); $("#cn").textContent = by; $("#face").textContent = initials(by); $("#face").className = "av t" + tone(by); status();
     $("#log").innerHTML = `<p class="first">${t(x.counsellor ? "hello" : "helloTeam", esc(x.name.split(" ")[0]), esc(x.course), esc(x.counsellor))}</p>` + x.chat.map((m, i) => `<p class="b ${m.dir}">${esc(m.text)}<i>${clock(m.ts)}${m.dir === "in" && i === x.chat.length - 1 ? ` · ${t("sent")} ✓` : ""}</i></p>`).join("") + (x.stopped ? `<p class="first stopped">${t("stopped")}</p>` : "");
     $("#log").scrollTop = 1e9;
   };
   draw(s);
+  $("#par").onclick = async () => {
+    try {
+      const { code } = await A.open("POST", "/me/parent", {}, me()), url = `${location.origin}/e/${A.office}#d=${code}`, q = qrcode(0, "M"); q.addData(url); q.make();
+      modal(`<h2>${t("parTitle")}</h2><p>${t("parHow")}</p><div class="qr">${q.createSvgTag({ cellSize: 4, margin: 8, scalable: true })}</div><button class="btn dark wide" id="shr">${t("parSend")}</button>`, (d) => { d.querySelector("#shr").onclick = async (e) => { try { if (navigator.share) await navigator.share({ title: t("parTitle"), url }); else { await navigator.clipboard.writeText(url); e.target.textContent = t("copied"); } } catch {} }; });
+    } catch (e) { e.status === 404 ? gone() : toast(e.message, "bad"); }
+  };
   const papersNow = () => openPapers(me1.papers, me, async () => { await load(); return me1.papers; }); $("#paps").onclick = papersNow; if (papers && s.papers) papersNow();
   const load = async () => { try { draw(await A.open("GET", "/me", null, me())); } catch (e) { if (e.status === 404) gone(); } };
   const post = async (data) => { try { await A.open("POST", "/me/chat", data, me()); if (me1.stopped) load(); return true; } catch (x) { x.status === 404 ? gone() : toast(x.message, "bad"); } };

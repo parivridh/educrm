@@ -58,7 +58,7 @@ export async function start(onLeave) {
   S = null; greeted = false; tab = "";
   try { S = await A.api("GET", "/state"); }
   catch (e) { if (e.gate === "locked") return lockScreen(e.message); throw e; }
-  tab = MENU[S.me.role][0]; frame(); guard(); seals(); connect();
+  const at = kept(); tab = MENU[S.me.role].includes(at) ? at : MENU[S.me.role][0]; frame(); guard(); seals(); connect();
 }
 // While locked, a ticket is refused, so a line that opens again means the manager has unlocked us.
 function connect() {
@@ -90,6 +90,7 @@ const merge = (l) => { const i = S.leads.findIndex((x) => x.id === l.id); if (i 
 const ON = {
   state(m) { const was = lead(inbox.current())?.touched; S = m.s; secure.rewind(); seals(); soon(); inbox.heard(m, greeted ? NaN : was); greeted = true; },
   lead(m) { const old = lead(m.lead.id); merge(m.lead); channels.heard(m); soon(); inbox.heard(m, old); },
+  seats(m) { S.seats = m.seats; soon(); },
   refused(m) { channels.heard(m); if (tab === "channels") soon(); },
   seen(m) { inbox.heard(m); },
   leads(m) { const map = new Map(S.leads.map((l) => [l.id, l])); for (const l of m.leads) map.set(l.id, l); S.leads = [...map.values()]; soon(); inbox.heard(m); },
@@ -145,8 +146,10 @@ function go(to, how = {}) {
   if (to === "reports" && how.part) reportOn(how.part);
   if (to === "security" && how.part) secure.open(how.part, how.lead);
   if (to === "channels") channels.open(how.part || "live");
-  tab = to; view();
+  tab = to; view(); try { sessionStorage.setItem(PLACE(), to); } catch {}
 }
+// After a reload everybody is back on the page they were on, in this browser tab only.
+const PLACE = () => `educrm:at:${A.office}:${S.me.id}`, kept = () => { try { return sessionStorage.getItem(PLACE()); } catch { return ""; } };
 function title(name, sub) { const t = $("#ttl"), s = $("#sub"); if (t && t.textContent !== name) t.textContent = name; if (s && s.textContent !== sub) s.textContent = s.title = sub; }
 function view() {
   inbox.tall(false); const v = $("#view"); $$("[data-tab]").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
@@ -174,7 +177,9 @@ function sure(name, text, yes, fn, done) { modal(`<h2>${name}</h2><p>${text}</p>
 function moveTo(id, stage, reason) {
   if (lead(id)?.stage === stage) return;
   if (stage === S.stages.at(-1)) confetti();
-  stage === S.lost && !reason ? why(id) : act(() => A.api("POST", `/lead/${id}/stage`, { stage, reason }));
+  if (stage === S.lost && !reason) return why(id);
+  const name = lead(id).name.split(" ")[0];
+  act(() => A.api("POST", `/lead/${id}/stage`, { stage, reason })).then((r) => r && toast(stage === S.lost ? `${name} is not joining` : `${name} is now in ${stage}`, "good", ["Undo", () => act(() => A.api("POST", `/lead/${id}/back`, {}))]));
 }
 function why(id) {
   modal(`<h2>Why is ${esc(lead(id).name.split(" ")[0])} not joining?</h2><p>They leave your list. If they write again, they come straight back.</p><div class="stack">${S.reasons.map((r) => `<button class="btn line wide" data-why="${esc(r)}">${esc(r)}</button>`).join("")}</div>`, (d, close) => $$("[data-why]", d).forEach((b) => (b.onclick = () => { close(); moveTo(id, S.lost, b.dataset.why); })));

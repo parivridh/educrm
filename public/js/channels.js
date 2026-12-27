@@ -10,8 +10,8 @@ import { TEMPLATES, PRICE, PLACES, REPLIES } from "./templates.js";
 import * as A from "./api.js";
 import qrcode from "./qrcode.mjs";
 
-let part = "live", data = null, asking = false, busy = false, steps = "", place = "fair", app;
-export const forget = () => { part = "live"; data = null; steps = ""; };
+let part = "live", data = null, asking = false, busy = false, steps = "", place = "fair", tried = null, app;
+export const forget = () => { part = "live"; data = null; steps = ""; tried = null; };
 export const open = (p) => (part = p);
 export const code = (text) => { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); };
 const page = (path) => `${location.origin}/${path}/${A.office}`, wait = (ms) => new Promise((ok) => setTimeout(ok, calm ? 0 : ms));
@@ -43,7 +43,7 @@ async function fetchAll() {
 }
 
 export function drawChannels(host, S, tools, first) {
-  app = tools; const boss = ["lead", "manager"].includes(S.me.role), parts = [["live", "Live"], ["website", "Website and posters"], ["messages", "Automatic messages"]];
+  app = tools; const boss = ["lead", "manager"].includes(S.me.role), parts = [["live", "Live"], ["website", "Website and posters"], ["messages", "Works by itself"]];
   if (first && !asking) fetchAll();
   if (!boss) part = "live";
   if ($(".cn", host)?.dataset.part !== part) { host.innerHTML = `<div class="cn" data-part="${part}">${boss ? `<nav class="lt" aria-label="Channels">${parts.map(([k, n]) => `<button data-part="${k}" aria-current="${k === part ? "page" : "false"}">${n}</button>`).join("")}</nav>` : ""}<div class="cn-in"></div></div>`; first = true; }
@@ -154,12 +154,38 @@ function website(el, S, first) {
 }
 
 // ---------- what goes out without a person ----------
+function rules(el) {
+  const time = (k) => $(`[data-after=${k}]`, el);
+  const save = async () => {
+    const want = Object.fromEntries(RULES.map(([k]) => [k, { on: $(`[data-rule=${k}]`, el).checked, ...(time(k) && { after: +time(k).value }) }])), r = await app.act(() => A.api("POST", "/rules", want), "Saved");
+    if (r) data.rules = r.rules;
+  };
+  $$("[data-rule],[data-after]", el).forEach((x) => (x.onchange = save));
+  // The demo does not wait for the clock: the same rule works on one sample student right away.
+  $$("[data-tryrule]", el).forEach((b) => (b.onclick = async () => {
+    const k = b.dataset.tryrule; b.disabled = true; const r = await app.act(() => A.api("POST", "/rules/try", { rule: k })); b.disabled = false; if (!r) return;
+    sound("tick");
+    const said = k === "first" ? `<b>${esc(r.name)}</b> moved from ${esc(r.from)} to ${esc(r.to)}.` : `<b>${esc(r.name)}</b> got ${k === "visit" ? "a visit reminder" : "a friendly word"} by ${CH[r.by]}${S0().real[r.by] ? "" : ", simulated"}.`;
+    tried = { k, id: r.id, html: `<p class="ru-did" role="status">${icon("check")}<span>${said}</span><button type="button" class="btn line">Open the conversation</button></p>` }; app.redraw();
+  }));
+  if (tried) { $(`[data-rule=${tried.k}]`, el).closest(".rule").insertAdjacentHTML("afterend", tried.html); $(".ru-did button", el).onclick = () => app.pick(tried.id); }
+}
+const S0 = () => app.S;
+const RULES = [
+  ["first", "Pass on a student nobody answers", "A new enquiry goes to another counsellor who is at their desk.", [15, 30, 60, 120], (n) => (n < 60 ? `after ${n} minutes` : `after ${n / 60} hour${n > 60 ? "s" : ""}`)],
+  ["chase", "Write to a student who went quiet", "Once, by day only. By email when they gave one, which is free. Otherwise by WhatsApp, ₹0.86.", [2, 3, 5, 7], (n) => `after ${n} days`],
+  ["visit", "Remind them of a campus visit", "At six the evening before. By email or WhatsApp, ₹0.12."],
+];
 function messages(el, S, first) {
-  const on = data?.auto;
-  el.innerHTML = `<section class="bx"><header><h2>When nobody is at the desk</h2><label class="cn-on"><input type="checkbox" class="switch" id="auto" ${on ? "checked" : ""} ${data ? "" : "disabled"}><span>${on ? "On" : "Off"}</span></label></header>
+  const on = data?.auto, R = data?.rules || {}, did = data?.did || {}, count = { first: did.moved, chase: did.asked, visit: did.visited };
+  const row = ([k, title, text, list, say]) => `<div class="rule"><span><b>${title}</b><em>${text}${count[k] ? ` <i>Done ${count[k] === 1 ? "once" : `${count[k]} times`}.</i>` : ""}</em></span>${S.demo ? `<button type="button" class="btn line" data-tryrule="${k}">Try it</button>` : ""}
+    ${list ? `<select data-after="${k}" aria-label="When: ${title}">${list.map((n) => `<option value="${n}" ${n === R[k]?.after ? "selected" : ""}>${say(n)}</option>`).join("")}</select>` : ""}<input type="checkbox" class="switch" data-rule="${k}" aria-label="${title}" ${R[k]?.on ? "checked" : ""} ${data ? "" : "disabled"}></div>`;
+  el.innerHTML = `<section class="bx wide" id="ru"><header><h2>Rules</h2><span>Whatever they do is on the student’s timeline and in the activity log</span></header>${RULES.map(row).join("")}</section>
+    <section class="bx"><header><h2>When nobody is at the desk</h2><label class="cn-on"><input type="checkbox" class="switch" id="auto" ${on ? "checked" : ""} ${data ? "" : "disabled"}><span>${on ? "On" : "Off"}</span></label></header>
       <blockquote>${esc(REPLIES.closed.en)}</blockquote><p class="fine">In English, Hindi or Kannada, whichever the student chose. Once in 12 hours, and they still wait first in line for a person.</p></section>
     <section class="bx"><header><h2>Words that stop everything</h2></header><dl class="cn-words"><dt>STOP</dt><dd>also बंद करो and ನಿಲ್ಲಿಸಿ</dd><dd>Nobody can write to them or call them again</dd><dt>START</dt><dd>also शुरू करो and ಪ್ರಾರಂಭಿಸಿ</dd><dd>They hear from you again</dd></dl><p class="fine">On every channel. Both are written in the activity log.</p></section>
     <section class="bx wide"><header><h2>Ready WhatsApp messages</h2><span>WhatsApp allows only these when a student has not written for 24 hours</span></header><table class="cn-tpl"><tbody>${TEMPLATES.map((t) => `<tr><td><b>${t.name}</b></td><td>${esc(t.text).replace(/\{(\w+)\}/g, (_, k) => `<mark>${{ name: "name", who: "counsellor", course: "course" }[k]}</mark>`)}</td><td class="num">₹${PRICE[t.kind].toFixed(2)}</td></tr>`).join("")}</tbody></table></section>`;
+  rules(el);
   $("#auto", el).onchange = async (e) => { const want = e.target.checked, r = await app.act(() => A.api("POST", "/auto", { on: want }), want ? "Students now get an answer at night" : "Switched off"); if (r) data.auto = r.auto; messages(el, S); };
   if (first) enter($$(":scope>*", el), { y: 8, step: 40 });
 }

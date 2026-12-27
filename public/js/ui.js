@@ -48,11 +48,11 @@ export const clock = (ts) => new Date(ts).toLocaleTimeString("en-IN", { hour: "n
 export const clockS = (ts) => new Date(ts).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" });
 export const day = (ts) => { const d = new Date(ts), t = new Date(); const y = new Date(t); y.setDate(t.getDate() - 1); return d.toDateString() === t.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }); };
 
-export function toast(text, kind = "") {
+export function toast(text, kind = "", act) {
   const el = document.createElement("div");
-  el.className = "toast " + kind; el.textContent = text;
+  el.className = "toast " + kind; el.textContent = text; if (act) { const b = document.createElement("button"); b.textContent = act[0]; b.onclick = () => { el.remove(); act[1](); }; el.append(b); }
   $("#toasts").append(el);
-  const stay = kind ? 4200 : 2200; setTimeout(() => el.classList.add("out"), stay); setTimeout(() => el.remove(), stay + 400);
+  const stay = act ? 8000 : kind ? 4200 : 2200; setTimeout(() => el.classList.add("out"), stay); setTimeout(() => el.remove(), stay + 400);
 }
 export function modal(html, onReady) {
   const d = document.createElement("dialog");
