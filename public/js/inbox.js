@@ -6,6 +6,7 @@ import { startCall } from "./call.js";
 import { gist } from "./brief.js";
 import * as A from "./api.js";
 import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, SAVED, fill, readyFor, nextUp, twinOf, pair } from "./insights.js";
+import { papersBox, bindPapers, view, kindOf } from "./paperdesk.js";
 import { TEMPLATES, PRICE, PLACES, template, suited } from "./templates.js";
 import { times, pickTime, picking } from "./when.js";
 import { minds, parents } from "./minds.js";
@@ -60,7 +61,7 @@ export function drawInbox(host, isFirst) {
   paint(isFirst);
 }
 // Who is waiting, on which channel, and for a lead or a manager also for whom. What was said is sent only to the student's own counsellor.
-const WAY = { whatsapp: "Wrote on WhatsApp", sms: "Sent an SMS", email: "Sent an email", chat: "Wrote in the web chat", form: "Filled in the enquiry form", walkin: "Came to the office", call: "Tried to call", video: "Tried to video call" };
+const WAY = { whatsapp: "Wrote on WhatsApp", sms: "Sent an SMS", email: "Sent an email", chat: "Wrote in the web chat", form: "Filled in the enquiry form", walkin: "Came to the office", call: "Tried to call", video: "Tried to video call", file: "Sent documents to check" };
 const row = (l) => {
   const said = l.wait ? l.ask || WAY[l.wch] || "Waiting for an answer" : l.stop ? "Asked for no contact" : l.due && !over(l) ? `Follow-up ${until(l.due).replace(" late", " overdue")}` : l.lost || (l.stage === "Enrolled" ? "Enrolled" : "Nothing planned"), late = !l.wait && isLate(l) && !over(l);
   const pic = l.wait ? l.wch : l.stop || over(l) ? "" : l.due ? "clock" : "", who = app.S.me.role === "counsellor" ? "" : app.staffName(l.owner).split(" ")[0];
@@ -193,7 +194,7 @@ function letters() {
   el.textContent = !v || v.startsWith("/") ? "" : channel === "sms" ? `${v.length} letters, ${smsParts(v)} SMS` : v.length > 700 ? `${v.length} of 1000` : "";
 }
 function suggestions() {
-  const l = lead(), last = l?.wait && [...thread].reverse().find((e) => e.dir === "in");
+  const l = lead(), last = l?.wait && l.wch !== "file" && [...thread].reverse().find((e) => e.dir === "in");
   const hit = last ? ready(last.text, l) : [];
   return last && !hit.length && !thread.some((e) => e.dir === "out") ? [hello(l)] : hit.slice(0, 2);
 }
@@ -258,9 +259,9 @@ function typing(yes) {
 const TICKS = { 2: ["checks", "Delivered"], 3: ["checks", "Read"], [-1]: ["alert", "Not delivered"] };
 const tick = (e) => { if (e.dir !== "out" || e.ch === "note" || CALLS.includes(e.ch)) return ""; const [pic, says] = TICKS[e.st] || ["check", "Sent"]; return `<i class="tk" data-tick="${e.id}" data-st="${e.st || 0}" title="${says}" role="img" aria-label="${says}">${icon(pic)}${e.st === -1 ? says : ""}</i>`; };
 const ticks = () => $$("[data-tick]").forEach((x) => { const e = thread.find((y) => y.id === +x.dataset.tick); if (e && String(e.st || 0) !== x.dataset.st) x.outerHTML = tick(e); });
-const CALLS = ["call", "video", "walkin"], kind = (ch) => (["call", "video"].includes(ch) ? "call" : ch === "form" ? "chat" : ch);
+const CALLS = ["call", "video", "walkin", "file"], kind = (ch) => (["call", "video"].includes(ch) ? "call" : ch === "form" ? "chat" : ch);
 // Everything a student ever sent is on one timeline. These chips narrow it to one channel, and the glass looks for a word.
-const KINDS = [["whatsapp", "WhatsApp"], ["sms", "SMS"], ["email", "Email"], ["chat", "Website"], ["call", "Calls"], ["walkin", "Visits"], ["note", "Notes"]];
+const KINDS = [["whatsapp", "WhatsApp"], ["sms", "SMS"], ["email", "Email"], ["chat", "Website"], ["call", "Calls"], ["walkin", "Visits"], ["file", "Documents"], ["note", "Notes"]];
 function drawKinds() {
   const el = $("#kinds"); if (!el) return;
   const has = KINDS.map(([k, n]) => [k, n, thread.filter((e) => e.ch !== "system" && kind(e.ch) === k).length]).filter(([, , n]) => n), k = JSON.stringify([has, only, seeking, open]); if (el.dataset.k === k) return;
@@ -282,10 +283,11 @@ function drawEvents() {
     if (day(e.ts) !== d) html += `<h3>${(d = day(e.ts))}</h3>`;
     const by = esc(e.dir === "in" ? e.who.split(" ")[0] : e.who), sim = e.sim ? ", simulated" : "", foot = `${CH[e.ch]} · ${by} · ${clock(e.ts)}${e.sim ? " · simulated" : ""}`, pin = e.ch === "note" ? `<button type="button" data-pin="${l.pin === e.id ? 0 : e.id}">${l.pin === e.id ? "Unpin" : "Pin to top"}</button>` : "";
     html += e.dir === "sys" && e.ch === "system" ? `<p class="ib-sys">${esc(e.text)} · ${by} · ${clock(e.ts)}</p>`
-      : CALLS.includes(e.ch) ? `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-fact" title="${foot}">${icon(e.ch)}<p>${esc(e.text)}</p><footer>${by}, ${clock(e.ts)}${sim}</footer></article>`
+      : CALLS.includes(e.ch) ? `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-fact" title="${foot}">${icon(e.ch)}<p>${esc(e.text)}</p><footer>${e.ch === "file" ? "sent by " : ""}${by}, ${clock(e.ts)}${sim}</footer>${e.ch === "file" ? `<button type="button" class="link" data-look="${kindOf(e.text)}">View</button>` : ""}</article>`
       : `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-ev ${e.ch === "note" ? "note" : e.dir} ${last ? "last" : ""}">${last ? avatar(e.dir === "in" ? l.name : e.who) : ""}<div class="bub"><p>${esc(e.text)}</p><footer title="${foot}">${e.ch === "note" ? `Note by ${by}` : CH[e.ch]}, ${clock(e.ts)}${sim}${tick(e)}${pin}</footer></div>${e === asks ? `<b class="late1">${/now/i.test(waited(l.wait)) ? "Waiting for a reply" : `No reply for ${waited(l.wait).toLowerCase()}`}</b>` : ""}</article>`;
   }
   el.innerHTML = html || `<p class="none">${find ? "Nobody wrote that here." : "Nothing of this kind yet."}</p>`;
+  $$("[data-look]", el).forEach((b) => (b.onclick = () => view(l, b.dataset.look, app)));
   drawBrief(); drawSuggest(); drawNotices(); hint(); el.scrollTop = el.scrollHeight;
   const news = $$("[data-ev]", el).filter((x) => !seen.has(x.dataset.ev));
   enter(news.slice(-6), { y: 12, step: 35 });
@@ -339,14 +341,15 @@ function drawSide() {
   const el = $("#side"), l = open && lead(), S = app.S, boss = S.me.role === "manager"; if (!el || !l) return;
   if ((el.contains(document.activeElement) && document.activeElement.matches("select,input")) || (el.dataset.of === l.id && picking(el))) return; // do not redraw under their hands
   el.dataset.of = l.id;
-  const h = score(l, S.stages), asked = topics(thread.filter((e) => e.dir === "in").map((e) => e.text).join(" "));
+  const h = score(l, S.stages), asked = topics(thread.filter((e) => e.dir === "in" && e.ch !== "file").map((e) => e.text).join(" "));
   el.innerHTML = `<section><h3>Next follow-up</h3>${l.stop ? `<p>None. They asked for no contact.</p>` : `<p class="lead1 ${isLate(l) ? "bad" : ""}">${l.due ? `${day(l.due) === "Today" ? "Today" : new Date(l.due).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, ${clock(l.due)}` : "Not planned"}</p>${times()}${over(l) ? "" : `<button class="btn line" id="visit">${icon("walkin")}Book a campus visit</button>`}`}</section>
+    ${l.stage === S.lost ? "" : papersBox(l)}
     <section><h3>Student</h3><dl><dt>Course</dt><dd>${esc(l.course)}</dd><dt>Language</dt><dd>${esc(l.lang)}</dd>${l.city ? `<dt>City</dt><dd>${esc(l.city)}</dd>` : ""}<dt>Came by</dt><dd>${esc(cameBy(l.source))}${l.via ? `<small>${esc(PLACES[l.via])}</small>` : ""}</dd>${asked.length ? `<dt>Asked about</dt><dd>${esc(asked.join(", "))}</dd>` : ""}
       ${["Applied", "Enrolled"].includes(l.stage) ? `<dt>Fee</dt><dd>${l.fee ? `Received ${day(l.fee).toLowerCase()}` : "Not received yet"}</dd>` : ""}<dt>Counsellor</dt><dd>${S.me.role === "counsellor" ? esc(app.staffName(l.owner)) : `<select id="own" aria-label="Counsellor">${S.staff.filter((s) => s.role === "counsellor").map((s) => `<option value="${s.id}" ${s.id === l.owner ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>`}<small>${esc(l.why)}</small></dd>
       <dt>Agreed to contact</dt><dd>${l.stop ? `<span class="bad">Withdrawn on ${date(l.stop)}</span>` : l.consent?.when ? `${date(l.consent.when)}<small>${esc(l.consent.how)}</small>` : "Not recorded"}</dd></dl><button class="btn line" id="edit">Edit details</button></section>
     ${over(l) ? "" : `<section><h3>Chance of joining</h3><p class="lead1"><span class="heat1 ${h.label.toLowerCase()}">${h.label}</span>${h.points} out of 100</p><ul class="why1">${h.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>`}
     <section><h3>More</h3><div class="links">${over(l) ? "" : `<button id="nojoin">Mark as not joining</button>`}<button id="past">See every change</button>${boss ? `<button id="looked">See who opened this student</button>` : ""}${l.stop ? "" : `<button id="nocall">They asked for no contact</button>`}${boss ? `<button id="wipe" class="bad">Erase this student</button>` : ""}</div></section>`;
-  pickTime(el, (t) => { el.dataset.of = ""; setDue(l, t); });
+  pickTime(el, (t) => { el.dataset.of = ""; setDue(l, t); }); bindPapers(el, l, app, channelFor(l));
   const on = (id, fn) => { const b = $("#" + id, el); if (b) b.onclick = fn; };
   on("visit", () => { const via = channelFor(l) === "note" ? "whatsapp" : channelFor(l); visit(first(l), via, async (text, at) => { await deliver(l, via, text); await setDue(l, at, "Visit booked"); }); });
   on("looked", () => app.go("security", { part: "log", lead: l.id })); on("edit", () => edit(l)); on("nojoin", () => app.moveTo(l.id, S.lost));

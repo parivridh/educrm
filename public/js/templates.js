@@ -2,7 +2,7 @@
 // business send only a wording it has approved before. The server fills in the name, so nothing else can be slipped into one.
 export const TEMPLATES = [
   { id: "answer", name: "Your answer is ready", kind: "utility", text: "Hello {name}, this is {who} from the admissions office. We have the answer to your question about {course}. Reply here and I will send it to you." },
-  { id: "documents", name: "Documents needed", kind: "utility", text: "Hello {name}, your {course} application is waiting for your marksheets and an ID proof. Reply here if you need help with them. {who}, Admissions" },
+  { id: "documents", name: "Documents needed", kind: "utility", text: "Hello {name}, your {course} application is waiting for your mark sheets and ID proof. Send them safely from your phone on your private page: {link} {who}, Admissions" },
   { id: "visit", name: "Visit reminder", kind: "utility", text: "Hello {name}, this is a reminder of your campus visit. Reply YES to confirm, or tell us a better day. {who}, Admissions" },
   { id: "hello", name: "Still interested?", kind: "marketing", text: "Hello {name}, are you still thinking about {course}? Ask me anything here, or reply STOP and we will not write again. {who}, Admissions" },
 ];
@@ -12,11 +12,11 @@ export const PRICE = { utility: 0.115, marketing: 0.8631 };
 // The one to offer first: papers for someone who has applied, an answer for someone who asked, otherwise a friendly word.
 export const suited = (l) => TEMPLATES.find((t) => t.id === (l.stage === "Applied" ? "documents" : l.wait || l.stage === "New" ? "answer" : "hello"));
 
-const words = (l, who) => ({ name: l.name.split(" ")[0], course: !l.course || l.course === "Not decided" ? "your course" : l.course, who });
+const words = (l, who, link = "(their private link)") => ({ link, name: l.name.split(" ")[0], course: !l.course || l.course === "Not decided" ? "your course" : l.course, who });
 const BLANK = /\{(\w+)\}/g;
-export const template = (id, l, who) => { const t = TEMPLATES.find((x) => x.id === id), w = words(l, who); return t ? t.text.replace(BLANK, (_, k) => w[k]) : ""; };
+export const template = (id, l, who, link) => { const t = TEMPLATES.find((x) => x.id === id), w = words(l, who, link); return t ? t.text.replace(BLANK, (_, k) => w[k]) : ""; };
 // The same blanks in the order WhatsApp expects them.
-export const blanks = (id, l, who) => { const t = TEMPLATES.find((x) => x.id === id), w = words(l, who); return [...t.text.matchAll(BLANK)].map((m) => w[m[1]]); };
+export const blanks = (id, l, who, link) => { const t = TEMPLATES.find((x) => x.id === id), w = words(l, who, link); return [...t.text.matchAll(BLANK)].map((m) => w[m[1]]); };
 
 // Where a printed code or a link was put up. It travels in the address as ?from=fair, and only these words are accepted.
 export const PLACES = { poster: "Poster", fair: "Education fair", school: "School visit", paper: "Newspaper", social: "Instagram", friend: "Friend or alumni", site: "College website" };

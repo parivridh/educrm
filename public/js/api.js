@@ -32,6 +32,8 @@ async function call(method, path, body, headers = {}, id = office) {
   if (!r.ok) throw new ApiError(r.status, data);
   return data;
 }
+// A student's own photo of a document. It is sent as it is, not as words.
+export const photo = (path, blob, headers) => call("POST", path, blob, { ...headers, "content-type": "image/jpeg" });
 export const open = (method, path, data, headers) => call(method, path, data && JSON.stringify(data), headers);
 
 const label = () => {

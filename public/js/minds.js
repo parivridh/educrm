@@ -8,7 +8,7 @@ export const listed = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join
 const TALK = ["call", "video"], talked = (e) => TALK.includes(e.ch) && !/not answered|no answer|not pick|missed/i.test(e.text);
 // Coming to the front desk is not a question about visiting.
 const asks = (e) => about(e.ch === "walkin" ? String(e.text).replace(/^visited the front desk/i, "") : e.text);
-const theirs = (e) => e.dir === "in" && !TALK.includes(e.ch), ours = (e) => e.dir === "out" && !TALK.includes(e.ch) && e.who !== "EduCRM"; // an automatic reply answers nothing
+const theirs = (e) => e.dir === "in" && e.ch !== "file" && !TALK.includes(e.ch), ours = (e) => e.dir === "out" && !TALK.includes(e.ch) && e.who !== "EduCRM"; // an automatic reply answers nothing
 
 // Each worry once, oldest first. It is answered when somebody writes about that same thing, or talks to them, after they last asked.
 export function minds(thread) {

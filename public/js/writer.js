@@ -65,7 +65,7 @@ export function writer(app, l, { box, bar, button, send, channel }) {
 }
 
 // ---------- approve them one after another ----------
-export const canWrite = (l) => !!l.wait && !l.stop && !l.guest && !["call", "video"].includes(l.wch) && !!(l.phone || l.email || l.chat);
+export const canWrite = (l) => !!l.wait && !l.stop && !l.guest && !["call", "video", "file"].includes(l.wch) && !!(l.phone || l.email || l.chat);
 export function approve(app, list, channelFor) {
   list = list.filter(canWrite); if (!list.length) return toast("Nobody is waiting for a written reply.");
   const drafts = new Map(), get = (i) => list[i] && (drafts.get(i) || drafts.set(i, write(app, list[i])).get(i));

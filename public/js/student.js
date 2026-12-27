@@ -5,6 +5,7 @@ import { peer, camera, voice, wave } from "./call.js";
 import { sound } from "./sound.js";
 import { t, language, setLanguage, NAMES } from "./words.js";
 import { initials, tone } from "./insights.js";
+import { papersRow, openPapers } from "./mypapers.js";
 const KEY = "educrm:me:" + A.office;
 const from = new URLSearchParams(location.search).get("from") || ""; // which poster, fair or website sent them here
 const me = () => ({ "x-portal": localStorage.getItem(KEY) || "" });
@@ -47,15 +48,24 @@ function digitsLeft(num) {
   const check = () => { const n = num.value.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "").length; left.textContent = !n ? "" : n < 10 ? t("more", 10 - n) : n === 10 ? t("good") : ""; left.classList.toggle("ok", n === 10); };
   num.addEventListener("input", check); return check;
 }
-async function enter(portal) {
+async function enter(portal, papers) {
   localStorage.setItem(KEY, portal);
-  try { await chat(await A.open("GET", "/me", null, me())); }
+  try { await chat(await A.open("GET", "/me", null, me()), papers); }
   catch { localStorage.removeItem(KEY); $("#app").innerHTML = `<main class="enq"><section><h1>${t("thanks")}</h1><p>${t("thanks2")}</p></section></main>`; }
 }
 // Someone at the front desk scanned the code on the counsellor’s screen. Their number goes from this phone straight to the server.
 async function desk(code) {
-  let p; try { p = await A.open("POST", "/desk/open", { code }); } catch { $("#app").innerHTML = `<main class="enq"><section><b class="mark">${t("brand")}</b><h1>${t("deskOld")}</h1><p>${t("deskOld2")}</p></section></main>`; return; }
+  let p; try { p = await A.open("POST", "/desk/open", { code }); } catch { if (localStorage.getItem(KEY)) return start(); $("#app").innerHTML = `<main class="enq"><section><b class="mark">${t("brand")}</b><h1>${t("deskOld")}</h1><p>${t("deskOld2")}</p></section></main>`; return; }
   setLanguage({ Hindi: "hi", Kannada: "kn" }[p.lang] || "en"); // the language they asked for at the desk
+  // A private link from the college. It is used up only by a press, because some mail programs open every link to look at it.
+  if (p.link) {
+    const show = () => {
+      $("#app").innerHTML = `<main class="enq"><section>${languages()}<b class="mark">${t("brand")}</b><h1>${t("linkHi", esc(p.name))}</h1><p class="lockp">${icon("lock")}<span>${t("linkP")}</span></p><button class="btn dark wide" id="openme">${t("linkGo")}</button><p class="err" id="err" role="alert"></p></section></main>`;
+      document.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => { setLanguage(b.dataset.l); show(); }));
+      $("#openme").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { await enter((await A.open("POST", "/desk/enter", { code }, me())).portal, true); } catch (x) { b.disabled = false; $("#err").textContent = x.message; } };
+    };
+    return show();
+  }
   const draw = (keep = {}) => {
     $("#app").innerHTML = `<main class="enq"><section>${languages()}<b class="mark">${t("brand")}</b><h1>${t("deskHi", esc(p.name))}</h1><p class="lockp">${icon("lock")}<span>${t("deskP")}</span></p>
       <form class="form" id="f"><label>${t("phone")}<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="${t("digits")}"></label><label>${t("email")}<input name="email" type="email" autocomplete="email"></label><label class="tick"><input type="checkbox" name="consent" required><span>${t("consent")}</span></label><button class="btn dark wide">${t("deskGo")}</button><p class="err" id="err" role="alert"></p><p class="fine">${t("demo")}</p></form></section></main>`;
@@ -70,9 +80,9 @@ async function desk(code) {
   draw();
 }
 const languages = () => `<div class="langs" role="group" aria-label="Language">${Object.entries(NAMES).map(([k, n]) => `<button type="button" data-l="${k}" lang="${k}" aria-pressed="${k === language()}">${n}</button>`).join("")}</div>`;
-async function chat(s) {
+async function chat(s, papers) {
   let me1 = s, typing;
-  $("#app").innerHTML = `<main class="stu"><header><span class="av" id="face" aria-hidden="true"></span><div><h1 id="cn"></h1><span id="st" aria-live="polite"></span></div><button class="btn mini" id="mydata">${icon("lock")}${t("myData")}</button></header><p class="privacy">${icon("lock")}${t("private")}</p><ol class="way" id="way" aria-label="${t("way")}" hidden></ol><p class="offline" id="off" role="status" hidden>${t("offline")}</p><div class="log" id="log" aria-live="polite"></div>
+  $("#app").innerHTML = `<main class="stu"><header><span class="av" id="face" aria-hidden="true"></span><div><h1 id="cn"></h1><span id="st" aria-live="polite"></span></div><button class="btn mini" id="mydata">${icon("lock")}${t("myData")}</button></header><p class="privacy">${icon("lock")}${t("private")}</p><ol class="way" id="way" aria-label="${t("way")}" hidden></ol><button type="button" class="paprow" id="paps" hidden></button><p class="offline" id="off" role="status" hidden>${t("offline")}</p><div class="log" id="log" aria-live="polite"></div>
     <div class="quick">${["qFees", "qHostel", "qDate"].map((k) => `<button type="button" data-q="${k}">${t(k)}</button>`).join("")}<button type="button" id="visit">${t("qVisit")}</button></div>
     <form id="c"><button type="button" class="btn line" id="callme" title="${t("askCall")}" aria-label="${t("askCall")}">${icon("call")}</button><input id="t" maxlength="500" placeholder="${t("write")}" aria-label="${t("write")}" autocomplete="off"><button class="btn dark" aria-label="Send">${icon("send")}</button></form></main>`;
   const status = (typing) => { $("#st").textContent = me1.stopped ? t("noContact") : typing ? t("typing") : me1.online ? t("online") : t("soon"); $("#st").classList.toggle("dots", !!typing); $("#st").classList.toggle("on", !!me1.online && !me1.stopped); };
@@ -84,11 +94,12 @@ async function chat(s) {
   let had = s.chat.length;
   const draw = (x) => {
     if (parent !== window && x.chat.slice(had).some((m) => m.dir === "out")) parent.postMessage({ educrm: "new" }, "*"); // the website puts a dot on its button
-    had = x.chat.length; me1 = x; way(x.step); setTimeout(tell); const by = x.counsellor || t("team"); $("#cn").textContent = by; $("#face").textContent = initials(by); $("#face").className = "av t" + tone(by); status();
+    had = x.chat.length; me1 = x; way(x.step); const row = $("#paps"); row.hidden = !x.papers || x.stopped; if (x.papers) { row.innerHTML = papersRow(x.papers); row.classList.toggle("need", x.papers.some((p) => p.s === 0 || p.s === 3)); } setTimeout(tell); const by = x.counsellor || t("team"); $("#cn").textContent = by; $("#face").textContent = initials(by); $("#face").className = "av t" + tone(by); status();
     $("#log").innerHTML = `<p class="first">${t(x.counsellor ? "hello" : "helloTeam", esc(x.name.split(" ")[0]), esc(x.course), esc(x.counsellor))}</p>` + x.chat.map((m, i) => `<p class="b ${m.dir}">${esc(m.text)}<i>${clock(m.ts)}${m.dir === "in" && i === x.chat.length - 1 ? ` · ${t("sent")} ✓` : ""}</i></p>`).join("") + (x.stopped ? `<p class="first stopped">${t("stopped")}</p>` : "");
     $("#log").scrollTop = 1e9;
   };
   draw(s);
+  const papersNow = () => openPapers(me1.papers, me, async () => { await load(); return me1.papers; }); $("#paps").onclick = papersNow; if (papers && s.papers) papersNow();
   const load = async () => { try { draw(await A.open("GET", "/me", null, me())); } catch (e) { if (e.status === 404) gone(); } };
   const post = async (data) => { try { await A.open("POST", "/me/chat", data, me()); if (me1.stopped) load(); return true; } catch (x) { x.status === 404 ? gone() : toast(x.message, "bad"); } };
   $("#c").onsubmit = async (e) => { e.preventDefault(); const msg = $("#t").value.trim(); if (!msg) return; $("#t").value = ""; if (!(await post({ text: msg })) && $("#t")) $("#t").value = msg; };
@@ -116,7 +127,7 @@ async function chat(s) {
 // What the college holds, and what the student can do about it.
 function mine(m, changed) {
   const row = (k, v) => (v ? `<dt>${t(k)}</dt><dd>${esc(v)}</dd>` : ""), date = (ts) => new Date(ts).toLocaleDateString({ en: "en-IN", hi: "hi-IN", kn: "kn-IN" }[language()], { day: "numeric", month: "long", year: "numeric" });
-  modal(`<h2>${t("myData")}</h2><p>${t("hold")}</p><dl class="mine">${row("name", m.name)}${row("phone", m.phone)}${row("mail", m.email)}${row("course", m.course)}${row("lang", m.lang)}${row("city", m.city)}${row("talks", Object.entries(m.n).map(([c, k]) => `${CH[c]} ${k}`).join(", "))}${row("agreed", t("only", date(m.agreed)))}</dl>
+  modal(`<h2>${t("myData")}</h2><p>${t("hold")}</p><dl class="mine">${row("name", m.name)}${row("phone", m.phone)}${row("mail", m.email)}${row("course", m.course)}${row("lang", m.lang)}${row("city", m.city)}${row("talks", Object.entries(m.n).map(([c, k]) => `${CH[c] || c} ${k}`).join(", "))}${row("agreed", t("only", date(m.agreed)))}</dl>
     <p class="fine">${icon("lock")}${t("hidden")}</p><p class="fine">${t("wrong")}</p>
     <div class="stack">${m.stopped ? `<p class="stopped">${t("stopped")}</p>` : `<button class="btn line wide" id="stop">${t("stop")}</button><p class="fine">${t("stopP")}</p>`}<button class="btn red wide" id="erase">${t("erase")}</button><p class="fine">${t("eraseP")}</p></div><p class="fine law">${t("law")}</p>`, (d, close) => {
     const oops = (e) => toast(e.message, "bad"); let sure = false;

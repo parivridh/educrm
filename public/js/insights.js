@@ -133,7 +133,7 @@ export function moves(leads, stages, lost, now = Date.now()) {
   for (const l of leads) {
     if (!isOpen(l, lost) || (l.stop && !l.wait)) continue;
     const p = score(l, stages, now).points, n = l.n || {}, add = (rank, kind, why, to) => list.push({ id: l.id, kind, why, to, rank: rank + p });
-    if (l.wait) { ["call", "video"].includes(l.wch) ? add(300, "call", "They tried to call you") : add(300, "reply", "They are waiting for an answer"); continue; }
+    if (l.wait) { ["call", "video"].includes(l.wch) ? add(300, "call", "They tried to call you") : l.wch === "file" ? add(300, "reply", "They sent documents to check") : add(300, "reply", "They are waiting for an answer"); continue; }
     if (isLate(l, now)) { add(200, "due", "You planned to get back to them"); continue; }
     const met = n.walkin ? "They visited the office" : n.call || n.video ? "You have had a call" : "";
     if (l.stage === stages[1] && met) add(100, "stage", met, stages[2]);

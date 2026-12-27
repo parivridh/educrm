@@ -48,7 +48,7 @@ test("a reply really goes to WhatsApp, and staff still see no number", async () 
 });
 test("a ready message goes out under its approved name, with only the blanks filled in", async () => {
   const l = await find("Whats Student"), n = (await sent()).length; assert.equal((await boss("POST", `/lead/${l.id}/send`, { channel: "whatsapp", template: "documents" })).status, 200);
-  const b = JSON.parse((await sent())[n].body); assert.equal(b.type, "template"); assert.equal(b.template.name, "documents"); assert.deepEqual(b.template.components[0].parameters.map((p) => p.text), ["Whats", "your course", "Vikram Sethi"]);
+  const b = JSON.parse((await sent())[n].body); assert.equal(b.type, "template"); assert.equal(b.template.name, "documents"); const [name, course, link, who] = b.template.components[0].parameters.map((p) => p.text); assert.deepEqual([name, course, who], ["Whats", "your course", "Vikram Sethi"]); assert.match(link, /\/e\/\w{12}#d=[\w-]{20}$/, "with a private link to their own page");
 });
 test("only a ready message may open a conversation with a student who agreed but never wrote on WhatsApp", async () => {
   await post(`/api/${id}/enquire`, { name: "Quiet Student", phone: "1777700003", consent: true }); const l = await find("Quiet Student"), n = (await sent()).length;

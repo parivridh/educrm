@@ -10,7 +10,7 @@ import { guide, wireGuide } from "./guide.js";
 import * as A from "./api.js";
 import * as B from "./boss.js";
 
-const HOUR = 36e5, RANG = { call: "Tried to call you", video: "Tried to video call you", walkin: "Came to the office" };
+const HOUR = 36e5, SENT = "Sent documents for you to check", RANG = { call: "Tried to call you", video: "Tried to video call you", walkin: "Came to the office" };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const active = (S) => S.leads.filter((l) => l.stage !== "Enrolled" && l.stage !== S.lost && (!l.stop || l.wait));
 export const avatar = (name) => `<span class="av t${tone(name)}" aria-hidden="true">${esc(initials(name))}</span>`;
@@ -20,7 +20,7 @@ export const waited = (ts) => (Date.now() - ts < 6e4 ? "Just now" : ago(ts).repl
 export function tasks(S) {
   const live = active(S), here = (l) => !!(l.online && l.wait);
   return [
-    ...live.filter((l) => l.wait).sort(nextUp).map((l) => ({ l, verb: !l.phone && !l.email && !l.chat ? "Get number" : RANG[l.wch] ? "Call back" : "Reply", why: here(l) ? "Online now" : `Waiting ${waited(l.wait)}`, said: RANG[l.wch] || (l.ask ? `“${l.ask}”` : "Wrote to you"), level: here(l) ? "here" : waitLevel(l.wait) })),
+    ...live.filter((l) => l.wait).sort(nextUp).map((l) => ({ l, verb: !l.phone && !l.email && !l.chat ? "Get number" : l.wch === "file" ? "Check" : RANG[l.wch] ? "Call back" : "Reply", why: here(l) ? "Online now" : `Waiting ${waited(l.wait)}`, said: l.wch === "file" ? SENT : RANG[l.wch] || (l.ask ? `“${l.ask}”` : "Wrote to you"), level: here(l) ? "here" : waitLevel(l.wait) })),
     ...live.filter((l) => isLate(l)).sort((a, b) => a.due - b.due).map((l) => ({ l, verb: "Follow up", why: until(l.due).replace(" late", " overdue"), said: "You planned to get back to them", level: "red" })),
     ...live.filter((l) => !l.wait && !isLate(l) && dueToday(l)).sort((a, b) => a.due - b.due).map((l) => ({ l, verb: "Follow up", why: `Today, ${clock(l.due)}`, said: "Follow-up planned for today", level: "" })),
   ];
@@ -46,7 +46,7 @@ const SHOW = 5;
 function mine(host, S, app, first) {
   const list = tasks(S), t = tally(S.me.id), live = active(S), soon = live.filter((l) => l.due && l.due > Date.now()).sort((a, b) => a.due - b.due).slice(0, 4), most = Math.max(1, ...S.stages.map((s) => S.leads.filter((l) => l.stage === s).length));
   const wait = live.filter((l) => l.wait).length, late = live.filter((l) => isLate(l)).length, today = live.filter((l) => dueToday(l)).length, won = S.leads.filter((l) => l.stage === "Enrolled").length, top = list[0], written = list.map((x) => x.l).filter(canWrite);
-  host.innerHTML = `<div class="hm">${welcome(S, top ? `<button class="btn" data-first>${top.verb === "Get number" ? "Start" : top.verb} ${top.verb === "Reply" ? "to " : top.verb === "Follow up" ? "with " : top.verb === "Get number" ? "with " : ""}${esc(top.l.name.split(" ")[0])}${icon("arrow")}</button>` : "")}${guide(S, app)}
+  host.innerHTML = `<div class="hm">${welcome(S, top ? `<button class="btn" data-first>${top.verb === "Get number" ? "Start" : top.verb} ${top.verb === "Reply" ? "to " : top.verb === "Check" ? "documents from " : top.verb === "Follow up" ? "with " : top.verb === "Get number" ? "with " : ""}${esc(top.l.name.split(" ")[0])}${icon("arrow")}</button>` : "")}${guide(S, app)}
     ${tiles([["Waiting for a reply", wait, wait ? "The longest wait is first" : "Everyone has an answer", "inbox", "h-blue", "Waiting"], ["Overdue follow-ups", late, late ? "You promised to get back" : "Every promise is kept", "alert", "h-red", "Overdue", late ? "warn" : ""], ["Due today", today, today ? "Planned for today" : "Nothing planned", "calendar", "h-cyan", "Due today"], ["Enrolled", won, `${Math.round((won / Math.max(1, S.leads.length)) * 100)}% of your students`, "cap", "h-violet", "Enrolled", "good"]])}
     <section class="hm-do">${head("clock", "h-blue", "Do these next", list.length ? `${RANG[list[0].l.wch] && list[0].l.wait ? "Missed calls first, then the" : "The"} longest wait${RANG[list[0].l.wch] && list[0].l.wait ? "" : " comes first"}` : "", written.length > 1 ? `<button class="btn ai1" data-ap>${icon("spark")}Let AI draft ${written.length} replies</button>` : "")}
       <ul>${list.slice(0, SHOW).map(({ l, verb, why, said, level }, i) => `<li class="do ${i ? "" : "top1"}" data-id="${l.id}">${avatar(l.name)}<div><b>${esc(l.name)}</b><i class="rn">${esc(l.roll)}</i><span class="tag ${level}">${esc(why)}</span><p>${esc(said)}</p></div><button class="btn ${i ? "line" : "main"}" data-do="${verb}">${verb}</button></li>`).join("")

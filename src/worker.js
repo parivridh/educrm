@@ -22,7 +22,7 @@ export default {
     const origin = request.headers.get("origin");
     if (url.pathname.startsWith("/api/") && origin && origin !== url.origin)
       return json({ error: "Requests from other websites are refused." }, 403);
-    if (Number(request.headers.get("content-length") || 0) > (url.pathname.startsWith("/hooks/") ? 1e6 : 2e4)) return json({ error: "Request too large." }, 413);
+    if (Number(request.headers.get("content-length") || 0) > (url.pathname.startsWith("/hooks/") ? 1e6 : /^\/api\/[a-z0-9]{12}\/me\/paper\//.test(url.pathname) ? 8e5 : 2e4)) return json({ error: "Request too large." }, 413);
 
     // The visitor's network address comes from Cloudflare, never from the browser.
     const headers = new Headers(request.headers);

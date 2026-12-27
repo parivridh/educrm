@@ -37,7 +37,7 @@ const P = {
 export const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ""}</svg>`;
 // How a student first reached us, in words.
 export const cameBy = (source) => CH[source] || (source === "import" ? "Old list" : source);
-export const CH = { whatsapp: "WhatsApp", sms: "SMS", email: "Email", call: "Call", chat: "Web chat", video: "Video", walkin: "Walk-in", form: "Enquiry form", note: "Note", system: "Update" };
+export const CH = { whatsapp: "WhatsApp", sms: "SMS", email: "Email", call: "Call", chat: "Web chat", video: "Video", walkin: "Walk-in", form: "Enquiry form", note: "Note", system: "Update", file: "Document" };
 
 export function ago(ts, now = Date.now()) {
   const s = Math.max(0, (now - ts) / 1000);
