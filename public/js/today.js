@@ -1,4 +1,5 @@
 // Home. A counsellor sees who needs them now, in order, with one button each. A lead or a manager sees what needs them, then the team.
+import { findings } from "./minds.js";
 import { $, $$, esc, icon, until, clock, ago } from "./ui.js";
 import { enter } from "./anim.js";
 import { initials, tone, isLate, dueToday, waitLevel, noNext } from "./insights.js";
@@ -53,10 +54,12 @@ function team(host, S, app, first) {
   const tiles = [["Waiting for a reply", wait.length, hour.length ? `${hour.length} for over an hour` : "None for over an hour", "Waiting", hour.length ? "bad" : ""], ["Overdue follow-ups", late.length, late.length ? "Someone was promised a call" : "Every promise is kept", "Overdue", late.length ? "warn" : ""],
     ["No next step", idle.length, idle.length ? "Nobody has planned these" : "Everyone has a plan", "No next step", ""], ["Enrolled", won, `${Math.round((won / Math.max(1, S.leads.length)) * 100)}% of all enquiries`, "Enrolled", "good"]];
   const locked = boss ? S.staff.filter((s) => s.locked) : [], door = boss ? S.devices.filter((d) => d.status === "pending") : [], loads = cs.filter((c) => !c.locked).map((c) => of(c.id).length), uneven = loads.length > 1 && Math.max(...loads) - Math.min(...loads) > 3;
+  const unheard = st && findings(S, st).find((x) => x.kind === "open");
   const need = [
     ...locked.map((s) => ["bad", "lock", `${s.name} is locked out`, `${s.lock_reason}. Nothing left the server.`, `<button class="btn main" data-unlock="${s.id}">Unlock</button>`]),
     ...door.map((d) => ["warn", "shield", `${d.label} wants to join`, "Approve it only if you know whose computer it is.", `<button class="btn main" data-dev="${d.id}">Approve</button>`]),
     ...(hour.length ? [["warn", "clock", `${plural(hour.length, "student has", "students have")} waited over an hour`, "Ask their counsellor, or give them to someone else.", `<button class="btn line" data-view="Waiting">See them</button>`]] : []),
+    ...(unheard ? [["warn", "chat", unheard.title, unheard.why, `<button class="btn line" data-heard>See them</button>`]] : []),
     ...(uneven ? [["", "people", "The work is not shared evenly", `One counsellor has ${Math.max(...loads)} open students, another has ${Math.min(...loads)}.`, `<button class="btn line" data-even>Share evenly</button>`]] : []),
   ];
   const longest = [...wait, ...late].sort((a, b) => (a.wait || a.due) - (b.wait || b.due)).slice(0, 8);
@@ -69,6 +72,7 @@ function team(host, S, app, first) {
   $$("[data-who]", host).forEach((r) => (r.onclick = () => app.go("pipeline", { who: r.dataset.who })));
   $$("[data-own]", host).forEach((s) => (s.onchange = () => app.act(() => A.api("POST", "/assign", { lead: s.dataset.own, to: s.value }), `Moved to ${app.staffName(s.value)}`)));
   $$("[data-view]", host).forEach((b) => (b.onclick = () => app.go("students", b.dataset.view === "Enrolled" ? { stage: "Enrolled" } : { view: b.dataset.view })));
+  const heard = $("[data-heard]", host); if (heard) heard.onclick = () => app.go("students", { ids: unheard.ids, name: unheard.title });
   const even = $("[data-even]", host); if (even) even.onclick = () => B.shareEvenly(S, app.sure);
   wire(host, app);
   if (first) enter($$(".tl button, .hm section", host), { y: 12, step: 40 });

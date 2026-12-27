@@ -4,7 +4,8 @@ import { flip, enter, shutter, wipe } from "./anim.js";
 import { startCall } from "./call.js";
 import { gist } from "./brief.js";
 import * as A from "./api.js";
-import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, followUps, SAVED, fill } from "./insights.js";
+import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, followUps, SAVED, fill, readyFor } from "./insights.js";
+import { minds, parents } from "./minds.js";
 import { outcome, visit, undoable, tally } from "./counsel.js";
 import { avatar, waited } from "./today.js";
 
@@ -127,6 +128,7 @@ function composer(l) {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const pickd = box.value.startsWith("/") && $("#suggest button"); pickd ? pickd.click() : $("#composer").requestSubmit(); }
     if (e.key === "Escape") box.blur();
   };
+  if (box.value) requestAnimationFrame(() => { box.style.height = Math.min(box.scrollHeight, 120) + "px"; }); // a reply that was put there for them shows whole
   $("#composer").onsubmit = (e) => {
     e.preventDefault();
     const text = box.value.trim(), via = channel; if (!text || busy || pending) return;
@@ -253,10 +255,13 @@ function drawNotices() {
 // One line to catch up on a longer conversation. The rules are always there. The AI is asked only when someone presses the button.
 function drawBrief() {
   const el = $("#brief"), l = lead(), S = app.S; if (!el || !l) return;
-  const a = drafted(), text = a.summary || (thread.length > 2 && gist(l, thread)) || ""; if (el.dataset.k === text + S.ai) return;
-  el.dataset.k = text + S.ai;
-  el.innerHTML = text ? `<p title="${esc(text)}"><b>${a.summary ? "AI summary" : "In short"}</b> ${esc(text)}</p>${S.ai && !a.summary ? `<button class="btn line" id="askai">Summarise with AI</button>` : ""}${a.summary ? `<small>No number, email or known name was sent. Check it before you rely on it.</small>` : ""}` : "";
+  const a = drafted(), mind = minds(thread).sort((x, y) => y.open - x.open), family = parents(thread), text = a.summary || (thread.length > 2 && gist(l, thread)) || "", k = text + S.ai + mind.map((m) => m.topic + m.open); if (el.dataset.k === k) return;
+  el.dataset.k = k;
+  // Every worry they raised, with whoever on the team it was, so that nobody has to ask twice.
+  const row = mind.length ? `<div class="minds" title="${esc(text)}"><b>On their mind</b>${mind.slice(0, 4).map((m) => (m.open && !l.stop ? `<button type="button" class="open" data-mind="${m.topic}" title="Nobody has answered this yet. Press for a ready reply">${m.topic}, not answered</button>` : `<span title="Answered">${icon("check")}${m.topic}</span>`)).join("")}${family ? `<span title="They mentioned a parent">${icon("people")}Parents involved</span>` : ""}</div>` : "";
+  el.innerHTML = row && !a.summary ? row + (S.ai ? `<button class="btn line" id="askai">Summarise with AI</button>` : "") : text ? `<p title="${esc(text)}"><b>${a.summary ? "AI summary" : "In short"}</b> ${esc(text)}</p>${S.ai && !a.summary ? `<button class="btn line" id="askai">Summarise with AI</button>` : ""}${a.summary ? `<small>No number, email or known name was sent. Check it before you rely on it.</small>` : ""}` : "";
   if (a.summary) wipe($("#brief p"));
+  $$("[data-mind]", el).forEach((b) => (b.onclick = () => put(readyFor(b.dataset.mind, l))));
   if ($("#askai")) $("#askai").onclick = async (e) => {
     const id = open, at = thread.length; e.target.disabled = true; e.target.textContent = "Reading…";
     const r = await app.act(() => A.api("POST", `/lead/${id}/brief`));
@@ -312,7 +317,7 @@ function edit(l) {
     $("form", d).onsubmit = async (e) => { e.preventDefault(); try { await A.api("POST", `/lead/${l.id}/edit`, Object.fromEntries(new FormData(e.target))); close(); toast("Saved"); } catch (x) { x.gate ? (close(), app.trouble(x)) : ($(".err", d).textContent = x.message); } };
   });
 }
-export const ring = (ch = "call") => { const l = lead(); if (!l || $("#call")?.disabled) return; if (!l.phone && !l.online) return app.askNumber(l); startCall({ lead: l, channel: ch, line: app.line(), relay: () => A.api("GET", "/ice").then((r) => r.ice, () => []), fail: (t) => toast(t, "bad"), finish: async (r, done) => {
+export const ring = (ch = "call") => { const l = lead(); if (!l || $("#call")?.disabled) return; if (!l.phone && !l.online) return app.askNumber(l); startCall({ lead: l, channel: ch, talk: talkAbout(l), line: app.line(), relay: () => A.api("GET", "/ice").then((r) => r.ice, () => []), fail: (t) => toast(t, "bad"), finish: async (r, done) => {
   if (!(await app.act(() => A.api("POST", `/lead/${l.id}/call`, r), done))) return;
   count("calls", l.id);
   if (!app.embedded) outcome(first(l), async (how, note, due) => {
@@ -320,6 +325,15 @@ export const ring = (ch = "call") => { const l = lead(); if (!l || $("#call")?.d
     if (due) await setDue(l, due, "Follow-up set for tomorrow, 10 am");
   });
 } }); };
+
+// What to say on the call: what is still open first, with a line ready for it.
+function talkAbout(l) {
+  const all = minds(thread), open1 = all.filter((m) => m.open).slice(0, 3), done = all.filter((m) => !m.open).map((m) => m.topic);
+  if (!all.length) return "";
+  return `<section class="cb-talk"><h3>${open1.length ? "Answer these" : "Nothing is unanswered"}</h3>${open1.length ? `<ul>${open1.map((m) => `<li><b>${m.topic}</b>${esc(readyFor(m.topic, l))}</li>`).join("")}</ul>` : ""}${done.length ? `<p>Already answered: ${esc(done.join(", "))}</p>` : ""}${parents(thread) ? "<p>Their parents are part of this. Offer to speak to them too.</p>" : ""}</section>`;
+}
+// Another page has a message ready for a student.
+export function write(id, text) { drafts.set(id, text); return pick(id, true); }
 
 // The keys that work on this page.
 export function key(k) {

@@ -19,6 +19,9 @@ const HELP = {
   "From enquiry to enrolment": "How many students reach each step.",
   "Where students come from": "Press a town to see what its students want to study.",
   "What this costs a year": "Slide to your number of counsellors.",
+  "What to fix first": "The biggest leaks, counted from what students wrote and when they were answered. Press See them to act.",
+  "Why students left": "Pick someone to see what happened, step by step. Red marks the time they waited.",
+  "What if one step": "Slide a step to see how many more students would enrol.",
   "Pipeline": "Every student by stage. Drag a card, or press the arrow on it.",
 };
 function explain(title) {

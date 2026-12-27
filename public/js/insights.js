@@ -67,3 +67,6 @@ export const SAVED = [
   ["thanks", "You are welcome, {name}. Message me here any time."],
 ];
 export const fill = (text, l) => text.replaceAll("{name}", l.guest ? "there" : l.name.split(" ")[0]).replaceAll("{course}", l.course === "Not decided" ? "your course" : l.course);
+// A ready reply for each worry a student can have. The counsellor reads it before anything is sent.
+const READY = { Fees: 0, Hostel: 1, Visit: 2, Documents: 3, Scholarship: 4, Dates: 5, Placements: 6 };
+export const readyFor = (topic, l) => fill(SAVED[READY[topic]]?.[1] || "I will confirm the test format for {course} and send you the details today.", l);

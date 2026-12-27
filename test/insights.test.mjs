@@ -31,3 +31,50 @@ test("follow-up times are all ahead of us, and saved replies are filled in", () 
   assert.equal(fill("Hi {name}, about {course}", lead({ course: "Not decided" })), "Hi Aarav, about your course");
   assert.equal(fill("Hi {name}", lead({ guest: 1 })), "Hi there");
 });
+
+// ---------- what a student worries about, and why students are lost ----------
+import { minds, parents, story, findings } from "../public/js/minds.js";
+import { ask } from "../public/js/ask.js";
+import { whatIf } from "../public/js/whatif.js";
+const said = (dir, text, h, ch = "whatsapp") => ({ dir, text, ch, ts: now - h * HOUR, who: dir === "in" ? "Aarav Das" : "Ananya Rao" });
+
+test("a worry stays open until somebody writes about that same thing or talks to them", () => {
+  const t = [said("in", "Can I pay the first semester in two parts?", 50), said("in", "Is there a hostel?", 49), said("out", "Yes, hostel is optional and billed separately.", 40)];
+  assert.deepEqual(minds(t).map((m) => [m.topic, m.open]), [["Fees", true], ["Hostel", false]]);
+  assert.ok(minds([...t, said("out", "Outgoing call, 6 min 20 sec", 5, "call")]).every((m) => !m.open), "a call after the question counts as an answer");
+  assert.ok(minds([...t, said("out", "Outgoing call, not answered", 5, "call")])[0].open, "a call nobody picked up does not");
+  assert.equal(minds([...t, said("in", "And the hostel fees?", 2)]).find((m) => m.topic === "Hostel").open, true, "asked again, open again");
+  assert.deepEqual(minds([said("sys", "Fees too high", 3, "note")]), [], "what staff write is not the student’s worry");
+});
+test("parents are noticed only when the student mentions them", () => {
+  assert.ok(parents([said("in", "My father wants to speak to someone about placements.", 3)]));
+  assert.ok(!parents([said("out", "Bring a parent along if you like.", 3), said("in", "Is the test online?", 2)]));
+});
+test("the story of a lost student names the longest wait and what was never answered", () => {
+  const t = [said("in", "Is there a hostel?", 100), said("out", "Applications are open until 31 January.", 70), said("in", "Can I pay in two parts?", 60)], s = story(t, now - 10 * HOUR);
+  assert.equal(Math.round(s.wait / HOUR), 50); assert.deepEqual(s.open, ["Hostel", "Fees"]); assert.equal(Math.round(s.first / HOUR), 30);
+  assert.match(s.verdict, /hostel and fees/); assert.match(s.verdict, /nobody answered/i);
+  assert.match(story([said("in", "Is there a hostel?", 9), said("out", "Yes, there is a hostel.", 8.5)], now, "Fees too high").verdict, /Every question was answered/);
+  assert.match(story([], now).verdict, /never wrote/i);
+});
+test("the biggest problems come from the counts, and a quiet office has none", () => {
+  const S = { stages: STAGES, lost: "Not joining", staff: [{ id: "a", name: "Ananya Rao", role: "counsellor" }], leads: [...Array(8)].map((_, i) => lead({ id: "l" + i, owner: "a", due: now + HOUR, stage: i < 6 ? "Contacted" : "Enrolled" })) };
+  const f = findings(S, { minds: { l0: { open: ["Fees"] }, l1: { open: ["Fees", "Hostel"] }, l7: { open: ["Fees"] } }, reply: {} }, now);
+  const q = f.find((x) => x.kind === "open"); assert.deepEqual(q.ids, ["l0", "l1"]); assert.match(q.title, /2 students/); assert.match(q.why, /fees \(2\)/i);
+  const d = f.find((x) => x.kind === "drop"); assert.match(d.title, /Contacted/); assert.equal(d.ids.length, 6);
+  assert.deepEqual(findings({ ...S, leads: [] }, { minds: {}, reply: {} }, now), []);
+});
+test("a question in plain words finds the right students and says what it understood", () => {
+  const S = { stages: STAGES, lost: "Not joining", courses: ["BBA", "B.Com", "B.Tech"], langs: ["Hindi", "Kannada"], staff: [{ id: "f", name: "Farah Khan", role: "counsellor" }], leads: [
+    lead({ id: "1", course: "BBA", city: "Kochi", wait: now - 50 * HOUR, owner: "f" }), lead({ id: "2", course: "BBA", city: "Pune", owner: "f", wait: now - HOUR }), lead({ id: "3", course: "B.Tech", city: "Kochi", stage: "Enrolled", owner: "x" }), lead({ id: "4", course: "B.Com", city: "Kochi", stage: "Not joining", owner: "x", wait: now })] };
+  const ids = (q) => ask(q, S, now)?.ids;
+  assert.deepEqual(ids("BBA students waiting"), ["1", "2"]); assert.deepEqual(ids("which bba students from kochi are waiting over 2 days?"), ["1"]);
+  assert.deepEqual(ids("how many btech students enrolled"), ["3"]); assert.deepEqual(ids("Farah's students from Pune"), ["2"]); assert.deepEqual(ids("not joining"), ["4"]);
+  assert.deepEqual(ids("students not enrolled from kochi"), ["1", "4"]);
+  assert.equal(ask("Aarav Das", S, now), null, "a name is not a question"); assert.deepEqual(ask("bba waiting", S, now).said.split(", ").sort(), ["BBA", "waiting for a reply"]);
+  assert.deepEqual(ask("bba students with red hair", S, now).skipped, ["red", "hair"], "what was not understood is said out loud");
+});
+test("moving one step moves only what follows it", () => {
+  assert.deepEqual(whatIf([100, 50, 20, 10, 5], [0.5, 0.4, 0.5, 0.5]).map(Math.round), [100, 50, 20, 10, 5]);
+  assert.deepEqual(whatIf([100, 50, 20, 10, 5], [0.5, 0.8, 0.5, 0.5]).map(Math.round), [100, 50, 40, 20, 10]);
+});

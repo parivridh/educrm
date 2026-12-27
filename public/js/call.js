@@ -40,14 +40,14 @@ export const wave = `<div class="cb-wave" aria-hidden="true">${"<i></i>".repeat(
 let current = null;
 export const onSignal = (id, data) => current?.id === id && current.signal(data);
 
-export async function startCall({ lead, channel, line, relay, finish, fail }) {
+export async function startCall({ lead, channel, talk = "", line, relay, finish, fail }) {
   if (current) return;
   const real = lead.online, video = channel === "video", what = video ? "video" : "call";
   const el = document.createElement("aside");
   el.className = `callbox corners ${real ? "real" : ""}`; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", `${channel} with ${lead.name}`);
   el.innerHTML = `<div class="cb-top"><span class="cb-state">${real ? "Ringing their page…" : "Connecting through the college number…"}</span>${real ? "" : `<em class="sim">Simulated</em>`}</div>
     ${real && video ? `<div class="cb-video"><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video></div>` : wave + (real ? `<audio id="rv" autoplay></audio>` : "")}
-    <b class="cb-name">${esc(lead.name)}</b><p>${real ? `This ${what} runs straight between the two browsers. No phone number, no charge.` : `Roll no. ${esc(lead.roll)}. You and the student both see only the college number.`}</p>
+    <b class="cb-name">${esc(lead.name)}</b><p>${real ? `This ${what} runs straight between the two browsers. No phone number, no charge.` : `Roll no. ${esc(lead.roll)}. You and the student both see only the college number.`}</p>${talk}
     <div class="cb-end"><span class="cb-time">0:00</span><button class="btn red" id="hang">${icon("call")} End ${what}</button></div>`;
   document.body.append(el);
   let t0 = 0, stream, p, hush, ended = false;

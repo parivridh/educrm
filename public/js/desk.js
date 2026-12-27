@@ -15,6 +15,7 @@ import { avatar, drawHome } from "./today.js";
 import { drawTable, show as tableShows } from "./table.js";
 import { drawCalendar } from "./calendar.js";
 import { drawPipeline, only as pipelineOf } from "./pipeline.js";
+import { ask } from "./ask.js";
 import { drawReports, start as freshReports } from "./reports.js";
 import * as inbox from "./inbox.js";
 import * as desk from "./frontdesk.js";
@@ -37,7 +38,7 @@ const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.sta
 // What every page may use.
 const app = {
   get S() { return S; }, tab: () => tab, line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
-  go, title, sure, moveTo, askNumber: desk.askNumber, pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch),
+  go, title, sure, moveTo, askNumber: desk.askNumber, pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
 };
 inbox.setup(app); desk.setup(app);
 
@@ -192,7 +193,7 @@ function profile() {
 // ---------- jump to anything, hide everything ----------
 function jump() {
   const actions = [["Add a student", desk.addStudent], ["Keyboard shortcuts", help], ["Hide the screen", hide], ["My settings and sign out", profile], ...MENU[S.me.role].map((k) => [`Go to ${PAGES[k][0]}`, () => go(k)])];
-  palette([...S.leads.map((l) => ({ name: l.name, note: `${l.roll}, ${l.course}, ${l.stage}`, find: `${l.name} ${l.roll} ${l.course} ${l.city} ${l.stage}`, run: () => inbox.pick(l.id) })), ...actions.map(([n, run]) => ({ name: n, note: "Action", find: n, run }))]);
+  palette([...S.leads.map((l) => ({ name: l.name, note: `${l.roll}, ${l.course}, ${l.stage}`, find: `${l.name} ${l.roll} ${l.course} ${l.city} ${l.stage}`, run: () => inbox.pick(l.id) })), ...actions.map(([n, run]) => ({ name: n, note: "Action", find: n, run }))], (q) => { const a = ask(q, S); return a && { ...a, run: () => go("students", { ids: a.ids, name: a.said }) }; });
 }
 // A visitor at the desk: everything goes out of sight until the owner presses the button.
 function hide() {

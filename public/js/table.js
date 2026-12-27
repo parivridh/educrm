@@ -9,7 +9,7 @@ const save = (k, v) => { try { localStorage.setItem("tb-" + k, JSON.stringify(v)
 const blank = () => ({ q: "", stage: "", course: "", source: "", owner: "", rules: [], any: false, view: "All students" });
 let S, app, f = blank(), sort = ["touched", -1], page = 0, picked = new Set(), shown = [], panel = "";
 // Another page asks for a view or a stage, such as { view: "Overdue" } or { stage: "Applied" }.
-export const show = (how) => { if (how.view || how.stage) f = { ...blank(), ...how }; page = 0; panel = ""; };
+export const show = (how) => { if (how.view || how.stage || how.ids) f = { ...blank(), ...how }; page = 0; panel = ""; };
 
 const owner = (l) => S.staff.find((s) => s.id === l.owner)?.name || "Nobody";
 const pts = (l) => score(l, S.stages).points;
@@ -41,7 +41,7 @@ function rows() {
   const base = VIEWS[f.view] || (() => true), rules = f.rules.filter((r) => r[2]);
   const get = COLS.find((c) => c[0] === sort[0])?.[3] || ((l) => l.name);
   if (!VIEWS[f.view] && !mine[f.view]) f.view = "All students";
-  return S.leads.filter((l) => base(l) && (!q || `${l.name} ${l.roll} ${l.course} ${l.city}`.toLowerCase().includes(q))
+  return S.leads.filter((l) => base(l) && (!f.ids || f.ids.includes(l.id)) && (!q || `${l.name} ${l.roll} ${l.course} ${l.city}`.toLowerCase().includes(q))
     && (!f.stage || l.stage === f.stage) && (!f.course || l.course === f.course) && (!f.source || l.source === f.source) && (!f.owner || l.owner === f.owner)
     && (!rules.length || (f.any ? rules.some((r) => test(l, r)) : rules.every((r) => test(l, r)))))
     .sort((a, b) => { const x = get(a), y = get(b); return (x > y ? 1 : x < y ? -1 : 0) * sort[1]; });
@@ -63,14 +63,14 @@ export function drawTable(host, state, tools) {
   const use = COLS.filter((c) => cols.includes(c[0]) && (boss || c[0] !== "owner"));
   const at = document.activeElement?.dataset?.k, caret = at ? document.activeElement.selectionStart : null;
   $(".tbl", host).innerHTML = `
-    <nav class="lt" aria-label="Views">${[...Object.keys(VIEWS), ...Object.keys(mine)].map((v) => `<button data-view="${esc(v)}" aria-pressed="${v === f.view}">${esc(v)}<em>${VIEWS[v] ? S.leads.filter(VIEWS[v]).length : ""}</em></button>`).join("")}</nav>
+    <nav class="lt" aria-label="Views">${[...Object.keys(VIEWS), ...Object.keys(mine)].map((v) => `<button data-view="${esc(v)}" aria-pressed="${v === f.view && !f.ids}">${esc(v)}<em>${VIEWS[v] ? S.leads.filter(VIEWS[v]).length : ""}</em></button>`).join("")}</nav>
     ${picked.size ? `<div class="tools1 tb-bulk"><b>${picked.size} ticked</b>
       <button class="btn main" data-do="send">Send a message</button>
       <select data-bulk="stage" aria-label="Move to a stage">${opts(S.stages.map((s) => [s, s]), "", "Move to…")}</select>
       <select data-bulk="due" aria-label="Set a follow-up">${opts(followUps().map(([k, t]) => [String(t), k]), "", "Follow up…")}</select>
       ${boss ? `<select data-bulk="owner" aria-label="Give to">${opts(S.staff.filter((s) => s.role === "counsellor").map((s) => [s.id, s.name]), "", "Give to…")}</select>` : ""}
       <button class="btn line" data-do="none">Untick all</button></div>`
-    : `<div class="tools1"><label class="field1">${icon("search")}<input type="search" data-k="q" placeholder="Filter by name, roll number, course or city" value="${esc(f.q)}" aria-label="Filter students"></label>
+    : `<div class="tools1">${f.ids ? `<button class="btn line only1" data-do="clear" title="Show everyone again"><span>${esc(f.name)}</span>${icon("close")}</button>` : ""}<label class="field1">${icon("search")}<input type="search" data-k="q" placeholder="Filter by name, roll number, course or city" value="${esc(f.q)}" aria-label="Filter students"></label>
       <select data-k="stage" aria-label="Stage">${opts(S.stages.concat(S.lost).map((s) => [s, s]), f.stage, "Any stage")}</select>
       <select data-k="course" aria-label="Course">${opts(uniq((l) => l.course), f.course, "Any course")}</select>
       ${boss ? `<select data-k="owner" aria-label="Counsellor">${opts(S.staff.filter((s) => s.role === "counsellor").map((s) => [s.id, s.name]), f.owner, "Any counsellor")}</select>` : `<select data-k="source" aria-label="Came by">${opts(pairs((l) => l.source, cameBy), f.source, "Came by any way")}</select>`}

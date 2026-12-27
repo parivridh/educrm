@@ -5,6 +5,7 @@ import nodeCrypto from "node:crypto";
 import { normalise, providerPayload, leaksContact, longNumber, redact, leaksInPieces, cleanPhone, maskPhone, maskEmail, fmtDuration, UNNAMED } from "./gateway.js";
 import * as providers from "./providers.js";
 import { FREE, ready, question, think, answer } from "./brief.js";
+import { story } from "../public/js/minds.js";
 import { STAFF, STAGES, LOST, REASONS, COURSES, LANGS, INBOUND, DEMO_PIN, makeLeads } from "./seed.js";
 
 const SEC = 1e3, MIN = 60 * SEC, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -937,7 +938,11 @@ export class Office extends DurableObject {
           const at = asked.get(e.lead); if (at > 0) { (reply[o] ||= []).push(e.ts - at); asked.set(e.lead, -1); }
         }
       }
-      return { days, hours, used, reply: Object.fromEntries(Object.entries(reply).map(([k, v]) => [k, v.sort((a, b) => a - b)[Math.floor(v.length / 2)]])) };
+      // What each student still waits to hear about, as topics such as Fees. The messages are read here and stay here.
+      const said = new Map(), minds = {}, files = new Map(this.all("SELECT id, stage, touched FROM leads WHERE erased=0").map((l) => [l.id, l]));
+      for (const e of this.said("SELECT lead, ts, ch, dir, text FROM events WHERE ts>? AND dir!='sys' ORDER BY lead, ts, id LIMIT 6000", now - 90 * DAY)) if (files.has(e.lead)) said.has(e.lead) ? said.get(e.lead).push(e) : said.set(e.lead, [e]);
+      for (const [id, list] of said) { const l = files.get(id), { open, wait } = story(list, l.stage === LOST ? l.touched : now); if (open.length || l.stage === LOST) minds[id] = { open, wait }; }
+      return { minds, days, hours, used, reply: Object.fromEntries(Object.entries(reply).map(([k, v]) => [k, v.sort((a, b) => a - b)[Math.floor(v.length / 2)]])) };
     }
     if (method === "POST" && path === "/devices") {
       this.need(me, "manager");

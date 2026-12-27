@@ -5,15 +5,19 @@ import { followUps } from "./insights.js";
 export const KEYS = [["Ctrl K", "Find a student or an action"], ["J  K", "Next or previous student"], ["R", "Write a reply"], ["N", "Write a private note"], ["C", "Call"], ["Esc Esc", "Hide the screen"], ["?", "This list"]];
 export const help = () => modal(`<h2>Keyboard shortcuts</h2><dl class="keys">${KEYS.map(([k, what]) => `<dt>${k.split("  ").map((x) => `<kbd>${x}</kbd>`).join(" ")}</dt><dd>${what}</dd>`).join("")}</dl>`);
 
+const ASKS = ["BBA students waiting", "Waiting over 2 days", "From Kochi, not enrolled"];
 // Type a few letters, press Enter.
-export function palette(items) {
-  modal(`<h2 class="sr">Find a student</h2><input class="pal-q" type="text" placeholder="Name or roll number" aria-label="Find a student or an action" autocomplete="off"><ul class="pal" role="listbox"></ul>`, (d, close) => {
+export function palette(items, asker) {
+  modal(`<h2 class="sr">Find a student</h2><input class="pal-q" type="text" placeholder="Name, roll number, or a question" aria-label="Find a student or an action" autocomplete="off"><div class="pal-try"><span>Ask in plain words</span>${ASKS.map((t) => `<button type="button">${t}</button>`).join("")}</div><ul class="pal" role="listbox"></ul>`, (d, close) => {
     const q = $(".pal-q", d), list = $(".pal", d);
     let shown = [], at = 0;
     const draw = () => {
       const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-      shown = items.filter((i) => words.every((w) => i.find.toLowerCase().includes(w))).slice(0, 8); at = Math.min(at, Math.max(0, shown.length - 1));
-      list.innerHTML = shown.map((i, n) => `<li role="option" aria-selected="${n === at}" data-n="${n}"><b>${esc(i.name)}</b><span>${esc(i.note || "")}</span></li>`).join("") || `<li class="none">Nobody matches. Try part of the name.</li>`;
+      shown = items.filter((i) => words.every((w) => i.find.toLowerCase().includes(w))).slice(0, 8);
+      const a = q.value.trim().length > 2 && asker?.(q.value); $(".pal-try", d).hidden = !!q.value;
+      if (a) shown = [{ name: a.ids.length ? `Show ${a.ids.length} student${a.ids.length === 1 ? "" : "s"}` : "No student fits", note: a.said + (a.skipped.length ? `. Did not understand: ${a.skipped.join(", ")}` : ""), run: a.run, ask: true }, ...shown].slice(0, 8);
+      at = Math.min(at, Math.max(0, shown.length - 1));
+      list.innerHTML = shown.map((i, n) => `<li role="option" class="${i.ask ? "ask" : ""}" aria-selected="${n === at}" data-n="${n}"><b>${esc(i.name)}</b><span>${esc(i.note || "")}</span></li>`).join("") || `<li class="none">Nobody matches. Try part of the name.</li>`;
     };
     const run = (n) => { const i = shown[n]; if (i) { close(); i.run(); } };
     q.oninput = () => { at = 0; draw(); };
@@ -22,6 +26,7 @@ export function palette(items) {
       if (e.key === "Enter") { e.preventDefault(); run(at); }
     };
     list.onclick = (e) => { const li = e.target.closest("[data-n]"); if (li) run(+li.dataset.n); };
+    $$(".pal-try button", d).forEach((b) => (b.onclick = () => { q.value = b.textContent; at = 0; draw(); q.focus(); }));
     draw(); q.focus();
   });
 }

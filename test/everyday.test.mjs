@@ -89,3 +89,11 @@ test("notes can be pinned, devices renamed, people signed out, and only scramble
   assert.equal((await a("GET", "/state")).status, 401);
   const r = await o.who("rohan"); for (const [m, p, d] of [["GET", "/stored"], ["GET", "/stats"], ["POST", "/signout", { user: "farah" }], ["POST", "/devices/name", { id: o.dev.id, label: "x y" }]]) assert.equal((await r(m, p, d)).status, 403, p);
 });
+test("the counts for a lead say what students still wait to hear about, without a word they wrote", async () => {
+  const o = await setup(), v = await o.who("vikram"), find = async (n) => (await v("GET", "/state")).json.leads.find((x) => x.name === n), of = async (id) => (await v("GET", "/stats")).json.minds[id];
+  await post(`/api/${o.id}/enquire`, { name: "Leela Bose", phone: "1555500031", course: "BBA", question: "Can I pay the fee in parts, and is there a hostel, zebra?", consent: true });
+  const l = await find("Leela Bose"); assert.deepEqual((await of(l.id)).open, ["Fees", "Hostel"]);
+  await v("POST", `/lead/${l.id}/send`, { channel: "sms", text: "Yes, the hostel is optional." });
+  assert.deepEqual((await of(l.id)).open, ["Fees"]); const all = await v("GET", "/stats"); assert.ok(!/zebra|Leela|15555/.test(all.text));
+  assert.equal((await (await o.who("ananya"))("GET", "/stats")).status, 403);
+});

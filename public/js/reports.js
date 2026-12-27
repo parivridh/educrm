@@ -3,6 +3,8 @@ import { $, $$, esc, CH, cameBy } from "./ui.js";
 import { enter } from "./anim.js";
 import { pins } from "./pins.js";
 import { isLate } from "./insights.js";
+import { findings } from "./minds.js";
+import { lost, whatif } from "./lost.js";
 import * as B from "./boss.js";
 
 let part = "overview";
@@ -12,23 +14,26 @@ const column = (list, label) => { const top = Math.max(1, ...list.map((x) => x[1
 const middle = (list) => (list.length ? [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] : null);
 
 export function drawReports(host, S, app, first) {
-  const parts = [["overview", "Overview"], ["where", "Where from"], ["team", "Team"], ...(S.me.role === "manager" ? [["cost", "Cost"]] : [])];
+  const parts = [["overview", "Overview"], ["lost", "Why they left"], ["whatif", "What if"], ["where", "Where from"], ["team", "Team"], ...(S.me.role === "manager" ? [["cost", "Cost"]] : [])];
   if ($("input:active", host)) return;
   if ($(".rp", host)?.dataset.part !== part) host.innerHTML = `<div class="rp" data-part="${part}"><nav class="lt" aria-label="Reports">${parts.map(([k, n]) => `<button data-part="${k}" aria-current="${k === part ? "page" : "false"}">${n}</button>`).join("")}</nav><div class="rp-in"></div></div>`, (first = true);
   $$(".lt button", host).forEach((b) => (b.onclick = () => { part = b.dataset.part; app.redraw(); host.scrollTop = 0; }));
   const el = $(".rp-in", host), seats = +($("#money input")?.value || Math.max(20, S.staff.filter((s) => s.role === "counsellor").length));
-  ({ overview, where, team, cost })[part](el, S, B.stats(app.redraw), seats);
+  ({ overview, lost, whatif, where, team, cost })[part](el, S, B.stats(app.redraw), part === "cost" ? seats : app);
   if (first) enter($$(":scope > *", el), { y: 10, step: 40 });
 }
 
-function overview(el, S, st) {
+// The two or three things that cost the most students, each with the students behind it.
+const fixes = (S, st) => { const list = findings(S, st).slice(0, 3); return box("What to fix first", "Found by counting, not by guessing", list.length ? `<ol class="fix">${list.map((f, i) => `<li><i>${i + 1}</i><div><b>${esc(f.title)}</b><p>${esc(f.why)}</p></div><button class="btn line" data-fix="${i}">See them</button></li>`).join("")}</ol>` : `<p class="fine">Nothing stands out. Everyone was answered and nobody was forgotten.</p>`, "wide"); };
+function overview(el, S, st, app) {
   const n = S.leads.length, reach = S.stages.map((s, i) => (i ? S.leads.filter((l) => S.stages.indexOf(l.stage) >= i).length : n)), lost = S.leads.filter((l) => l.stage === S.lost);
   const why = S.reasons.map((r) => [r, lost.filter((l) => l.lost === r).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]), won = reach.at(-1), wait = S.leads.filter((l) => l.wait).length;
   const day = (i) => new Date(Date.now() - (13 - i) * 864e5);
   el.innerHTML = `<div class="tl flat">${[["Students", n, `${lost.length} not joining`], ["Enrolled", won, `${n ? Math.round((won / n) * 100) : 0}% of all enquiries`], ["First reply", st ? B.span(middle(Object.values(st.reply))) : "…", "the usual wait for a first answer"], ["Waiting now", wait, "for a reply"]].map(([k, v, t]) => `<div><span>${k}</span><b>${v}</b><em>${t}</em></div>`).join("")}</div>
-    ${box("From enquiry to enrolment", "How many students got this far", B.bars(S.stages.map((s, i) => [s === "New" ? "Enquired" : s, reach[i] / Math.max(1, n), `${reach[i]} <small>${n ? Math.round((reach[i] / n) * 100) : 0}%</small>`, `s${i}`])))}
+    ${st ? fixes(S, st) : ""}${box("From enquiry to enrolment", "How many students got this far", B.bars(S.stages.map((s, i) => [s === "New" ? "Enquired" : s, reach[i] / Math.max(1, n), `${reach[i]} <small>${n ? Math.round((reach[i] / n) * 100) : 0}%</small>`, `s${i}`])))}
     ${box("New enquiries", "Last 14 days", st ? column(st.days.map((v, i) => [String(day(i).getDate()), v, day(i).toLocaleDateString("en-IN", { day: "numeric", month: "short" })]), "New enquiries each day") : `<p class="fine">Counting…</p>`)}
     ${why.length ? box("Why students are lost", "", B.bars(why.map(([r, k]) => [r, k / why[0][1], k, "dim"]))) : ""}`;
+  const list = st ? findings(S, st) : []; $$("[data-fix]", el).forEach((b) => (b.onclick = () => app.go("students", { ids: list[b.dataset.fix].ids, name: list[b.dataset.fix].title })));
 }
 function where(el, S) {
   const src = {}, course = {};
