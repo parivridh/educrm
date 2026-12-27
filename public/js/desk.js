@@ -18,10 +18,11 @@ import { drawCalendar } from "./calendar.js";
 import { drawPipeline, only as pipelineOf } from "./pipeline.js";
 import { ask } from "./ask.js";
 import { approve } from "./writer.js";
-import { drawReports, start as freshReports } from "./reports.js";
+import { drawReports, open as reportOn, start as freshReports } from "./reports.js";
 import * as inbox from "./inbox.js";
 import * as desk from "./frontdesk.js";
 import { drawFees } from "./fees.js";
+import { again } from "./guide.js";
 import { trial } from "./trial.js";
 import * as secure from "./secure.js";
 import * as B from "./boss.js";
@@ -44,7 +45,7 @@ const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.sta
 // What every page may use.
 const app = {
   get S() { return S; }, tab: () => tab, line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
-  go, title, sure, moveTo, takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
+  go, title, sure, test: () => simulator(), moveTo, takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
 };
 inbox.setup(app); desk.setup(app);
 
@@ -122,7 +123,7 @@ function frame() {
   const item = (id, pic, text) => `<button class="nav-item" ${id} title="${text}">${icon(pic)}<span>${text}</span><em></em></button>`;
   $("#app").innerHTML = `<div class="app"><aside class="nav" aria-label="Menu"><a class="nav-brand" href="/" target="_top" title="Back to the home page"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></a>
       <nav aria-label="Pages">${MENU[S.me.role].map((k) => item(`data-tab="${k}"`, PAGES[k][1], PAGES[k][0])).join("")}</nav>
-      <div class="nav-more">${S.demo && !accounts() ? `<h2>Try the demo</h2>${item('id="sim"', "send", "Test every channel")}` : ""}</div>
+      <div class="nav-more">${S.demo && !accounts() ? `<h2>Try the demo</h2>${item('id="sim"', "send", "Test every channel")}${item('id="five"', "check", "Five things to try")}` : ""}</div>
       <div class="nav-foot"><button class="me" id="who" title="Your settings">${avatar(S.me.name)}<span><b>${esc(S.me.name)}</b><em><i id="net" title="Live connection"></i>${ROLE[S.me.role]}</em></span></button></div></aside>${sash("nav")}
     <div class="page"><header class="top"><button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><div><h1 id="ttl"></h1><p id="sub"></p></div><button class="top-find" id="seek">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" || accounts() ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button></header>
       <main id="view" tabindex="0"></main></div></div>`;
@@ -132,13 +133,14 @@ function frame() {
   if (q.has("learn")) { q.delete("learn"); history.replaceState(null, "", location.pathname + (q.size ? "?" + q : "")); setTimeout(tour, 900); }
   $$("[data-tab]").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
   const on = (id, fn) => { const b = $("#" + id); if (b) b.onclick = fn; };
-  on("imp", () => bringIn(S, trouble)); on("walk", desk.addStudent); on("sim", simulator); on("who", profile); on("seek", jump);
+  on("imp", () => bringIn(S, trouble)); on("walk", desk.addStudent); on("sim", simulator); on("five", () => { again(); go("home"); }); on("who", profile); on("seek", jump);
   view();
 }
 // Opens a page. The second part says what to show on it, such as { view: "Overdue" } or { part: "log" }.
 function go(to, how = {}) {
   if (to === "students") tableShows(how);
   if (to === "pipeline") pipelineOf(how);
+  if (to === "reports" && how.part) reportOn(how.part);
   if (to === "security" && how.part) secure.open(how.part, how.lead);
   tab = to; view();
 }
@@ -176,7 +178,7 @@ function why(id) {
 function simulator() {
   const link = `${location.origin}/e/${A.office}`, q = qrcode(0, "M"); q.addData(link); q.make();
   const at = inbox.current(), l = at && lead(at);
-  trial({ qr: q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }), link, at, who: l?.name, open: (id) => inbox.pick(id), log: manager() && (() => go("security", { part: "log" })), trouble });
+  trial({ mail: S.mail, code: (t) => { const m = qrcode(0, "M"); m.addData(t); m.make(); return m.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); }, qr: q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }), link, at, who: l?.name, open: (id) => inbox.pick(id), log: manager() && (() => go("security", { part: "log" })), trouble });
 }
 function profile() {
   const root = document.documentElement, day = root.dataset.theme === "quartz";

@@ -392,7 +392,7 @@ export class Office extends DurableObject {
   }
 
   newLead(l, ts = Date.now()) {
-    const a = this.allocate(l, l.source !== "import"), phone = cleanPhone(l.phone), email = (l.email || "").toLowerCase().trim();
+    const a = l.to ? { owner: l.to, why: "You are testing real email" } : this.allocate(l, l.source !== "import"), phone = cleanPhone(l.phone), email = (l.email || "").toLowerCase().trim();
     this.carry(null, a.owner);
     return this.insert("leads", {
       id: uid(), name: redact(l.name), phone_enc: this.seal(phone), phone_ix: this.index(phone), phone_mask: maskPhone(phone), email_enc: this.seal(email), email_ix: this.index(email), email_mask: maskEmail(email), stop: null, guest: null,
@@ -420,10 +420,10 @@ export class Office extends DurableObject {
   }
   // Every inbound message from every channel ends up here. A student is waiting from their first
   // unanswered message until someone replies.
-  receive(msg, { sim = false, pid = null, set = {}, note } = {}) {
+  receive(msg, { sim = false, pid = null, set = {}, note, to } = {}) {
     const now = Date.now();
     let l = this.findLead(msg.from); const fresh = !l;
-    l ||= this.newLead({ ...msg.from, name: (msg.from.name || UNNAMED).slice(0, 60), source: msg.channel, consent: { when: now, how: "Contacted us first on " + msg.channel } });
+    l ||= this.newLead({ ...msg.from, name: (msg.from.name || UNNAMED).slice(0, 60), source: msg.channel, to, consent: { when: now, how: "Contacted us first on " + msg.channel } });
     const text = this.hide(l, msg.text), spoke = msg.meta?.duration > 0 && !msg.meta.missed; // a call that was picked up leaves nobody waiting
     // A form or the front desk gives the name that was typed, which may not be the student on file.
     this.event(l, msg.channel, "in", ["form", "walkin"].includes(msg.channel) ? redact(msg.from.name) : l.name, text, { sim, pid });
@@ -454,7 +454,11 @@ export class Office extends DurableObject {
     const raw = await ctx.request.text();
     if (!providers.signedByUs(env, id, raw, h.get("x-signature"))) this.forged(channel, ctx.ip);
     let msg, p; try { p = JSON.parse(raw); msg = normalise(channel, p); } catch { throw new Refuse(400, "Unreadable message."); }
-    if (!p.id || this.once(channel + p.id)) this.receive(msg, { set: channel === "email" ? { em: 1 } : {} });
+    if (!p.id || this.once(channel + p.id)) {
+      const t = this.tester, to = channel === "email" && t && Date.now() - t.ts < 5 * MIN && this.user(t.id)?.role === "counsellor" ? t.id : undefined;
+      const { l } = this.receive(msg, { set: channel === "email" ? { em: 2 } : {}, to }); // 2: they really wrote from this address
+      if (channel === "email") this.mailed = { id: l.id, ts: Date.now() };
+    }
   }
   // A message whose signature does not fit is dropped before anyone reads it. The log says so, but a flood of them cannot fill it.
   refusedMessage(channel) {
@@ -496,6 +500,9 @@ export class Office extends DurableObject {
       return true;
     }
     if (ch === "email" && this.real.email && l.em && l.email_enc) {
+      const main = this.env.LIVE_OFFICE === this.meta("id");
+      if (!main && l.em !== 2) return false; // a demo office only ever answers people who wrote to it, so it cannot mail a stranger
+      if (!main && this.one("SELECT COUNT(*) n FROM events WHERE ch='email' AND dir='out' AND sim=0 AND ts>?", Date.now() - DAY).n >= 20) throw new Refuse(429, "This demo office has sent its 20 real emails for today.");
       if (!(await providers.sendEmail(this.env, this.meta("id"), this.open(l.email_enc), "Your admission enquiry", `${text}\n\n${who}\nAdmissions`))) throw new Refuse(502, "The email could not be sent. Please try again.");
       return true;
     }
@@ -634,7 +641,7 @@ export class Office extends DurableObject {
     return {
       me: { id: u.id, name: u.name, role: u.role, device }, leads: leads.map((l) => (fin ? this.feeRow(l) : this.safe(l, l.owner === u.id))),
       staff: this.staff().map((x) => (c || fin ? { id: x.id, name: x.name, role: x.role } : this.staffRow(x))),
-      stages: STAGES, lost: LOST, reasons: REASONS, courses: COURSES, langs: LANGS, now: Date.now(), demo: this.demo, real: this.real, ai: this.ai,
+      stages: STAGES, lost: LOST, reasons: REASONS, courses: COURSES, langs: LANGS, now: Date.now(), demo: this.demo, real: this.real, mail: fin ? "" : providers.mailbox(this.env, this.meta("id")), ai: this.ai,
       files: c ? [{ id: this.meta("bait"), name: "Student numbers backup", note: "Full list, 2026" }] : [],
       ...(boss && {
         ...this.recentLog(), auditTotal: this.tail?.seq || this.one("SELECT MAX(seq) n FROM audit").n,
@@ -831,6 +838,16 @@ export class Office extends DurableObject {
       this.newPin(me.id, b.pin, me.session);
       this.log(me, "Changed their PIN");
       return;
+    }
+    if (method === "POST" && path === "/mail" && this.demo) {
+      // Somebody is testing real email: look in the inbox now, and hand what arrives to them.
+      if (!this.real.email) throw new Refuse(404, "Email is not connected.");
+      this.limit("mail" + me.id, 40, 10 * MIN);
+      const since = this.tester?.id === me.id && Date.now() - this.tester.ts < 5 * MIN ? this.tester.since : Date.now();
+      this.tester = { id: me.id, ts: Date.now(), since };
+      await providers.checkInbox(this.env, this.meta("id"));
+      const got = this.mailed, l = got && got.ts >= since && this.one("SELECT * FROM leads WHERE id=? AND erased=0", got.id);
+      return { lead: l && sees(me.role, me.id, l) ? l.id : null };
     }
     if (method === "POST" && path === "/simulate" && this.demo) {
       // Builds the exact payload a provider would post and sends it through the same gateway.

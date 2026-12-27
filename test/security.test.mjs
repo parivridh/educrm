@@ -201,7 +201,7 @@ test("a student's page and the counsellor's screen talk live, and the counsellor
 });
 test("webhooks are shut, other websites are refused, consent is required", async () => {
   const o = await setup();
-  for (const ch of ["sms", "whatsapp", "email"]) assert.equal((await post(`/hooks/${o.id}/${ch}`, { sender: "1", message: "x" })).status, 404);
+  for (const ch of ["sms", "whatsapp", "email"]) assert.ok([401, 404].includes((await post(`/hooks/${o.id}/${ch}`, { sender: "1", message: "x" })).status)); // 401 where email is connected
   assert.equal((await form(o, {}, { origin: "https://evil.example" })).status, 403);
   assert.equal((await form(o, { consent: false })).status, 400);
 });

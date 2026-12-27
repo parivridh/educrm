@@ -1,5 +1,5 @@
 // The outside services that need an account: WhatsApp (Meta), email (any Gmail inbox) and a relay for calls.
-// Each stays off until its secrets are set. Messages only ever go out from the one office named in LIVE_OFFICE.
+// Each stays off until its secrets are set. WhatsApp only goes out from the one office named in LIVE_OFFICE.
 import nodeCrypto from "node:crypto";
 
 const hmac = (key, text) => nodeCrypto.createHmac("sha256", key).update(text).digest("hex");
@@ -7,8 +7,10 @@ const same = (a, b) => a.length === b.length && nodeCrypto.timingSafeEqual(Buffe
 
 export const live = (env, office) => ({
   whatsapp: env.LIVE_OFFICE === office && !!(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_ID && env.WHATSAPP_APP_SECRET),
-  email: env.LIVE_OFFICE === office && !!(env.EMAIL_URL && env.WEBHOOK_SECRET),
+  email: (env.LIVE_OFFICE === office || !!env.EMAIL_BOX) && !!(env.EMAIL_URL && env.WEBHOOK_SECRET),
 });
+// With EMAIL_BOX, one Gmail inbox serves every office: each has an address of its own in it, college+<office>@gmail.com.
+export const mailbox = (env, office) => (env.EMAIL_BOX && live(env, office).email ? env.EMAIL_BOX.replace("@", `+${office}@`) : "");
 
 // Our own signature, used by the Gmail script and by any small relay in front of a provider.
 export const signedByUs = (env, office, raw, sig) => !!env.WEBHOOK_SECRET && same(hmac(env.WEBHOOK_SECRET, office + "." + raw), sig || "");
@@ -40,13 +42,17 @@ export async function sendWhatsApp(env, to, text) {
   if (!r.ok) console.error("WhatsApp refused a message", r.status);
   return r.ok;
 }
-export async function sendEmail(env, office, to, subject, text) {
-  const mail = JSON.stringify({ to, subject, text, ts: Date.now() });
+async function toInbox(env, office, order) {
+  const mail = JSON.stringify({ office, ...order, ts: Date.now() });
   const r = await post(env.EMAIL_URL, {}, JSON.stringify({ mail, sig: hmac(env.WEBHOOK_SECRET, office + "." + mail) }));
-  const ok = r.ok && (await r.text()).trim() === "sent";
-  if (!ok) console.error("The email script refused a message", r.status);
+  return r.ok ? (await r.text()).trim() : "";
+}
+export async function sendEmail(env, office, to, subject, text) {
+  const ok = (await toInbox(env, office, { to, subject, text, replyTo: mailbox(env, office) || undefined })) === "sent";
+  if (!ok) console.error("The email script refused a message");
   return ok;
 }
+export const checkInbox = (env, office) => toInbox(env, office, { check: true }); // looks for new mail now instead of within the minute
 // Voice and video normally run straight between two browsers. If a network blocks that, Cloudflare's relay carries them.
 export async function iceServers(env) {
   if (!env.TURN_KEY_ID || !env.TURN_KEY_TOKEN) return [];

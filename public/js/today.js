@@ -6,6 +6,7 @@ import { enter } from "./anim.js";
 import { initials, tone, isLate, dueToday, waitLevel, noNext } from "./insights.js";
 import { tally } from "./counsel.js";
 import { canWrite } from "./writer.js";
+import { guide, wireGuide } from "./guide.js";
 import * as A from "./api.js";
 import * as B from "./boss.js";
 
@@ -45,7 +46,7 @@ const SHOW = 5;
 function mine(host, S, app, first) {
   const list = tasks(S), t = tally(S.me.id), live = active(S), soon = live.filter((l) => l.due && l.due > Date.now()).sort((a, b) => a.due - b.due).slice(0, 4), most = Math.max(1, ...S.stages.map((s) => S.leads.filter((l) => l.stage === s).length));
   const wait = live.filter((l) => l.wait).length, late = live.filter((l) => isLate(l)).length, today = live.filter((l) => dueToday(l)).length, won = S.leads.filter((l) => l.stage === "Enrolled").length, top = list[0], written = list.map((x) => x.l).filter(canWrite);
-  host.innerHTML = `<div class="hm">${welcome(S, "Your day", top ? `<button class="btn" data-first>${top.verb === "Get number" ? "Start" : top.verb} ${top.verb === "Reply" ? "to " : top.verb === "Follow up" ? "with " : top.verb === "Get number" ? "with " : ""}${esc(top.l.name.split(" ")[0])}${icon("arrow")}</button>` : "")}
+  host.innerHTML = `<div class="hm">${welcome(S, "Your day", top ? `<button class="btn" data-first>${top.verb === "Get number" ? "Start" : top.verb} ${top.verb === "Reply" ? "to " : top.verb === "Follow up" ? "with " : top.verb === "Get number" ? "with " : ""}${esc(top.l.name.split(" ")[0])}${icon("arrow")}</button>` : "")}${guide(S, app)}
     ${tiles([["Waiting for a reply", wait, wait ? "The longest wait is first" : "Everyone has an answer", "inbox", "h-blue", "Waiting"], ["Overdue follow-ups", late, late ? "You promised to get back" : "Every promise is kept", "alert", "h-red", "Overdue", late ? "warn" : ""], ["Due today", today, today ? "Planned for today" : "Nothing planned", "calendar", "h-cyan", "Due today"], ["Enrolled", won, `${Math.round((won / Math.max(1, S.leads.length)) * 100)}% of your students`, "cap", "h-violet", "Enrolled", "good"]])}
     <section class="hm-do">${head("clock", "h-blue", "Do these next", list.length ? "The longest wait comes first" : "", written.length > 1 ? `<button class="btn ai1" data-ap>${icon("spark")}Let AI draft ${written.length} replies</button>` : "")}
       <ul>${list.slice(0, SHOW).map(({ l, verb, why, said, level }, i) => `<li class="do ${i ? "" : "top1"}" data-id="${l.id}">${avatar(l.name)}<div><b>${esc(l.name)}</b><i class="rn">${esc(l.roll)}</i><span class="tag ${level}">${esc(why)}</span><p>${esc(said)}</p></div><button class="btn ${i ? "line" : "main"}" data-do="${verb}">${verb}</button></li>`).join("")
@@ -58,7 +59,7 @@ function mine(host, S, app, first) {
   const begin = $("[data-first]", host); if (begin) begin.onclick = () => $(".top1 .btn", host).click();
   $$("[data-view]", host).forEach((b) => (b.onclick = () => show(app, b.dataset.view)));
   $$(".do", host).forEach((r) => (r.onclick = (e) => { const b = e.target.closest("[data-do]"); if (b?.dataset.do === "Get number") return app.askNumber(app.lead(r.dataset.id)); app.pick(r.dataset.id, true).then(() => b?.dataset.do === "Call back" && app.ring()); }));
-  wire(host, app);
+  wire(host, app, S);
   if (first) enter($$(".hi1, .tl > *, .hm > section:not(.hi1)", host), { y: 12, step: 32 });
 }
 
@@ -77,7 +78,7 @@ function team(host, S, app, first) {
     ...(uneven ? [["", "people", "The work is not shared evenly", `One counsellor has ${Math.max(...loads)} open students, another has ${Math.min(...loads)}.`, `<button class="btn line" data-even>Share evenly</button>`]] : []),
   ];
   const longest = [...wait, ...late].sort((a, b) => (a.wait || a.due) - (b.wait || b.due)).slice(0, 8);
-  host.innerHTML = `<div class="hm boss">${welcome(S, boss ? "The whole office" : "Your team", wait.length ? `<button class="btn" data-view="Waiting">See who is waiting${icon("arrow")}</button>` : "")}${tiles(four)}
+  host.innerHTML = `<div class="hm boss">${welcome(S, boss ? "The whole office" : "Your team", wait.length ? `<button class="btn" data-view="Waiting">See who is waiting${icon("arrow")}</button>` : "")}${guide(S, app)}${tiles(four)}
     <section class="hm-need">${head("alert", "h-red", "Needs you")}<ul>${need.map(([c, i, t, p, b]) => `<li class="${c}">${icon(i)}<div><b>${esc(t)}</b><p>${esc(p)}</p></div>${b}</li>`).join("") || `<li class="none">${icon("check")}<div><b>Nothing needs you right now</b><p>${boss ? "Nobody is locked out and no unknown device is waiting." : "Everyone is being looked after."}</p></div></li>`}</ul></section>
     <section class="hm-fix glow">${head("bulb", "h-cyan", "What to fix first", "Found by counting, not by guessing")}<ul>${st ? fix.map((f, i) => `<li><div><b>${esc(f.title)}</b><p>${esc(f.why)}</p></div><button class="btn line" data-fix="${i}">See them</button></li>`).join("") || `<li class="none">${icon("check")}<div><b>Nothing stands out</b><p>Everyone was answered and nobody was forgotten.</p></div></li>` : `<li class="fine">Counting…</li>`}</ul>${wide('data-to="reports"', "Open reports", "cy")}</section>
     <section class="hm-team">${head("people", "h-blue", "Your team", "Press a name to see their students")}<div class="scroll"><table><thead><tr><th>Counsellor</th><th>Open students</th><th>Waiting</th><th>Overdue</th><th>Enrolled</th><th>First reply</th></tr></thead><tbody>${cs.map((c) => { const o = of(c.id), w = o.filter((l) => l.wait).length, d = o.filter((l) => isLate(l)).length; return `<tr data-who="${c.id}"><td><button class="person">${avatar(c.name)}<span><b>${esc(c.name)}</b><em class="${c.locked ? "bad" : c.online ? "good" : ""}">${c.locked ? "Locked" : c.online ? "Online" : "Offline"}</em></span></button></td><td><span class="load"><b class="track"><i style="width:${(o.length / most) * 100}%"></i></b>${o.length}</span></td><td>${w || "–"}</td><td class="${d ? "bad" : ""}">${d || "–"}</td><td>${S.leads.filter((l) => l.owner === c.id && l.stage === "Enrolled").length}</td><td>${st ? (st.reply[c.id] == null ? "–" : B.span(st.reply[c.id])) : "…"}</td></tr>`; }).join("")}</tbody></table></div></section>
@@ -89,10 +90,11 @@ function team(host, S, app, first) {
   $$("[data-view]", host).forEach((b) => (b.onclick = () => show(app, b.dataset.view)));
   $$("[data-fix]", host).forEach((b) => (b.onclick = () => app.go("students", { ids: fix[b.dataset.fix].ids, name: fix[b.dataset.fix].title })));
   const even = $("[data-even]", host); if (even) even.onclick = () => B.shareEvenly(S, app.sure);
-  wire(host, app);
+  wire(host, app, S);
   if (first) enter($$(".hi1, .tl > *, .hm > section:not(.hi1)", host), { y: 12, step: 36 });
 }
-function wire(host, app) {
+function wire(host, app, S) {
+  wireGuide(host, S, app);
   $$("[data-open]", host).forEach((b) => (b.onclick = () => app.pick(b.dataset.open)));
   $$("[data-stage]", host).forEach((b) => (b.onclick = () => app.go("students", { stage: b.dataset.stage })));
   $$("[data-to]", host).forEach((b) => (b.onclick = () => app.go(b.dataset.to)));

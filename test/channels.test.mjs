@@ -45,7 +45,7 @@ test("a reply really goes to WhatsApp, and staff still see no number", async () 
   assert.equal(m.url, "/graph/555/messages"); assert.equal(m.auth, "Bearer meta-token"); assert.equal(b.to, PHONE); assert.equal(b.text.body, "Yes, it is open.");
   assert.ok(!r.text.includes(PHONE));
 });
-test("made-up students never receive a real message", async () => {
+test("sample students never receive a real message", async () => {
   const s = await state(), l = s.leads.find((x) => x.consent.how === "Sample record"), n = (await sent()).length;
   for (const channel of ["whatsapp", "email"]) await boss("POST", `/lead/${l.id}/send`, { channel, text: "Hello" });
   assert.equal((await sent()).length, n); assert.ok((await boss("GET", `/lead/${l.id}`)).json.events.slice(-2).every((e) => e.sim === 1));
@@ -61,20 +61,20 @@ test("the Gmail script and the server understand each other, both ways", async (
   // Runs the script itself, with stand-ins for Google's services.
   const calls = [], mails = [], read = []; const cache = new Map();
   const g = {
-    PropertiesService: { getScriptProperties: () => ({ getProperties: () => ({ SITE: BASE, OFFICE: id, SECRET: "hook-secret", ADDRESS: "college+admissions@gmail.com" }) }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperties: () => ({ SITE: BASE, OFFICE: id, SECRET: "hook-secret", ADDRESS: "admissions@college.in" }) }) },
     Utilities: { Charset: { UTF_8: 1 }, computeHmacSha256Signature: (t, k) => [...createHmac("sha256", k).update(t).digest()].map((b) => (b > 127 ? b - 256 : b)) },
-    GmailApp: { search: (q) => (calls.push(q), [{ getMessages: () => [{ isUnread: () => true, getId: () => "m1", getFrom: () => `"Mail Student" <${MAIL}>`, getSubject: () => "Fees", getPlainBody: () => "What is the fee?\nOn Sat, Dec 26, 2026 at 6:00 PM Admissions <x@gmail.com> wrote:\n> older mail", markRead: () => read.push(1) }] }]), sendEmail: (...a) => mails.push(a) },
-    UrlFetchApp: { fetch: (url, o) => (calls.push({ url, o }), { getResponseCode: () => 200 }) },
-    CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k), put: (k, v) => cache.set(k, v) }) }, ContentService: { createTextOutput: (t) => t }, Date: class extends Date { getHours() { return 11; } },
+    GmailApp: { search: (q) => (/^from/.test(q) ? [] : (calls.push(q), [{ getMessages: () => [{ isUnread: () => true, getId: () => "m1", getFrom: () => `"Mail Student" <${MAIL}>`, getSubject: () => "Fees", getPlainBody: () => "What is the fee?\nOn Sat, Dec 26, 2026 at 6:00 PM Admissions <x@gmail.com> wrote:\n> older mail", markRead: () => read.push(1), getTo: () => "admissions@college.in", getCc: () => "", getAttachments: () => [] }] }])), sendEmail: (...a) => mails.push(a) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) }, UrlFetchApp: { fetch: (url, o) => (calls.push({ url, o }), { getResponseCode: () => 200 }) },
+    CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k), put: (k, v) => cache.set(k, v) }) }, ContentService: { createTextOutput: (t) => t },
   };
   vm.runInNewContext(readFileSync("integrations/gmail.gs", "utf8"), g); g.collect();
-  assert.ok(calls[0].includes("to:(college+admissions@gmail.com)")); const { url, o } = calls[1];
+  assert.ok(calls[0].includes("to:(admissions@college.in)")); const { url, o } = calls[1];
   assert.ok(!o.payload.includes("older mail"));
   for (let i = 0; i < 2; i++) assert.equal((await fetch(url, { method: "POST", headers: o.headers, body: o.payload })).status, 200);
   assert.equal((await fetch(url, { method: "POST", headers: { "x-signature": "0".repeat(64) }, body: o.payload })).status, 401);
   const l = await find("Mail Student"); assert.equal((await boss("GET", `/lead/${l.id}`)).json.events.filter((e) => e.dir === "in").length, 1);
   const n = (await sent()).length; assert.equal((await boss("POST", `/lead/${l.id}/send`, { channel: "email", text: "Two lakh a year." })).status, 200);
-  const e = { postData: { contents: (await sent())[n].body } };
+  const e = { postData: { contents: (await sent())[n].body } }; 
   assert.equal(g.doPost(e), "sent"); assert.equal(g.doPost(e), "refused"); assert.equal(mails.length, 1); assert.equal(mails[0][0], MAIL); assert.ok(mails[0][2].startsWith("Two lakh a year."));
   assert.equal(g.doPost({ postData: { contents: JSON.stringify({ mail: JSON.stringify({ to: "x@y.z", ts: Date.now() }), sig: "bad" }) } }), "refused");
 });

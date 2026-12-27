@@ -14,6 +14,7 @@ const box = (title, sub, body, cls = "") => `<section class="bx ${cls}"><header>
 const column = (list, label) => { const top = Math.max(1, ...list.map((x) => x[1])); return `<div class="cl" role="img" aria-label="${label}">${list.map(([name, v, full]) => `<div title="${full || name}: ${v}"><b>${v || ""}</b><i style="height:${(v / top) * 100}%"></i><em>${name}</em></div>`).join("")}</div>`; };
 const middle = (list) => (list.length ? [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] : null);
 
+export const open = (p) => (part = p);
 export function drawReports(host, S, app, first) {
   const parts = [["overview", "Overview"], ["lost", "Why they left"], ["whatif", "What if"], ["where", "Where from"], ["team", "Team"], ...(S.me.role === "manager" ? [["cost", "Cost"]] : [])];
   if ($("input:active", host)) return;
