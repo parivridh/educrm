@@ -1,5 +1,6 @@
 // The inbox: everyone on the left, the longest wait first, and one student on the right with every call, message and visit in one place.
 import { $, $$, esc, icon, CH, cameBy, ago, until, clock, day, toast, modal } from "./ui.js";
+import { sash } from "./sash.js";
 import { flip, enter, shutter, wipe } from "./anim.js";
 import { startCall } from "./call.js";
 import { gist } from "./brief.js";
@@ -44,7 +45,7 @@ export function queue() {
 }
 export function drawInbox(host, isFirst) {
   if (!$(".ib", host)) {
-    host.innerHTML = `<div class="ib"><section class="ib-list" aria-label="Students"><div id="shelves" class="lt" role="group" aria-label="Which students"></div><div id="rows"></div></section><section class="ib-one" id="thread"></section></div>`;
+    host.innerHTML = `<div class="ib"><section class="ib-list" aria-label="Students"><div id="shelves" class="lt" role="group" aria-label="Which students"></div><div id="rows"></div>${sash("ib")}</section><section class="ib-one" id="thread"></section></div>`;
     $("#rows").onclick = (e) => { const r = e.target.closest("[data-id]"); if (r) pick(r.dataset.id); };
     $("#shelves").onclick = (e) => { const b = e.target.closest("[data-shelf]"); if (b) { shelf = b.dataset.shelf; paint(); $("#rows").scrollTop = 0; } };
     drawThread(); isFirst = true;
@@ -54,7 +55,7 @@ export function drawInbox(host, isFirst) {
 }
 const row = (l) => {
   const said = l.wait ? l.ask || (l.wch === "walkin" ? "Came to the office" : l.wch === "call" || l.wch === "video" ? "Tried to call" : "Waiting for an answer") : l.stop ? "Asked for no contact" : l.due && !over(l) ? `Follow-up ${until(l.due).replace(" late", " overdue")}` : l.lost || (l.stage === "Enrolled" ? "Enrolled" : "Nothing planned");
-  return `<button class="ib-row ${l.id === open ? "on" : ""} ${l.wait ? "wait" : ""}" data-id="${l.id}">${avatar(l.name)}<b>${esc(l.name)}<i class="rn">${esc(l.roll)}</i></b><time class="${l.wait ? waitLevel(l.wait) : ""}">${here(l) ? "Online" : l.wait ? waited(l.wait) : l.touched ? ago(l.touched).replace(" ago", "") : ""}</time><span class="${!l.wait && isLate(l) && !over(l) ? "bad" : ""}">${esc(said)}</span><small><i class="sd s${app.S.stages.indexOf(l.stage)}"></i>${esc(l.stage)}, ${esc(l.course)}${!over(l) && !l.stop && score(l, app.S.stages).label === "Hot" ? `<i class="hotmark">Hot</i>` : ""}</small></button>`;
+  return `<button title="${esc(l.name)}" class="ib-row ${l.id === open ? "on" : ""} ${l.wait ? "wait" : ""}" data-id="${l.id}">${avatar(l.name)}<b>${esc(l.name)}<i class="rn">${esc(l.roll)}</i></b><time class="${l.wait ? waitLevel(l.wait) : ""}">${here(l) ? "Online" : l.wait ? waited(l.wait) : l.touched ? ago(l.touched).replace(" ago", "") : ""}</time><span class="${!l.wait && isLate(l) && !over(l) ? "bad" : ""}">${esc(said)}</span><small><i class="sd s${app.S.stages.indexOf(l.stage)}"></i>${esc(l.stage)}, ${esc(l.course)}${!over(l) && !l.stop && score(l, app.S.stages).label === "Hot" ? `<i class="hotmark">Hot</i>` : ""}</small></button>`;
 };
 function paint(isFirst) {
   const rows = queue(), mine = app.S.leads.filter((l) => l.stage !== app.S.lost); if (!$("#rows")) return;

@@ -1,6 +1,7 @@
 // Home. A counsellor sees who needs them now, in order, with one button each. A lead or a manager sees what needs them, then the team.
 import { findings } from "./minds.js";
 import { $, $$, esc, icon, until, clock, ago } from "./ui.js";
+import { sash } from "./sash.js";
 import { enter } from "./anim.js";
 import { initials, tone, isLate, dueToday, waitLevel, noNext } from "./insights.js";
 import { tally } from "./counsel.js";
@@ -49,14 +50,14 @@ function mine(host, S, app, first) {
       <ul>${list.slice(0, SHOW).map(({ l, verb, why, said, level }, i) => `<li class="do ${i ? "" : "top1"}" data-id="${l.id}">${avatar(l.name)}<div><b>${esc(l.name)}</b><i class="rn">${esc(l.roll)}</i><span class="tag ${level}">${esc(why)}</span><p>${esc(said)}</p></div><button class="btn ${i ? "line" : "main"}" data-do="${verb}">${verb}</button></li>`).join("")
         || `<li class="none">${icon("check")}<b>All caught up</b><p>New enquiries show up here by themselves.</p></li>`}</ul>
       ${list.length > SHOW ? wide('data-to="inbox"', `See all ${list.length} in the inbox`) : ""}</section>
-    <div class="hm-side"><section class="glow">${head("pipeline", "h-cyan", "Your students")}<ul class="stages">${S.stages.map((s, i) => { const n = S.leads.filter((l) => l.stage === s).length; return `<li><button data-stage="${esc(s)}"><i class="sd s${i}"></i><span>${esc(s)}</span><b class="track"><i class="s${i}" style="width:${(n / most) * 100}%"></i></b><em>${n}</em></button></li>`; }).join("")}</ul>${wide('data-to="pipeline"', "Open the pipeline", "cy")}</section>
+    <div class="hm-side">${sash("hm")}<section class="glow">${head("pipeline", "h-cyan", "Your students")}<ul class="stages">${S.stages.map((s, i) => { const n = S.leads.filter((l) => l.stage === s).length; return `<li><button data-stage="${esc(s)}"><i class="sd s${i}"></i><span>${esc(s)}</span><b class="track"><i class="s${i}" style="width:${(n / most) * 100}%"></i></b><em>${n}</em></button></li>`; }).join("")}</ul>${wide('data-to="pipeline"', "Open the pipeline", "cy")}</section>
       <section>${head("calendar", "h-violet", "Coming up")}<ul class="soon">${soon.map((l) => `<li><button data-open="${l.id}"><span>${esc(l.name)}</span><em>${until(l.due)}</em></button></li>`).join("") || `<li class="fine">No follow-ups planned.</li>`}</ul></section>
       <section>${head("chart", "h-green", "Today so far")}<dl class="nums"><div><dd>${t.sent}</dd><dt>replies</dt></div><div><dd>${t.calls}</dd><dt>calls</dt></div><div><dd>${t.who.length}</dd><dt>helped</dt></div></dl></section></div></div>`;
   const begin = $("[data-first]", host); if (begin) begin.onclick = () => $(".top1 .btn", host).click();
   $$("[data-view]", host).forEach((b) => (b.onclick = () => show(app, b.dataset.view)));
   $$(".do", host).forEach((r) => (r.onclick = (e) => { const b = e.target.closest("[data-do]"); if (b?.dataset.do === "Get number") return app.askNumber(app.lead(r.dataset.id)); app.pick(r.dataset.id, true).then(() => b?.dataset.do === "Call back" && app.ring()); }));
   wire(host, app);
-  if (first) enter($$(".hi1, .tl > *, .hm > section:not(.hi1), .hm-side > section", host), { y: 12, step: 32 });
+  if (first) enter($$(".hi1, .tl > *, .hm > section:not(.hi1)", host), { y: 12, step: 32 });
 }
 
 const show = (app, v) => app.go("students", v === "Enrolled" ? { stage: "Enrolled" } : { view: v });

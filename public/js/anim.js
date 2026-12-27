@@ -12,8 +12,8 @@ export function flip(root, selector, render, first = false) {
   if (calm) return;
   $$(selector, root).forEach((e, i) => {
     const b = before.get(e.dataset.id), n = e.getBoundingClientRect();
-    if (first || !before.size) { if (i < 40) go(e, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: Math.min(i, 10) * 24 }); }
-    else if (!b) { go(e, [{ opacity: 0, transform: "translateX(-40px)", boxShadow: "inset 0 0 0 2px #2fe0cf, 0 0 40px #2fe0cf" }, { opacity: 1, transform: "none", boxShadow: "inset 0 0 0 2px #2fe0cf, 0 0 40px #2fe0cf", offset: 0.35 }, { boxShadow: "inset 0 0 0 0 transparent, 0 0 0 transparent" }], { duration: 1700 }); }
+    if (first || !before.size) { if (i < 40) go(e, [{ transform: "translateX(-28px)" }, { transform: "none" }], { duration: 260, delay: Math.min(i, 10) * 18 }); }
+    else if (!b) { go(e, [{ transform: "translateX(-100%)", boxShadow: "inset 0 0 0 2px #2fe0cf, 0 0 40px #2fe0cf" }, { transform: "none", boxShadow: "inset 0 0 0 2px #2fe0cf, 0 0 40px #2fe0cf", offset: 0.35 }, { boxShadow: "inset 0 0 0 0 transparent, 0 0 0 transparent" }], { duration: 1700 }); }
     else if (Math.abs(b.x - n.x) + Math.abs(b.y - n.y) > 2) { e.style.zIndex = 2; go(e, [{ transform: `translate(${b.x - n.x}px,${b.y - n.y}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.77,0,.175,1)" }).onfinish = () => (e.style.zIndex = ""); }
   });
 }

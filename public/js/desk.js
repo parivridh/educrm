@@ -1,6 +1,7 @@
 // The staff app: the menu and the line to the server around every page. Each page is a file of its own.
 import { helpers, tour } from "./learn.js";
 import { $, $$, esc, icon, CH, clockS, toast, modal, burst, calm } from "./ui.js";
+import { sash, sashes, folded } from "./sash.js";
 import { dissolve } from "./anim.js";
 import * as A from "./api.js";
 import { sound, muted, mute } from "./sound.js";
@@ -22,6 +23,7 @@ import * as desk from "./frontdesk.js";
 import * as secure from "./secure.js";
 import * as B from "./boss.js";
 import qrcode from "./qrcode.mjs";
+sashes();
 
 const ROLE = { counsellor: "Counsellor", lead: "Team lead", manager: "Manager" }, IDLE = 15 * 60e3; // minutes away before signing out
 // Name, picture, and one plain sentence under the title of the page.
@@ -118,8 +120,8 @@ function frame() {
   $("#app").innerHTML = `<div class="app"><aside class="nav" aria-label="Menu"><a class="nav-brand" href="/" target="_top" title="Back to the home page"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></a>
       <nav aria-label="Pages">${MENU[S.me.role].map((k) => item(`data-tab="${k}"`, PAGES[k][1], PAGES[k][0])).join("")}</nav>
       <div class="nav-more">${S.demo ? `<h2>Try the demo</h2>${item('id="sim"', "send", "Send a test message")}<h2>Try to steal data</h2>${traps}${manager() ? item('id="hack"', "shield", "Attack this office") : ""}` : `<h2>Files</h2>${traps}`}</div>
-      <div class="nav-foot"><button class="me" id="who" title="Your settings">${avatar(S.me.name)}<span><b>${esc(S.me.name)}</b><em><i id="net" title="Live connection"></i>${ROLE[S.me.role]}</em></span></button></div></aside>
-    <div class="page"><header class="top"><div><h1 id="ttl"></h1><p id="sub"></p></div><button class="top-find" id="seek">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button></header>
+      <div class="nav-foot"><button class="me" id="who" title="Your settings">${avatar(S.me.name)}<span><b>${esc(S.me.name)}</b><em><i id="net" title="Live connection"></i>${ROLE[S.me.role]}</em></span></button></div></aside>${sash("nav")}
+    <div class="page"><header class="top"><button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><div><h1 id="ttl"></h1><p id="sub"></p></div><button class="top-find" id="seek">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button></header>
       <main id="view" tabindex="0"></main></div></div>`;
   helpers($("#view"));
   // Asked for on the front page: show this person around, once.
