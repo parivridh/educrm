@@ -1276,6 +1276,23 @@ export class Office extends DurableObject {
       else throw new Refuse(400, "Unknown.");
       this.meta("board", JSON.stringify(all)); return mine();
     }
+    // What each counsellor did in the last 24 hours, counted from the timeline, so nobody has to write it down. A counsellor hands it in
+    // with one line of their own. Counts only: no student is named.
+    if (path === "/day") {
+      const kept = JSON.parse(this.meta("day") || "{}"), from = now - DAY, mine = me.role === "counsellor";
+      if (method === "POST") {
+        this.need(me, "counsellor"); const note = str(b.note, 240); if (redact(note) !== note) throw new Refuse(400, "Leave out phone numbers and emails. Use the student’s roll number.");
+        kept[me.id] = { in: now, note }; this.meta("day", JSON.stringify(kept)); this.log(me, "Handed in the day report"); this.push((a) => ["lead", "manager"].includes(a.role), { t: "day", by: me.name });
+      }
+      const rows = new Map(this.all("SELECT id, name FROM users WHERE role='counsellor'").filter((u) => !mine || u.id === me.id).map((u) => [u.id, { id: u.id, name: u.name, sent: 0, calls: 0, heard: 0, fresh: 0, moved: 0, joined: 0, ...(kept[u.id]?.in > from && kept[u.id]) }])), named = new Map([...rows.values()].map((r) => [r.name, r]));
+      const with_ = new Map(this.all("SELECT id, owner, created, stage, since FROM leads WHERE erased=0").map((l) => { const r = rows.get(l.owner); if (r && l.created > from) r.fresh++; if (r && l.stage === "Enrolled" && l.since > from) r.joined++; return [l.id, r]; })), heard = new Set();
+      for (const e of this.all("SELECT lead, ch, dir, who FROM events WHERE ts>? AND dir IN ('in','out')", from)) {
+        if (e.dir === "in") { const r = with_.get(e.lead); if (r && !heard.has(e.lead)) { heard.add(e.lead); r.heard++; } continue; }
+        const r = named.get(e.who); if (r) ["call", "video"].includes(e.ch) ? r.calls++ : e.ch !== "note" && r.sent++;
+      }
+      for (const h of this.all("SELECT who FROM history WHERE ts>? AND field='Stage'", from)) { const r = named.get(h.who); if (r) r.moved++; }
+      return { rows: [...rows.values()] };
+    }
     // Names and courses that somebody other than a manager changed in the last week, and that no manager has looked at yet.
     if (method === "GET" && path === "/changes") { this.need(me, "manager"); return { rows: this.edits(true) }; }
     if (method === "POST" && path === "/changes") {

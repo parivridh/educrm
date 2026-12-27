@@ -43,7 +43,7 @@ const PAGES = {
   calendar: ["Calendar", "calendar", "The follow-ups you promised, day by day."], pipeline: ["Pipeline", "pipeline", "How close each student is to joining. Drag a card to move it."],
   channels: ["Channels", "hub", "Every call, message and visit, through one gateway into one timeline."],
   fees: ["Fees", "file", "Students who have applied or joined, and whether their fee has come in."],
-  tools: ["Tools", "check", "Your to-do list, who to call, notices, targets and fee plans."],
+  tools: ["Tools", "check", "Your to-do list, who to call, fee plans, seats left, targets, the day report and notices."],
   reports: ["Reports", "chart", "How admissions are going."], security: ["Security", "shield", "Who can get in, and everything anyone has done."],
 };
 const MENU = { counsellor: ["home", "inbox", "students", "calendar", "pipeline", "tools"], lead: ["home", "inbox", "students", "calendar", "pipeline", "tools", "channels", "reports"], manager: ["home", "inbox", "students", "calendar", "pipeline", "tools", "fees", "channels", "reports", "security"] };
@@ -107,6 +107,7 @@ const ON = {
   lead(m) { const old = lead(m.lead.id); merge(m.lead); channels.heard(m); soon(); inbox.heard(m, old); },
   edits(m) { S.edits = m.n; if (m.by) toast(`${m.by.split(" ")[0]} changed a student’s ${m.what}`, "look", ["Check it", () => go("security", { part: "changes" })]); soon(); },
   notice(m) { sound("arrive"); toast(`${m.by.split(" ")[0]}: ${m.text}`, "look", ["Open the board", () => go("tools", { part: "board" })]); tools.stale(); },
+  day(m) { toast(`${m.by.split(" ")[0]} handed in the day report`, "look", ["Read it", () => go("tools", { part: "day" })]); tools.stale(); },
   nudge(m) { nudges.heard(app, m.n); },
   seats(m) { S.seats = m.seats; S.left = m.left; soon(); },
   replies(m) { S.saved = m.saved; soon(); },

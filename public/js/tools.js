@@ -7,12 +7,12 @@ import { avatar, tiles } from "./today.js";
 import { isLate, dueToday, isOpen, score, held } from "./insights.js";
 import { waiting } from "./nudge.js";
 
-const PARTS = [["todo", "My to-do list"], ["calls", "Call list"], ["plan", "Fee plan"], ["targets", "Targets"], ["board", "Notice board"]];
-let part = "todo", data = null, asking = false, S, app;
+const PARTS = [["todo", "My to-do list"], ["calls", "Call list"], ["plan", "Fee plan"], ["seats", "Seats left"], ["targets", "Targets"], ["day", "Day report"], ["board", "Notice board"]];
+let part = "todo", report = null, data = null, asking = false, S, app;
 const F = { fee: 90000, off: 10, parts: 3, to: "" };
 export const open = (p) => (part = PARTS.some(([k]) => k === p) ? p : "todo");
-export const forget = () => { part = "todo"; data = null; asking = false; };
-export const stale = () => { data = null; if (app?.tab() === "tools") app.redraw(); };
+export const forget = () => { part = "todo"; data = report = null; asking = false; };
+export const stale = () => { data = report = null; if (app?.tab() === "tools") app.redraw(); };
 
 export function drawTools(host, state, tools, first) {
   S = state; app = tools;
@@ -20,7 +20,7 @@ export function drawTools(host, state, tools, first) {
   if ($(".tw", host)?.dataset.part !== part) { host.innerHTML = `<div class="rp tw" data-part="${part}"><nav class="lt" aria-label="Tools">${PARTS.map(([k, n]) => `<button data-part="${k}" aria-current="${k === part ? "page" : "false"}">${n}</button>`).join("")}</nav><div class="tw-in"></div></div>`; first = true; }
   $$(".lt button", host).forEach((b) => (b.onclick = () => { part = b.dataset.part; app.redraw(); host.scrollTop = 0; }));
   const el = $(".tw-in", host); if (!first && el.contains(document.activeElement) && document.activeElement.matches("input,textarea,select")) return; // never redraw under somebody who is typing
-  ({ todo, calls, plan, targets, board })[part](el); if (first) enter($$(":scope > *", el), { y: 10, step: 40 });
+  ({ todo, calls, plan, seats, targets, day, board })[part](el); if (first) enter($$(":scope > *", el), { y: 10, step: 40 });
 }
 const put = async (d, ok) => { const r = await app.act(() => A.api("POST", "/board", d), ok); if (r) { data = r; document.activeElement?.blur(); app.redraw(); } return r; };
 const boss = () => S.me.role !== "counsellor", box = (h, sub, body) => `<section class="bx"><header><h2>${h}</h2><span>${sub}</span></header>${body}</section>`;
@@ -52,6 +52,25 @@ function plan(el) {
     sum.innerHTML = `<p>To pay</p><b>${rs(p.total)}</b><span>${p.saved ? `${rs(p.saved)} less than the full fee` : "The full fee"}</span><ol>${p.list.map((n, i) => `<li><i style="--w:${p.total ? (n / Math.max(...p.list)) * 100 : 0}%"></i><em>${i ? `Part ${i + 1}` : "On joining"}</em><strong>${rs(n)}</strong></li>`).join("")}</ol><button type="button" class="btn main wide" ${l ? "" : "disabled"}>${icon("chat")}${l ? `Put it in a message to ${esc(l.name.split(" ")[0])}` : "Choose a student to send it"}</button>`;
     $("button", sum).onclick = () => { const say = `Hi ${l.name.split(" ")[0]}, here is a fee plan for ${l.course}. ${p.saved ? `With a ${F.off}% scholarship the year comes to ${rs(p.total)}.` : `The year comes to ${rs(p.total)}.`} ${p.list.length > 1 ? `You can pay it in ${p.list.length} parts: ${p.list.map(rs).join(", ")}.` : "It is one payment."} Shall we go over it on a call?`; app.write(l.id, say); toast("It is in the message box. Read it, then send."); };
   }; f.oninput = draw; f.onsubmit = (e) => e.preventDefault(); draw();
+}
+// One row for each course: seats nobody has taken, who has applied, and who is closest to joining. Left is null until a manager sets the seats.
+export function seatList(S, now = Date.now()) {
+  return S.courses.map((c) => { const at = S.leads.filter((l) => l.course === c && isOpen(l, S.lost) && l.stage !== S.stages.at(-1)), rank = (l) => S.stages.indexOf(l.stage) * 100 + score(l, S.stages, now).points;
+    return { c, total: S.seats?.[c] || 0, left: S.left?.[c] ?? null, applied: at.filter((l) => l.stage === "Applied").length, ask: at.filter((l) => !l.stop && !l.guest && S.stages.indexOf(l.stage) > 0).sort((a, b) => rank(b) - rank(a)).slice(0, 3) }; });
+}
+function seats(el) {
+  const list = seatList(S), set = list.filter((x) => x.left !== null), few = (x) => x.left !== null && x.left <= Math.max(2, x.total * 0.25);
+  el.innerHTML = box("Seats left", set.length ? `${set.reduce((n, x) => n + x.left, 0)} across ${set.length} courses` : "Not set yet", `<div class="tw-seats">${list.map((x) => `<article class="${x.left === 0 ? "full" : few(x) ? "few" : ""}"><header><b>${x.left ?? "–"}</b><div><h3>${esc(x.c)}</h3><p>${x.left === null ? "Seats not set" : `${x.left === 0 ? "Full" : x.left === 1 ? "seat left" : "seats left"}, of ${x.total}`}</p></div><span>${x.applied} applied</span></header><i class="tw-pips" aria-hidden="true">${x.total && x.total <= 40 ? Array.from({ length: x.total }, (_, i) => `<i class="${i < x.total - x.left ? "on" : ""}" style="--i:${i}"></i>`).join("") : ""}</i>${x.ask.length ? `<p class="who">${x.left === 0 ? "Tell them, or show another course" : "Closest to joining"}</p>${x.ask.map((l) => `<button type="button" data-ask="${l.id}">${avatar(l.name)}<span>${esc(l.name)}<small>${esc(l.stage)}</small></span><em>${x.left === 0 ? "Write" : "Offer a seat"}</em></button>`).join("")}` : `<p class="who">Nobody in talks yet</p>`}</article>`).join("")}</div>`);
+  $$("[data-ask]", el).forEach((b) => (b.onclick = () => { const l = app.lead(b.dataset.ask), n = S.left?.[l.course], hi = `Hi ${l.name.split(" ")[0]}, `; app.write(l.id, hi + (n === 0 ? `${l.course} is full right now. Would you like to hear about a course that still has seats?` : n > 0 ? `there ${n === 1 ? "is 1 seat" : `are ${n} seats`} left in ${l.course}. Shall I help you finish your application today?` : `are you still thinking about ${l.course}? I can help you with the application today.`)); toast("It is in the message box. Read it, then send."); }));
+}
+const COUNT = [["sent", "Messages", "send", "h-violet"], ["calls", "Calls", "call", "h-cyan"], ["heard", "Wrote to us", "inbox", "h-red"], ["moved", "Moved on", "pipeline", "h-violet"], ["joined", "Joined", "cap", "h-cyan"]];
+function day(el) {
+  if (!report) { el.innerHTML = box("Day report", "Counting", `<p class="none">One moment.</p>`); if (report === null) { report = undefined; A.api("GET", "/day").then((r) => { report = r; if (app.tab() === "tools") app.redraw(); }, (e) => { report = null; app.trouble(e); }); } return; }
+  const rows = report.rows, me = !boss() && rows[0], sum = (k) => rows.reduce((n, r) => n + r[k], 0), when = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }), next = S.leads.filter((l) => isOpen(l, S.lost) && l.due > Date.now() && l.due < Date.now() + 864e5).length;
+  el.innerHTML = tiles(COUNT.slice(0, 4).map(([k, n, i, h]) => [n, sum(k), "last 24 hours", i, h])) + (me
+    ? box("My day report", when, `<p class="tw-day">You sent <b>${me.sent}</b> message${me.sent === 1 ? "" : "s"} and made <b>${me.calls}</b> call${me.calls === 1 ? "" : "s"}. <b>${me.heard}</b> student${me.heard === 1 ? "" : "s"} wrote to you, <b>${me.fresh}</b> ${me.fresh === 1 ? "is" : "are"} new, and <b>${me.joined}</b> joined. <b>${waiting(S, S.me.id).length}</b> still wait${waiting(S, S.me.id).length === 1 ? "s" : ""} for a reply, and <b>${next}</b> follow-up${next === 1 ? " is" : "s are"} due in the next 24 hours.</p><form class="tw-add"><input name="t" maxlength="240" placeholder="Anything to add?" aria-label="Anything to add?" autocomplete="off" value="${esc(me.note || "")}"><button class="btn main">${icon("send")}${me.in ? "Hand in again" : "Hand it in"}</button></form>${me.in ? `<p class="tw-ok">${icon("check")}Handed in ${ago(me.in)}. Your team lead can read it.</p>` : ""}`)
+    : box("Day reports", when, `<ul class="rw tw-days">${rows.map((r) => `<li>${avatar(r.name)}<div><b>${esc(r.name)}</b><p>${r.sent} sent, ${r.calls} call${r.calls === 1 ? "" : "s"}, ${r.heard} wrote, ${r.moved} moved, ${r.joined} joined${waiting(S, r.id).length ? `. <span class="bad">${waiting(S, r.id).length} still waiting</span>` : ""}</p>${r.note ? `<q>${esc(r.note)}</q>` : ""}</div><span class="${r.in ? "tw-ok" : "dim"}">${r.in ? `${icon("check")}Handed in ${ago(r.in)}` : "Not handed in yet"}</span></li>`).join("")}</ul>`));
+  if (me) $("form", el).onsubmit = async (e) => { e.preventDefault(); const r = await app.act(() => A.api("POST", "/day", { note: e.target.t.value }), "Handed in"); if (r) { report = r; document.activeElement?.blur(); app.redraw(); } };
 }
 function targets(el) {
   const from = new Date(); from.setDate(1); from.setHours(0, 0, 0, 0); const t = data?.targets || {}, team = S.staff.filter((s) => s.role === "counsellor" && (boss() || s.id === S.me.id)), won = (id) => S.leads.filter((l) => l.owner === id && l.stage === S.stages.at(-1) && l.since >= +from).length;

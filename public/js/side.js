@@ -9,7 +9,7 @@ const LISTS = [["Waiting", "bad"], ["Overdue", "warn"], ["Due today", "s1"], ["H
 const PARTS = {
   inbox: [["waiting", "Waiting for a reply"], ["today", "Today"], ["late", "Overdue"]],
   pipeline: [["wait", "Needs a reply"], ["hot", "Hot"], ["late", "Overdue"], ["stuck", "Stuck"]],
-  tools: [["todo", "My to-do list"], ["calls", "Call list"], ["plan", "Fee plan"], ["targets", "Targets"], ["board", "Notice board"]],
+  tools: [["todo", "My to-do list"], ["calls", "Call list"], ["plan", "Fee plan"], ["seats", "Seats left"], ["targets", "Targets"], ["day", "Day report"], ["board", "Notice board"]],
   channels: [["live", "Live"], ["website", "Website and posters"], ["messages", "Works by itself"]],
   reports: [["overview", "Overview"], ["charts", "Charts"], ["team", "Team"], ["lost", "Why they left"], ["whatif", "What if"], ["where", "Where from"], ["custom", "Custom report"], ["cost", "Cost", "manager"], ["yearly", "Yearly check", "manager"]],
   security: [["overview", "Safety check"], ["all", "Protections"], ["changes", "Changes"], ["people", "People"], ["devices", "Devices"], ["rules", "Rules"], ["log", "Activity log"]],
