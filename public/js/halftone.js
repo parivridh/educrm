@@ -1,7 +1,7 @@
 // The front page picture: the counsellor's screen printed as dots. Under the pointer the dots swell into the real screen.
 import { calm } from "./ui.js";
 // The export alarm is emerald and black in both themes, so it has one picture.
-export const themed = (src) => (document.documentElement.dataset.theme === "quartz" || src.includes("alert") ? src : src.replace(".jpg", "-night.jpg"));
+export const themed = (src) => (document.documentElement.dataset.theme === "quartz" || src.includes("alert") ? src : src.replace(/(\.\w+)$/, "-night$1"));
 // With an area, the pointer is followed over all of it, words and buttons included, and the picture fills the host.
 export function halftone(host, src, area = host) {
   const c = document.createElement("canvas"), g = c.getContext("2d"), img = new Image();

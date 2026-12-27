@@ -37,7 +37,7 @@ export function start() {
       ${laptop(true)}
       <div class="mi-eyes"><div class="ht" id="ht"><span class="sr">The counsellor’s screen printed as dots. The real screen shows only under the pointer.</span></div>${caution()}</div>
     </section></div>
-    <section class="mi-dots mi-see"><h2 class="rise"><b>See it for yourself</b><em>every screen your office will use</em></h2><button type="button" class="mi-pill" id="learn">${icon("video")}Watch the half-minute film</button></section>
+    <section class="mi-dots mi-see"><h2 class="rise"><b>Watch it work</b><em>the real app, one step for every line of the brief</em></h2></section>
     ${screens()}
     <p class="mi-for rise">Built for the people in an admission office:<br><span>counsellors,</span> <span>team leads</span> and <span>managers.</span></p>
     <section class="mi-meet rise"><h2><b>Meet your</b><em>most watchful &amp; loyal</em><b>${lock("mid")}gatekeeper</b></h2><p>Eight ways in, one timeline</p><ul class="mi-ways">${ways(WAYS)}</ul></section>
@@ -80,7 +80,7 @@ export function start() {
   const ready = invitation().then(() => (checking = false));
   // With an invitation, or on a college's own PC: a demo office opens at once.
   const inside = (a) => {
-    $("#break").hidden = $("#learn").hidden = false;
+    $("#break").hidden = false;
     $("#ways").innerHTML = `<button class="btn main big" id="tour">${icon("play")}Watch it stop a data thief</button><button class="btn line big" id="go">Open a demo office</button>`;
     $("#note").textContent = `Your own private office, with sample data. ${a.box ? "Everything stays on one PC in this building." : a.days ? `It deletes itself after ${a.days} days.` : ""}`;
     again(); open("#go", (id) => (location.href = "/w/" + id));
@@ -92,7 +92,6 @@ export function start() {
     try { await ready; await then((await createOffice()).id); } catch (err) { toast(err.message, "bad"); b.disabled = false; b.innerHTML = was; }
   });
   const startTour = async () => { location.href = `/w/${(await createOffice()).id}?as=ananya&learn=1`; };
-  $("#learn").onclick = () => welcome(startTour, true);
   face(last);
   ready.then(() => fetch("/api/about")).then((r) => r.json()).then((a) => {
     try { localStorage.setItem("educrm:about", JSON.stringify(a)); } catch { /* private window */ }
@@ -103,7 +102,7 @@ export function start() {
 function stranger() {
   $("#ways").innerHTML = `<a class="btn main big" href="/apply">${applied() ? "See my application" : "Request access"}</a><button class="btn line big" id="film">${icon("play")}See how it works</button>`;
   $("#note").innerHTML = `Every request is checked by a person, usually within a few hours. Have an invitation? <button type="button" class="link" id="code">Enter the code</button>`;
-  again(); $("#code").onclick = typeCode; $("#learn").hidden = true;
+  again(); $("#code").onclick = typeCode;
   $("#film").onclick = () => modal(`<h2>EduCRM in half a minute</h2><video src="/film/how${document.documentElement.dataset.theme === "quartz" ? "" : "-night"}.mp4" muted playsinline controls autoplay></video>`, (d) => d.classList.add("welbox"));
 }
 // The other big buttons on the page do what the first one does.
