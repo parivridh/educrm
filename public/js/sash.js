@@ -12,6 +12,9 @@ export function fit(k, want) {
   return p.thin && w < (p.min + p.thin) / 2 ? p.thin : Math.min(p.max, Math.max(p.min, w));
 }
 
+// What a panel starts with. On a small laptop the menu begins as a strip of icons, which leaves more room for the work.
+export const first = (k, saved, screen) => fit(k, saved ?? (k === "nav" && screen > 880 && screen < 1150 ? PANELS.nav.thin : null));
+
 const read = (k) => { try { return localStorage.getItem("w-" + k); } catch { return null; } };
 const width = {}, wide = {}; // now, and the last width that was not the thin strip
 function set(k, want, keep = true) {
@@ -32,7 +35,7 @@ export const sash = (k) => { const p = PANELS[k]; return `<div class="sash" data
 export const folded = (k) => width[k] === PANELS[k].thin;
 
 export function sashes() {
-  for (const k in PANELS) set(k, read(k), false);
+  for (const k in PANELS) set(k, first(k, read(k), innerWidth), false);
   let drag;
   addEventListener("pointerdown", (e) => {
     const k = e.button === 0 && e.target.closest?.("[data-sash]")?.dataset.sash; if (!k) return;
