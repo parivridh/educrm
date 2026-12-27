@@ -1,7 +1,7 @@
 // The rules behind the score, the badges and the small counters.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { score, waitLevel, isCold, noNext, topics, initials, smsParts, whatsappWindow, lateHour, followUps, fill, stay } from "../public/js/insights.js";
+import { score, waitLevel, isCold, noNext, topics, initials, smsParts, whatsappWindow, lateHour, followUps, fill, stay, perThousand } from "../public/js/insights.js";
 const STAGES = ["New", "Contacted", "Counselling", "Applied", "Enrolled"], now = Date.now(), HOUR = 36e5;
 const lead = (x) => ({ name: "Aarav Das", course: "BCA", stage: "New", touched: now, n: {}, ...x });
 
@@ -115,4 +115,10 @@ test("a student is stuck once they pass the time a stage should take, and never 
   assert.deepEqual([at("Counselling", 6).stuck, at("Counselling", 8).stuck], [false, true]);
   assert.equal(at("Contacted", 5).days, 5); assert.equal(at("Contacted", 5).limit, 3);
   assert.equal(at("Enrolled", 90).stuck, false); assert.equal(at("Not joining", 90).stuck, false);
+});
+test("the cost of a thousand applicants adds up from what each message costs", () => {
+  const r = perThousand({ wa: 10, sms: 2 });
+  assert.equal(r.rows.find((x) => x[0] === "WhatsApp replies")[2], 1035); // the first 1,000 replies are free
+  assert.equal(r.total, 1535); assert.equal(r.each, 1.54);
+  assert.equal(perThousand({ wa: 1, sms: 0 }).total, 0);
 });

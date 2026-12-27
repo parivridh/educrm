@@ -9,7 +9,7 @@ import { looks, dots, radar, recall, remember, verdict, cheat } from "./watch.js
 import { bars } from "./boss.js";
 
 export const SNOOP = "Opened many students, helped few";
-const ROLE = { counsellor: "Counsellor", lead: "Team lead", manager: "Manager" }, PARTS = [["overview", "Overview"], ["people", "People"], ["devices", "Devices"], ["rules", "Rules"], ["log", "Activity log"]];
+const ROLE = { counsellor: "Counsellor", lead: "Team lead", finance: "Accounts", manager: "Manager" }, PARTS = [["overview", "Overview"], ["people", "People"], ["devices", "Devices"], ["rules", "Rules"], ["log", "Activity log"]];
 let S, app, part = "overview", fine = 0, proof = null, top = 0, words = "", kind = ""; // the last alert waved through, the last check of the log, and what the log is narrowed to
 
 // The log shows the newest entries by itself. Older ones come a page at a time, for one person or one student if the manager asks.

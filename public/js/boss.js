@@ -1,6 +1,7 @@
 // Shared by the pages of a team lead and a manager: counts from the server, plain bars, sharing work out and what it costs.
 import { $, esc, toast } from "./ui.js";
 import * as A from "./api.js";
+import { perThousand } from "./insights.js";
 
 // Name, share of the full bar (0 to 1), the words at the end, and the colour.
 export const bars = (rows, cls = "") => `<div class="hb ${cls}">${rows.map(([name, part, text, tone = ""]) => `<div><span>${esc(name)}</span><b class="track"><i class="${tone}" style="width:${Math.min(100, Math.max(0.4, part * 100))}%"></i></b><em>${text}</em></div>`).join("")}</div>`;
@@ -38,4 +39,16 @@ export function money(host, seats = 20) {
   host.innerHTML = `<label class="slide">Counsellors: <output></output><input type="range" min="1" max="100" value="${seats}" aria-label="Number of counsellors"></label><div class="mbars"></div><p class="msave"></p><p class="fine">A year of the others at their published monthly price for each user, checked 26 December 2026. EduCRM runs on the host’s free plan up to about 300 counsellors, then about $5 a month for the whole office.</p>`;
   $("input", host).oninput = (e) => draw(+e.target.value);
   draw(seats);
+}
+
+// What a thousand applicants cost in messages. Two sliders, because that is what the bill depends on.
+export function thousand(host, v = { wa: 10, sms: 2 }) {
+  host.classList.add("th1");
+  host.innerHTML = `<div class="th1-in"><label class="slide">WhatsApp replies to each: <output></output><input type="range" name="wa" min="0" max="30" value="${v.wa}"></label><label class="slide">SMS to each: <output></output><input type="range" name="sms" min="0" max="10" value="${v.sms}"></label><p class="th1-sum"><b></b><span></span></p></div><div class="scroll"><table><tbody></tbody></table></div><p class="fine">Prices before tax: WhatsApp’s October 2026 rate for India, and Fast2SMS’s smallest pack, checked 27 December 2026. Messages from students are free. Calls through a phone company are billed by that company.</p>`;
+  const draw = () => {
+    const r = perThousand(v); host.querySelectorAll("input").forEach((i) => (i.previousElementSibling.textContent = i.value));
+    host.querySelector("tbody").innerHTML = r.rows.map(([k, how, n]) => `<tr><td><b>${k}</b></td><td>${how}</td><td class="${n ? "" : "good"}">${rupees(n)}</td></tr>`).join("");
+    host.querySelector(".th1-sum b").textContent = rupees(r.total); host.querySelector(".th1-sum span").textContent = `for 1,000 applicants, or ₹${r.each.toFixed(2)} each`;
+  };
+  host.querySelectorAll("input").forEach((i) => (i.oninput = () => { v = { ...v, [i.name]: +i.value }; draw(); })); draw();
 }

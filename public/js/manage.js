@@ -4,7 +4,7 @@ import { sound } from "./sound.js";
 import * as A from "./api.js";
 import { read } from "./sheet.js";
 
-const ROLE = { counsellor: "Counsellor", lead: "Team lead", manager: "Manager" };
+const ROLE = { counsellor: "Counsellor", lead: "Team lead", finance: "Accounts", manager: "Manager" };
 const hide = (p) => (String(p || "").replace(/\D/g, "").length >= 10 ? "number hidden" : "no usable number");
 const chips = (name, list) => `<div class="picks">${list.map((x) => `<label><input type="checkbox" name="${name}" value="${esc(x)}"><span>${esc(x)}</span></label>`).join("")}</div>`;
 // Made-up students for trying it out: numbers starting with 12 belong to nobody.

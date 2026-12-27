@@ -7,6 +7,7 @@ export const STAFF = [
   { id: "farah", name: "Farah Khan", role: "counsellor", langs: ["Hindi", "Urdu", "English"], focus: ["MBA", "BBA"] },
   { id: "joseph", name: "Joseph Mathew", role: "counsellor", langs: ["Malayalam", "Tamil", "English"], focus: ["B.Tech", "B.Sc"] },
   { id: "kavita", name: "Kavita Iyer", role: "lead", langs: ["Tamil", "English"], focus: [] },
+  { id: "meera", name: "Meera Joshi", role: "finance", langs: ["Hindi", "English"], focus: [] },
   { id: "vikram", name: "Vikram Sethi", role: "manager", langs: ["Hindi", "English"], focus: [] },
 ];
 export const DEMO_PIN = "246810";
@@ -30,6 +31,14 @@ export const INBOUND = [
   "Is the entrance test online?",
   "Which documents do I need for admission?",
 ];
+// One realistic message for each channel, for the test panel of a demo office.
+export const TRY = {
+  whatsapp: { text: "Hello, I am the parent. What is the total fee, and can we pay in two parts?" },
+  call: { heard: "Transcript: “I have finished Class 12. Is there still a seat, and when does the course begin?”" },
+  email: { text: "Please find my Class 12 marksheet for the application.", file: "class-12-marksheet.pdf" },
+  sms: { text: "Yes, I will come for the campus visit on Saturday." },
+  chat: { text: "Hi, is there a scholarship for 90% in Class 12?" },
+};
 const OUTBOUND = [
   "Yes, hostel is optional and billed separately. Shall I send the breakup?",
   "Applications are open until 31 January. I can help you fill the form today.",

@@ -117,3 +117,15 @@ export function moves(leads, stages, lost, now = Date.now()) {
   }
   return list.sort((a, b) => b.rank - a.rank);
 }
+
+// What messages cost for a thousand applicants, at the prices the networks publish. The office's own share, hosting, is ₹0.
+export const PRICES = { wa: 0.115, free: 1000, sms: 0.25 };
+export function perThousand({ wa, sms }) {
+  const rows = [
+    ["Hosting and database", "Free plan, up to about 300 counsellors", 0],
+    ["WhatsApp replies", `${(wa * 1000).toLocaleString("en-IN")} at ₹0.115, the first 1,000 each month free`, Math.round(Math.max(0, wa * 1000 - PRICES.free) * PRICES.wa)],
+    ["SMS", `${(sms * 1000).toLocaleString("en-IN")} at ₹0.25`, Math.round(sms * 1000 * PRICES.sms)],
+    ["Email", "Through the college’s own Gmail", 0], ["Web chat and browser calls", "Runs between the two browsers", 0], ["AI drafts and summaries", "Free daily allowance, then it stops", 0],
+  ], total = rows.reduce((n, r) => n + r[2], 0);
+  return { rows, total, each: Math.round(total / 10) / 100 };
+}

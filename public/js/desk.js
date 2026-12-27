@@ -21,21 +21,24 @@ import { approve } from "./writer.js";
 import { drawReports, start as freshReports } from "./reports.js";
 import * as inbox from "./inbox.js";
 import * as desk from "./frontdesk.js";
+import { drawFees } from "./fees.js";
+import { trial } from "./trial.js";
 import * as secure from "./secure.js";
 import * as B from "./boss.js";
 import qrcode from "./qrcode.mjs";
 sashes();
 
-const ROLE = { counsellor: "Counsellor", lead: "Team lead", manager: "Manager" }, IDLE = 15 * 60e3; // minutes away before signing out
+const ROLE = { counsellor: "Counsellor", lead: "Team lead", finance: "Accounts", manager: "Manager" }, IDLE = 15 * 60e3; // minutes away before signing out
 // Name, picture, and one plain sentence under the title of the page.
 const PAGES = {
   home: ["Home", "home", ""], inbox: ["Inbox", "inbox", "Everyone you talk to, the longest wait first."], students: ["Students", "people", "Every student in one list. Press a name to open it."],
   calendar: ["Calendar", "calendar", "The follow-ups you promised, day by day."], pipeline: ["Pipeline", "pipeline", "How close each student is to joining. Drag a card to move it."],
+  fees: ["Fees", "file", "Students who have applied or joined, and whether their fee has come in."],
   reports: ["Reports", "chart", "How admissions are going."], security: ["Security", "shield", "Who can get in, and everything anyone has done."],
 };
-const MENU = { counsellor: ["home", "inbox", "students", "calendar", "pipeline"], lead: ["home", "inbox", "students", "calendar", "pipeline", "reports"], manager: ["home", "inbox", "students", "calendar", "pipeline", "reports", "security"] };
+const MENU = { counsellor: ["home", "inbox", "students", "calendar", "pipeline"], lead: ["home", "inbox", "students", "calendar", "pipeline", "reports"], finance: ["fees"], manager: ["home", "inbox", "students", "calendar", "pipeline", "reports", "security"] };
 let S, tab, line, leave, controller, rawLeave, greeted, drawing;
-const manager = () => S.me.role === "manager", embedded = window.top !== window; // the guided tour shows this page in a frame
+const accounts = () => S.me.role === "finance", manager = () => S.me.role === "manager", embedded = window.top !== window; // the guided tour shows this page in a frame
 const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.staff.find((s) => s.id === id)?.name || "Nobody";
 
 // What every page may use.
@@ -50,10 +53,10 @@ export async function start(onLeave) {
   $("#app").innerHTML = `<div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div>`;
   rawLeave = onLeave;
   leave = () => { inbox.forget(); line?.stop(); line = null; controller?.abort(); unsign(); dropCall(); alarmOff(); onLeave(); };
-  S = null; greeted = false; tab = "home";
+  S = null; greeted = false; tab = "";
   try { S = await A.api("GET", "/state"); }
   catch (e) { if (e.gate === "locked") return lockScreen(e.message); throw e; }
-  frame(); guard(); seals(); connect();
+  tab = MENU[S.me.role][0]; frame(); guard(); seals(); connect();
 }
 // While locked, a ticket is refused, so a line that opens again means the manager has unlocked us.
 function connect() {
@@ -119,9 +122,9 @@ function frame() {
   const item = (id, pic, text) => `<button class="nav-item" ${id} title="${text}">${icon(pic)}<span>${text}</span><em></em></button>`;
   $("#app").innerHTML = `<div class="app"><aside class="nav" aria-label="Menu"><a class="nav-brand" href="/" target="_top" title="Back to the home page"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></a>
       <nav aria-label="Pages">${MENU[S.me.role].map((k) => item(`data-tab="${k}"`, PAGES[k][1], PAGES[k][0])).join("")}</nav>
-      <div class="nav-more">${S.demo ? `<h2>Try the demo</h2>${item('id="sim"', "send", "Send a test message")}` : ""}</div>
+      <div class="nav-more">${S.demo && !accounts() ? `<h2>Try the demo</h2>${item('id="sim"', "send", "Test every channel")}` : ""}</div>
       <div class="nav-foot"><button class="me" id="who" title="Your settings">${avatar(S.me.name)}<span><b>${esc(S.me.name)}</b><em><i id="net" title="Live connection"></i>${ROLE[S.me.role]}</em></span></button></div></aside>${sash("nav")}
-    <div class="page"><header class="top"><button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><div><h1 id="ttl"></h1><p id="sub"></p></div><button class="top-find" id="seek">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button></header>
+    <div class="page"><header class="top"><button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><div><h1 id="ttl"></h1><p id="sub"></p></div><button class="top-find" id="seek">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" || accounts() ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button></header>
       <main id="view" tabindex="0"></main></div></div>`;
   helpers($("#view"));
   // Asked for on the front page: show this person around, once.
@@ -145,13 +148,13 @@ function view() {
   v.className = "pg-" + tab; v.onclick = null; v.innerHTML = ""; v.scrollTop = 0;
   if (tab !== "home") title(PAGES[tab][0], PAGES[tab][2]);
   // One filled button to a page: on Home and in the Inbox that is Reply or Send.
-  const add = $("#walk"), old = $("#imp"); add.className = "btn " + (tab === "home" || tab === "inbox" ? "line" : "main"); add.hidden = tab === "reports" || tab === "security"; if (old) old.hidden = tab !== "students";
+  const add = $("#walk"), old = $("#imp"); add.className = "btn " + (tab === "home" || tab === "inbox" ? "line" : "main"); add.hidden = accounts() || tab === "reports" || tab === "security"; if (old) old.hidden = tab !== "students";
   paint(true);
 }
 function paint(first = false) {
   const v = $("#view"); if (!S || !v) return;
   counts();
-  ({ home: () => drawHome(v, S, app, first), inbox: () => inbox.drawInbox(v, first), students: () => drawTable(v, S, app), calendar: () => drawCalendar(v, S, app), pipeline: () => drawPipeline(v, S, app, first), reports: () => drawReports(v, S, app, first), security: () => secure.drawSecurity(v, S, app, first) })[tab]();
+  ({ fees: () => drawFees(v, S, app), home: () => drawHome(v, S, app, first), inbox: () => inbox.drawInbox(v, first), students: () => drawTable(v, S, app), calendar: () => drawCalendar(v, S, app), pipeline: () => drawPipeline(v, S, app, first), reports: () => drawReports(v, S, app, first), security: () => secure.drawSecurity(v, S, app, first) })[tab]();
 }
 // The numbers beside the menu: who is waiting, what is due, and who is at the door.
 function counts() {
@@ -173,27 +176,24 @@ function why(id) {
 function simulator() {
   const link = `${location.origin}/e/${A.office}`, q = qrcode(0, "M"); q.addData(link); q.make();
   const at = inbox.current(), l = at && lead(at);
-  modal(`<h2>Bring in a message</h2><p>Scan this with a phone and send a real enquiry. It lands here within a second.</p><div class="qr">${q.createSvgTag({ cellSize: 4, margin: 8, scalable: true })}</div><p class="center"><a class="link" href="${link}" target="_blank" rel="noopener">Open the enquiry page</a></p>
-    <h3>Or simulate a provider</h3><p>Sends the same data WhatsApp or a phone company would, through the same gateway${l ? `, from ${esc(l.name)}` : ""}.</p><div class="row chips">${["whatsapp", "sms", "email", "call", "video"].map((c) => `<button data-sim="${c}">${icon(c)}${CH[c]}</button>`).join("")}</div>`, (d, close) => { // the box closes, so the message can be seen arriving behind it
-    $$("[data-sim]", d).forEach((b) => (b.onclick = async () => { b.disabled = true; try { const r = await A.api("POST", "/simulate", { channel: b.dataset.sim, lead: at }); close(); toast(`${CH[b.dataset.sim]} from ${r.name}`); } catch (e) { b.disabled = false; trouble(e); } }));
-  });
+  trial({ qr: q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }), link, at, who: l?.name, open: (id) => inbox.pick(id), log: manager() && (() => go("security", { part: "log" })), trouble });
 }
 function profile() {
   const root = document.documentElement, day = root.dataset.theme === "quartz";
   modal(`<h2>${esc(S.me.name)}</h2><p>${ROLE[S.me.role]}, on ${esc(S.me.device)}</p><div class="set"><h3>Look</h3><div class="stack2"><button class="btn line" id="look">${day ? "Dark mode" : "Light mode"}</button><button class="btn line" id="big">${root.hasAttribute("data-big") ? "Normal text" : "Bigger text"}</button><button class="btn line" id="still">${root.hasAttribute("data-still") ? "Animations on" : "Animations off"}</button><button class="btn line" id="snd">${muted() ? "Sound on" : "Sound off"}</button></div>
-    <h3>Help</h3><div class="stack2"><button class="btn line" id="around">Show me around</button><button class="btn line" id="keys">Keyboard shortcuts</button>${S.demo && S.me.role === "manager" ? `<a class="btn line" href="/stage/${A.office}">See two screens at once</a>` : ""}<button class="btn line" id="mypin">Change my PIN</button></div></div><button class="btn line wide" id="bye">Sign out</button><p class="fine">Your name, this computer and the time are printed faintly over every screen, so a photo can be traced.</p>`, (d, close) => {
+    <h3>Help</h3><div class="stack2">${accounts() ? "" : `<button class="btn line" id="around">Show me around</button>`}<button class="btn line" id="keys">Keyboard shortcuts</button>${S.demo && S.me.role === "manager" ? `<a class="btn line" href="/stage/${A.office}">See two screens at once</a>` : ""}<button class="btn line" id="mypin">Change my PIN</button></div></div><button class="btn line wide" id="bye">Sign out</button><p class="fine">Your name, this computer and the time are printed faintly over every screen, so a photo can be traced.</p>`, (d, close) => {
     const set = (k, attr, off, yes) => (e) => { const now = !root.hasAttribute(attr); try { localStorage.setItem(k, now ? "1" : "0"); } catch {} dispatchEvent(new Event("comfort")); e.target.textContent = now ? yes : off; };
     $("#look", d).onclick = () => { dispatchEvent(new CustomEvent("theme:pick", { detail: root.dataset.theme === "quartz" ? "night" : "quartz" })); close(); };
     $("#big", d).onclick = set("big", "data-big", "Bigger text", "Normal text"); $("#still", d).onclick = set("still", "data-still", "Animations off", "Animations on");
-    $("#around", d).onclick = () => { close(); go("home"); tour(); }; $("#keys", d).onclick = () => { close(); help(); }; $("#mypin", d).onclick = () => { close(); myPin(); };
+    if ($("#around", d)) $("#around", d).onclick = () => { close(); go("home"); tour(); }; $("#keys", d).onclick = () => { close(); help(); }; $("#mypin", d).onclick = () => { close(); myPin(); };
     $("#snd", d).onclick = (e) => { mute(!muted()); e.target.textContent = muted() ? "Sound on" : "Sound off"; }; $("#bye", d).onclick = async () => { close(); await bye(); };
   });
 }
 
 // ---------- jump to anything, hide everything ----------
 function jump() {
-  const actions = [["Add a student", desk.addStudent], ...S.files.map((f) => [f.name, () => act(() => A.api("GET", "/file/" + f.id))]), ["Keyboard shortcuts", help], ["Hide the screen", hide], ["My settings and sign out", profile], ...MENU[S.me.role].map((k) => [`Go to ${PAGES[k][0]}`, () => go(k)])];
-  palette([...S.leads.map((l) => ({ name: l.name, note: `${l.roll}, ${l.course}, ${l.stage}`, find: `${l.name} ${l.roll} ${l.course} ${l.city} ${l.stage}`, run: () => inbox.pick(l.id) })), ...actions.map(([n, run]) => ({ name: n, note: "Action", find: n, run }))], (q) => { const a = ask(q, S); return a && { ...a, run: () => go("students", { ids: a.ids, name: a.said }) }; });
+  const actions = [...(accounts() ? [] : [["Add a student", desk.addStudent]]), ...S.files.map((f) => [f.name, () => act(() => A.api("GET", "/file/" + f.id))]), ["Keyboard shortcuts", help], ["Hide the screen", hide], ["My settings and sign out", profile], ...MENU[S.me.role].map((k) => [`Go to ${PAGES[k][0]}`, () => go(k)])];
+  palette([...S.leads.map((l) => ({ name: l.name, note: `${l.roll}, ${l.course}, ${l.stage}`, find: `${l.name} ${l.roll} ${l.course} ${l.city || ""} ${l.stage}`, run: () => (accounts() ? go("fees") : inbox.pick(l.id)) })), ...actions.map(([n, run]) => ({ name: n, note: "Action", find: n, run }))], (q) => { const a = ask(q, S); return a && { ...a, run: () => go("students", { ids: a.ids, name: a.said }) }; });
 }
 // A visitor at the desk: everything goes out of sight until the owner presses the button.
 function hide() {

@@ -16,14 +16,16 @@ export const adapters = {
   // Inbound email parse
   email(p) {
     const from = String(p.from), email = from.match(/<([^<>\s]+@[^<>\s]+)>/)?.[1] || from.match(/[^\s"<>]+@[^\s"<>]+/)?.[0] || from;
-    return { from: { email, name: from.split("<")[1] ? from.split("<")[0].replace(/"/g, "").trim() : "" }, text: `${p.subject}\n${p.text}` };
+    return { from: { email, name: from.split("<")[1] ? from.split("<")[0].replace(/"/g, "").trim() : "" }, text: `${p.subject}\n${p.text}${p.attachments?.length ? `\nAttached: ${p.attachments.map((a) => a.filename).join(", ")}` : ""}` };
   },
   // Cloud telephony call report
   call: (p) => ({
     from: { phone: p.CallFrom },
-    text: p.Status === "completed" ? `Incoming call, ${fmtDuration(p.Duration)}` : "Missed call",
+    text: p.Status === "completed" ? `Incoming call, ${fmtDuration(p.Duration)}${p.Transcript ? `\n${p.Transcript}` : ""}` : "Missed call",
     meta: { duration: Number(p.Duration || 0), missed: p.Status !== "completed" },
   }),
+  // The chat box on the college's website
+  chat: (p) => ({ from: { email: p.visitor.email, name: p.visitor.name }, text: p.message }),
   video: (p) => ({
     from: { email: p.participant.email, phone: p.participant.phone },
     text: `Video session, ${fmtDuration(p.duration)}`,
@@ -41,16 +43,18 @@ export function normalise(channel, payload) {
 }
 
 // Builds the same payload a real provider would send, for the demo simulator.
-export function providerPayload(channel, { phone, email, name, text }) {
+export function providerPayload(channel, { phone, email, name, text, file, heard }) {
   switch (channel) {
     case "whatsapp":
       return { object: "whatsapp_business_account", entry: [{ changes: [{ value: { contacts: [{ profile: { name } }], messages: [{ from: phone, type: "text", text: { body: text } }] } }] }] };
     case "sms":
       return { sender: phone, message: text };
     case "email":
-      return { from: `"${name}" <${email}>`, subject: "Admission question", text };
+      return { from: `"${name}" <${email}>`, subject: "Admission question", text, attachments: file ? [{ filename: file }] : [] };
     case "call":
-      return { CallFrom: phone, Status: "completed", Duration: 60 + Math.floor(Math.random() * 300) };
+      return { CallFrom: phone, Status: "completed", Duration: 60 + Math.floor(Math.random() * 300), Transcript: heard };
+    case "chat":
+      return { visitor: { name, email }, message: text };
     case "video":
       return { participant: { email, phone }, duration: 300 + Math.floor(Math.random() * 900) };
   }

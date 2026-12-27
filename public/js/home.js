@@ -6,6 +6,7 @@ const createOffice = (name) => makeOffice(name, pass() || undefined);
 import { halftone } from "./halftone.js";
 import { show, screens, roles, helper, lock, shot, loop, PICS } from "./show.js";
 import { hire } from "./hire.js";
+import { thousand } from "./boss.js";
 import { caution } from "./caution.js";
 import { pins } from "./pins.js";
 import { welcome } from "./learn.js";
@@ -56,14 +57,14 @@ export function start() {
         <article class="w3"><h3>Leavers leave nothing</h3><p>One button closes the account and shares out the students.</p><div class="b-lock">${lock("mid")}</div></article>
         <article class="w5"><h3>Students need no app</h3><p>They write from their own phone, in their own language.</p><div class="b-lang" aria-hidden="true"><span>English</span><span>हिन्दी</span><span>ಕನ್ನಡ</span></div></article>
       </div></section>
-    <section id="cost"></section>
+    <section id="cost"></section><section class="mi-in mi-thou"><h3>What 1,000 applicants cost</h3><div id="thou"></div></section>
     <section class="mi-sec mi-faq" id="faq"><header class="mi-head rise"><h2><em>Questions</em></h2></header>${FAQ.map(([q, a]) => `<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join("")}</section>
     <section class="mi-end rise"><h2><b>Enrolled</b><em>and nothing leaked.</em></h2><button type="button" class="btn main big" data-again hidden></button></section>
     <footer class="mi-foot"><div><span class="nav-brand"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></span><p>One admission desk, with every number locked in the office.</p></div><nav aria-label="Sections">${jumps()}<a href="/privacy">Privacy policy</a><a href="/privacy#cookies">Cookies</a></nav><p>Built for TAWG Creatology, NOVA ’26</p></footer></main>`;
   $$("[data-jump]").forEach((b) => (b.onclick = () => window.scrollTo({ top: $("#" + b.dataset.jump).getBoundingClientRect().top + scrollY - 70, behavior: calm ? "instant" : "smooth" })));
   // The small bar takes over once the top one has scrolled away.
   const bar = $(".mi-bar"); new IntersectionObserver(([e]) => { bar.classList.toggle("on", !e.isIntersecting); bar.inert = e.isIntersecting; }).observe($(".home-top"));
-  hire($("#cost")); halftone($("#ht"), "/shots/hero.jpg"); show($(".mi"));
+  hire($("#cost")); thousand($("#thou")); halftone($("#ht"), "/shots/hero.jpg"); show($(".mi"));
   new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); pins($("#towns"), TOWNS, []); } }, { threshold: 0.2 }).observe($("#towns")); // drawn on arrival, so its lines are seen being drawn
   let open;
   invitation().then(() => fetch("/api/about")).then((r) => r.json()).then((a) => {

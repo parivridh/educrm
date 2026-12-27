@@ -54,7 +54,7 @@ function team(el, S, st) {
     + box("When students write in", "Have people on when the bars are tall. India time", st ? column(hours, "Messages from students by hour of the day") : `<p class="fine">Counting…</p>`, "wide");
 }
 function cost(el, S, st, seats) {
-  el.innerHTML = box("What this costs a year", "Slide to your number of counsellors", `<div id="money"></div>`, "wide")
+  el.innerHTML = box("What this costs a year", "Slide to your number of counsellors", `<div id="money"></div>`, "wide") + box("What 1,000 applicants cost", "Slide to how much you write to each one", `<div id="thou"></div>`, "wide")
     + box("Hosting bill today: ₹0", "The free plan stops at its limit. It never sends a bill", B.bars([["Requests", S.use.req, 1e5], ["Database reads", S.use.read, 5e6], ["Database writes", S.use.written, 1e5], ...(S.ai ? [["AI summaries", S.use.ai || 0, 1e4]] : [])].map(([k, v, m]) => [k, v / m, `${((v / m) * 100).toFixed(2)}%`, "good"])), "wide");
-  B.money($("#money"), seats);
+  B.money($("#money"), seats); B.thousand($("#thou"));
 }

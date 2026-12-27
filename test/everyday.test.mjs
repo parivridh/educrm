@@ -104,3 +104,16 @@ test("the time in a stage starts again when a student moves, and not when they a
   const before = Date.now(); assert.equal((await a("POST", `/lead/${l.id}/stage`, { stage: "Counselling" })).status, 200);
   assert.ok((await find(l.id)).since >= before - 1000);
 });
+test("each channel can be tried with one press, through the signature check a real provider meets, and a forged one is refused", async () => {
+  const o = await setup(), v = await o.who("vikram"), a = await o.who("ananya"), l = (await a("GET", "/state")).json.leads.find((x) => x.stage === "New" || x.stage === "Contacted");
+  const last = async () => (await a("GET", `/lead/${l.id}`)).json.events.at(-1);
+  for (const [channel, says] of [["whatsapp", /fee/i], ["call", /^Incoming call, .*\n.*/s], ["email", /Attached: /], ["sms", /visit/i], ["chat", /scholarship/i]]) {
+    const r = await a("POST", "/simulate", { channel, lead: l.id }); assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.id, l.id); assert.match(r.json.seal, /^[a-f0-9]{12}$/); assert.ok(!r.text.includes("@"));
+    const e = await last(); assert.equal(e.ch, channel); assert.equal(e.sim, 1); assert.match(e.text, says);
+  }
+  const n = (await a("GET", `/lead/${l.id}`)).json.events.length, blocked = (await v("GET", "/state")).json.blocked;
+  const bad = await a("POST", "/simulate", { channel: "whatsapp", lead: l.id, forge: true });
+  assert.equal(bad.status, 200, "the try itself runs"); assert.equal(bad.json.refused, 401); assert.equal((await a("GET", `/lead/${l.id}`)).json.events.length, n, "nothing was written");
+  const s = (await v("GET", "/state")).json; assert.equal(s.blocked, blocked + 1); assert.match(s.alerts[0].action, /forged/);
+});

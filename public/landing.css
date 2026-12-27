@@ -111,3 +111,4 @@
 @media(max-width:760px){.mi-app .mi-paint:has(.mi-map){height:420px;aspect-ratio:auto;padding:14px 14px 0}}
 .mi-perch>.cau{position:absolute;right:0;bottom:12px}
 @media(max-width:760px){.mi-perch>.cau{bottom:auto;top:78px}}
+.home.mi .mi-thou{width:min(var(--in-w,1176px),100%);margin:0 auto;padding:10px var(--pad) 70px;box-sizing:border-box}.mi-thou h3{margin:0 0 18px;font-size:26px}.home.mi .th1-sum b{color:var(--text)}.home.mi .mi-thou .fine{max-width:none}
