@@ -233,8 +233,8 @@ function alarm(row) {
   alarmOff();
   const el = document.createElement("div");
   el.className = "alarm"; el.setAttribute("role", "alert");
-  const who = S.staff.find((s) => s.name === row.who && s.role !== "manager");
-  el.innerHTML = `<section class="corners"><p class="a-time">${clockS(row.ts)}</p><h1>${esc(row.who)}</h1><p class="a-what">${esc(row.action)}</p><p>${[row.on, row.detail, row.device].filter(Boolean).map(esc).join(". ")}</p><p class="a-next"><b>Lost:</b> nothing left the server. <b>Next:</b> ${who ? `talk to ${esc(who.name.split(" ")[0])}, then unlock them on your Home page.` : "open Security, and approve nothing you do not know."}</p><button class="btn main" id="ack">Got it</button></section>`;
+  const who = S.staff.find((s) => s.name === row.who && s.role !== "manager"), before = S.audit.filter((r) => r.who === row.who && r.ts <= row.ts && r.seq !== row.seq && r.action !== row.action).slice(0, 3);
+  el.innerHTML = `<section class="corners"><p class="a-time">${clockS(row.ts)}</p><h1>${esc(row.who)}</h1><p class="a-what">${esc(row.action)}</p><p>${[row.on, row.detail, row.device].filter(Boolean).map(esc).join(". ")}</p>${before.length ? `<ul class="a-before" aria-label="Just before"><li><b>Just before</b></li>${before.map((r) => `<li><time>${clock(r.ts)}</time>${esc(r.action)}${r.on ? `, ${esc(r.on)}` : ""}</li>`).join("")}</ul>` : ""}<p class="a-next"><b>Lost:</b> nothing left the server. <b>Next:</b> ${who ? `talk to ${esc(who.name.split(" ")[0])}, then unlock them on your Home page.` : "open Security, and approve nothing you do not know."}</p><button class="btn main" id="ack">Got it</button></section>`;
   document.body.append(el); sound("alarm");
   if (!calm && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([80, 60, 80]); // browsers refuse it before the first tap
   $("#ack").onclick = alarmOff; $("#ack").focus({ preventScroll: true });

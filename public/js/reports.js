@@ -62,7 +62,7 @@ function where(el, S) {
 }
 function team(el, S, st) {
   const cs = S.staff.filter((s) => s.role === "counsellor"), sum = {}, slow = Math.max(1, ...cs.map((c) => st?.reply[c.id] || 0));
-  for (const l of S.leads) for (const [c, k] of Object.entries(l.n)) if (c !== "note" && c !== "system") sum[c] = (sum[c] || 0) + k;
+  for (const l of S.leads) for (const [c, k] of Object.entries(l.n)) if (c !== "note" && c !== "system") { const ch = c === "missed" ? "call" : c; sum[ch] = (sum[ch] || 0) + k; }
   const chans = Object.entries(sum).sort((a, b) => b[1] - a[1]), hours = st ? st.hours.map((v, h) => [h % 3 ? "" : `${h % 12 || 12}${h < 12 ? "am" : "pm"}`, v, `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`]).slice(7, 23) : [];
   el.innerHTML = box("Counsellors", "", `<div class="scroll"><table><thead><tr><th>Name</th><th>Students</th><th>Applied</th><th>Enrolled</th><th>Overdue follow-ups</th><th>Uses most</th></tr></thead><tbody>${cs.map((c) => { const m = S.leads.filter((l) => l.owner === c.id), late = m.filter((l) => isLate(l)).length, most = Object.entries(st?.used[c.id] || {}).sort((a, b) => b[1] - a[1])[0]; return `<tr><td><b>${esc(c.name)}</b></td><td>${m.length}</td><td>${m.filter((l) => l.stage === "Applied").length}</td><td>${m.filter((l) => l.stage === "Enrolled").length}</td><td class="${late ? "bad" : ""}">${late}</td><td>${most ? `${CH[most[0]]}, ${most[1]} sent` : "–"}</td></tr>`; }).join("")}</tbody></table></div>`, "wide")
     + box("How fast they reply", "The usual wait for a first answer", st ? B.bars(cs.map((c) => [c.name, (st.reply[c.id] || 0) / slow, B.span(st.reply[c.id])])) : `<p class="fine">Counting…</p>`)

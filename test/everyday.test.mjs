@@ -117,3 +117,16 @@ test("each channel can be tried with one press, through the signature check a re
   assert.equal(bad.status, 200, "the try itself runs"); assert.equal(bad.json.refused, 401); assert.equal((await a("GET", `/lead/${l.id}`)).json.events.length, n, "nothing was written");
   const s = (await v("GET", "/state")).json; assert.equal(s.blocked, blocked + 1); assert.match(s.alerts[0].action, /forged/);
 });
+test("the exact words a student agreed to are kept, in their own language", async () => {
+  const o = await setup(), v = await o.who("vikram"), { AGREE } = await import("../public/js/templates.js");
+  const ask = async (name, phone, words) => { await post(`/api/${o.id}/enquire`, { name, phone, consent: true, ...(words && { words }) }); return (await v("GET", "/state")).json.leads.find((l) => l.name === name).consent; };
+  assert.equal((await ask("Words Hindi", "1444400001", "hi")).words, AGREE.hi); assert.equal((await ask("Words Site", "1444400002", "site")).words, AGREE.site);
+  assert.equal((await ask("Words Other", "1444400003", "constructor")).words, AGREE.en, "nobody can have words of their own kept");
+  assert.ok((await ask("Words None", "1444400004")).when > Date.now() - 6e4);
+});
+test("a missed call does not count as having talked", async () => {
+  const o = await setup(), v = await o.who("vikram"), leads = (await v("GET", "/state")).json.leads, l = leads.find((x) => x.wait && x.wch === "call");
+  assert.ok(l); assert.ok(!l.n.call, "they rang and nobody answered");
+  const other = leads.find((x) => x.phone && !x.wait && x.stage === "Contacted"), had = other.n.call || 0;
+  await v("POST", `/lead/${other.id}/call`, { channel: "call", seconds: 0 }); const n = (await v("GET", "/state")).json.leads.find((x) => x.id === other.id).n.call || 0; assert.equal(n, had);
+});

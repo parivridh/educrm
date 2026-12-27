@@ -10,7 +10,7 @@ import { papers, MOST, TABLE as PAPERS, LOOKED } from "./papers.js";
 import { guard, KEEPS, match4 } from "./guard.js";
 import { plan, CHOICES, START } from "./rules.js";
 import { story } from "../public/js/minds.js";
-import { template, blanks, PLACES } from "../public/js/templates.js";
+import { template, blanks, PLACES, AGREE } from "../public/js/templates.js";
 import { STAFF, STAGES, LOST, REASONS, COURSES, LANGS, INBOUND, TRY, DEMO_PIN, makeLeads } from "./seed.js";
 
 const SEC = 1e3, MIN = 60 * SEC, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -51,6 +51,10 @@ const same = (a, b) => a.length === b.length && nodeCrypto.timingSafeEqual(Buffe
 const closed = (stage) => stage === "Enrolled" || stage === LOST;
 const letters = (t) => String(t || "").toLowerCase().replace(/[^a-z]/g, "");
 const match = (list, v) => letters(v) && list.find((x) => letters(x) === letters(v)); // "b com" is "B.Com"
+// A call that nobody picked up is counted on its own, because nobody has talked yet.
+const counts = (e) => (["call", "video"].includes(e.ch) && /^missed|not answered$/i.test(e.text) ? "missed" : e.ch);
+// The words themselves come from our own list, never from whoever sent the form.
+const agreedTo = (k) => (Object.hasOwn(AGREE, String(k)) ? AGREE[k] : AGREE.en);
 // What staff may read about a consent: when, how, and which parent agreed, but never the parent's name.
 const agreed = (l) => { const c = JSON.parse(l.consent || "{}"); return c.parent ? { ...c, parent: { rel: c.parent.rel, when: c.parent.when } } : c; };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/, NAME = /^\p{L}[\p{L}\p{M} .'’-]+$/u;
@@ -436,9 +440,9 @@ export class Office extends DurableObject {
     this.lastId = Math.max((this.lastId || 0) + 1, Date.now() * 100);
     const row = this.insert("events", { lead: l.id, ts, id: this.lastId, ch, dir, who, text: this.veil(text), sim: sim ? 1 : 0, pid, st });
     this.news.push({ ...row, text });
-    const n = JSON.parse(l.n); n[ch] = (n[ch] || 0) + 1; l.n = JSON.stringify(n);
+    const n = JSON.parse(l.n), k = counts({ ch, text }); n[k] = (n[k] || 0) + 1; l.n = JSON.stringify(n);
   }
-  tally(l) { l.n = JSON.stringify(this.all("SELECT ch, COUNT(*) n FROM events WHERE lead=? GROUP BY ch", l.id).reduce((n, r) => ({ ...n, [r.ch]: r.n }), {})); }
+  tally(l) { const n = {}; for (const e of this.said("SELECT ch, text FROM events WHERE lead=?", l.id)) { const k = counts(e); n[k] = (n[k] || 0) + 1; } l.n = JSON.stringify(n); }
   veil(text) { return text ? "e1:" + this.seal(text) : text; }
   words(text) { return typeof text === "string" && text.startsWith("e1:") ? this.open(text.slice(3)) : text; }
   said(q, ...a) { return this.all(q, ...a).map((r) => ({ ...r, text: this.words(r.text) })); }
@@ -811,7 +815,7 @@ export class Office extends DurableObject {
       const portal = token(), pid = sha(portal), question = str(b.question, 500);
       const { l, fresh, say } = this.receive({ channel: "form", from, text: question || FORM_ONLY }, {
         pid, note: "New enquiry with a number or email we already have. Check it is the same student",
-        set: { pid, ...(email && { em: 1 }), consent: JSON.stringify({ when: now, how: "Ticked the box on the enquiry form", purpose: "Admission counselling only", ...(b.minor === true && { minor: 1 }) }) },
+        set: { pid, ...(email && { em: 1 }), consent: JSON.stringify({ when: now, how: "Ticked the box on the enquiry form", purpose: "Admission counselling only", words: agreedTo(b.words), ...(b.minor === true && { minor: 1 }) }) },
       });
       this.insert("portals", { hash: pid, lead: l.id, name: redact(from.name), course: from.course, first: fresh ? 1 : 0, gave: JSON.stringify({ phone: maskPhone(phone), email: maskEmail(email), lang: from.lang, city: from.city }), stop: null, created: now });
       this.log({ name: "A student", role: "student" }, fresh ? "New enquiry" : "Repeat enquiry joined to the same student", "student:" + l.id, fresh ? l.why : "", "info");
@@ -843,7 +847,7 @@ export class Office extends DurableObject {
       const phone = cleanPhone(b.phone), email = str(b.email, 120).toLowerCase();
       this.checkContact(phone, email, b.consent);
       this.run("DELETE FROM desk WHERE hash=?", d.hash);
-      return { portal: this.ownNumber(l, d.who, phone, email, b.here === true) };
+      return { portal: this.ownNumber(l, d.who, phone, email, b.here === true, b.words) };
     }
 
     if (method === "GET" && path.startsWith("/door/")) {
@@ -1462,12 +1466,12 @@ export class Office extends DurableObject {
   // A student has typed their own number. It is locked here, and their phone gets a chat. If we knew the number already, only the office
   // is told: a new walk-in joins the older timeline, and nobody can move a number from one student to another.
   // Typed `here`, on the office computer, there is no phone to chat with, so no chat is opened.
-  ownNumber(l, by, phone, email, here) {
+  ownNumber(l, by, phone, email, here, words) {
     const now = Date.now(), portal = here ? undefined : token(), pid = here ? null : sha(portal), blank = !l.phone_enc && !l.email_enc, known = this.findLead({ phone, email }), other = known && known.id !== l.id ? known : null, who = { name: "A student", role: "student" };
     const at = `Code from ${this.user(by)?.name}${here ? ", on the office computer" : ""}`, card = { hash: pid, lead: l.id, name: l.name, course: l.course, first: blank && !other ? 1 : 0, gave: JSON.stringify({ phone: maskPhone(phone), email: maskEmail(email), lang: l.lang, city: "" }), stop: null, created: now };
     if (blank) this.run("UPDATE events SET pid=? WHERE lead=? AND ch='walkin'", pid, l.id); // their visit belongs to this page, and to no other page
     if (!other) {
-      const set = { phone_enc: this.seal(phone), phone_ix: this.index(phone), phone_mask: maskPhone(phone), wa: null, ...(email && { email_enc: this.seal(email), email_ix: this.index(email), email_mask: maskEmail(email), em: null }), consent: JSON.stringify({ when: now, how: here ? "Ticked the box on the office computer" : "Ticked the box on their own phone", purpose: "Admission counselling only" }) };
+      const set = { phone_enc: this.seal(phone), phone_ix: this.index(phone), phone_mask: maskPhone(phone), wa: null, ...(email && { email_enc: this.seal(email), email_ix: this.index(email), email_mask: maskEmail(email), em: null }), consent: JSON.stringify({ when: now, how: here ? "Ticked the box on the office computer" : "Ticked the box on their own phone", purpose: "Admission counselling only", words: agreedTo(words) }) };
       this.event(l, "system", "sys", "EduCRM", blank ? "Typed their own number. It was locked at once" : "Changed their own number");
       this.trace(l, "The student", set);
       this.change(l, { ...set, ...(!here && { pid, guest: null }), touched: now });

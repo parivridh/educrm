@@ -37,7 +37,7 @@ async function form(keep = {}) {
   $("#f").onsubmit = async (e) => {
     e.preventDefault(); const b = $("#f .btn"), d = Object.fromEntries(new FormData(e.target)); b.disabled = true;
     try {
-      const r = await A.open("POST", "/enquire", { ...d, ...(from && { from }), consent: d.consent === "on", minor: d.minor === "on" });
+      const r = await A.open("POST", "/enquire", { ...d, ...(from && { from }), consent: d.consent === "on", words: language(), minor: d.minor === "on" });
       sessionStorage.removeItem("educrm:form"); await enter(r.portal);
     } catch (x) { b.disabled = false; $("#err").textContent = x.message; }
   };
@@ -74,7 +74,7 @@ async function desk(code) {
     document.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => { const k = Object.fromEntries(new FormData(f)); setLanguage(b.dataset.l); draw(k); }));
     f.onsubmit = async (e) => {
       e.preventDefault(); const b = $(".btn", f); b.disabled = true;
-      try { await enter((await A.open("POST", "/desk", { code, phone: f.phone.value, email: f.email.value, consent: f.consent.checked })).portal); toast(t("deskDone"), "good"); }
+      try { await enter((await A.open("POST", "/desk", { code, phone: f.phone.value, email: f.email.value, consent: f.consent.checked, words: language() })).portal); toast(t("deskDone"), "good"); }
       catch (x) { b.disabled = false; $("#err").textContent = x.message; }
     };
   };

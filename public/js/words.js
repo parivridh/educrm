@@ -1,4 +1,5 @@
 // The student's page in three languages.
+import { AGREE } from "./templates.js";
 export const NAMES = { en: "English", hi: "हिन्दी", kn: "ಕನ್ನಡ" };
 const KEY = "educrm:lang", guess = (navigator.language || "en").slice(0, 2);
 export const language = () => localStorage.getItem(KEY) || (NAMES[guess] ? guess : "en");
@@ -33,7 +34,7 @@ const W = {
   sub: ["A counsellor who speaks your language will reply here.", "आपकी भाषा बोलने वाले काउंसलर यहीं जवाब देंगे।", "ನಿಮ್ಮ ಭಾಷೆ ಮಾತನಾಡುವ ಸಲಹೆಗಾರರು ಇಲ್ಲೇ ಉತ್ತರಿಸುತ್ತಾರೆ."],
   name: ["Your name", "आपका नाम", "ನಿಮ್ಮ ಹೆಸರು"], phone: ["Phone", "फ़ोन नंबर", "ಫೋನ್ ಸಂಖ್ಯೆ"], digits: ["10 digits", "10 अंक", "10 ಅಂಕಿಗಳು"], email: ["Email (optional)", "ईमेल (ज़रूरी नहीं)", "ಇಮೇಲ್ (ಐಚ್ಛಿಕ)"],
   course: ["Course", "कोर्स", "ಕೋರ್ಸ್"], lang: ["Language", "भाषा", "ಭಾಷೆ"], question: ["Your question", "आपका सवाल", "ನಿಮ್ಮ ಪ್ರಶ್ನೆ"],
-  consent: ["You may use my details to talk to me about admission. I can erase them at any time.", "प्रवेश के बारे में मुझसे बात करने के लिए आप मेरी जानकारी इस्तेमाल कर सकते हैं। मैं इसे कभी भी मिटा सकता/सकती हूँ।", "ಪ್ರವೇಶದ ಬಗ್ಗೆ ನನ್ನೊಂದಿಗೆ ಮಾತನಾಡಲು ನನ್ನ ವಿವರಗಳನ್ನು ಬಳಸಬಹುದು. ನಾನು ಯಾವಾಗ ಬೇಕಾದರೂ ಅವನ್ನು ಅಳಿಸಬಹುದು."],
+  consent: [AGREE.en, AGREE.hi, AGREE.kn],
   send: ["Send enquiry", "सवाल भेजें", "ಪ್ರಶ್ನೆ ಕಳುಹಿಸಿ"],
   demo: ["This is a hackathon demo. You can type a sample number. Counsellors never see it.", "यह हैकाथॉन का डेमो है। आप कोई भी काल्पनिक नंबर लिख सकते हैं। काउंसलर इसे कभी नहीं देखते।", "ಇದು ಹ್ಯಾಕಥಾನ್ ಡೆಮೊ. ನೀವು ಕಾಲ್ಪನಿಕ ಸಂಖ್ಯೆ ಬರೆಯಬಹುದು. ಸಲಹೆಗಾರರಿಗೆ ಅದು ಕಾಣುವುದಿಲ್ಲ."],
   deskHi: ["Hi {0}, type your number here.", "नमस्ते {0}, अपना नंबर यहाँ लिखें।", "ನಮಸ್ಕಾರ {0}, ನಿಮ್ಮ ಸಂಖ್ಯೆಯನ್ನು ಇಲ್ಲಿ ಬರೆಯಿರಿ."],

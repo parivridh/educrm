@@ -1,7 +1,7 @@
 // A sample college website, to show what a college puts on its own: the enquiry form, the chat button (added with the same one line
 // of code any website would use), an email link and a call-back. And the poster with a code. Neither belongs to a real college.
 import { $, $$, esc, icon } from "./ui.js";
-import { PLACES } from "./templates.js";
+import { PLACES, AGREE } from "./templates.js";
 import * as A from "./api.js";
 import qrcode from "./qrcode.mjs";
 
@@ -24,7 +24,7 @@ export async function start() {
         <ul>${["Answers from a person, in your language", "Your number stays with the admissions office", "One word, STOP, and we never write again"].map((t) => `<li>${icon("check")}${t}</li>`).join("")}</ul></div>
       <form class="ws-form" id="enq"><h2>Ask about admission</h2><label>Your name<input name="name" required maxlength="60" autocomplete="name"></label><label>Mobile number<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="10 digits"></label>
         <label>Course<select name="course">${p.courses.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label><label>Your question<textarea name="question" rows="2" maxlength="400"></textarea></label>
-        <label class="t"><input type="checkbox" name="call">Please call me back</label><label class="t"><input type="checkbox" name="consent" required><span>You may contact me about admission. <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></span></label>
+        <label class="t"><input type="checkbox" name="call">Please call me back</label><label class="t"><input type="checkbox" name="consent" required><span>${AGREE.site} <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></span></label>
         <button class="ws-btn">Send</button><p class="err" role="alert"></p></form></section>
       <section id="courses" class="ws-courses"><h2>Courses</h2><ul>${p.courses.map((c) => `<li><h3>${esc(c)}</h3><p>${esc(ABOUT[c]?.[1] || "")}</p><span>${esc(ABOUT[c]?.[0] || "")}</span><button type="button" data-about="${esc(c)}">Ask about ${esc(c)}</button></li>`).join("")}</ul></section>
       <section id="contact" class="ws-ways"><h2>Reach us your way</h2><div><button type="button" data-educrm-chat>${icon("chat")}<b>Chat</b><span>Usually the fastest</span></button>${p.mail ? `<a href="mailto:${esc(p.mail)}?subject=${encodeURIComponent("A question about admission")}">${icon("email")}<b>Email</b><span>We answer in the same thread</span></a>` : ""}<button type="button" data-callback>${icon("call")}<b>Call me back</b><span>Leave your number above</span></button><a href="/e/${A.office}?from=site">${icon("form")}<b>Enquiry page</b><span>English, Hindi or Kannada</span></a></div></section></main>
@@ -36,7 +36,7 @@ export async function start() {
     e.preventDefault(); const b = $(".ws-btn", f), d = Object.fromEntries(new FormData(f)); b.disabled = true; $(".err", f).textContent = "";
     const question = [d.call && "Please call me back.", d.question].filter(Boolean).join(" ");
     try {
-      const r = await A.open("POST", "/enquire", { name: d.name, phone: d.phone, course: d.course, question, consent: d.consent === "on", from: "site" });
+      const r = await A.open("POST", "/enquire", { name: d.name, phone: d.phone, course: d.course, question, consent: d.consent === "on", words: "site", from: "site" });
       try { localStorage.setItem(ME, r.portal); } catch { /* a private window */ }
       f.innerHTML = `<div class="ws-done">${icon("check")}<h2>Thank you, ${esc(d.name.split(" ")[0])}</h2><p>A counsellor has your question now. The answer comes in the chat on this page.</p><button type="button" class="ws-btn" data-educrm-chat>Open the chat</button></div>`;
     } catch (x) { b.disabled = false; $(".err", f).textContent = x.message; }

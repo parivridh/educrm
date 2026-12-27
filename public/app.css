@@ -671,6 +671,7 @@ body .toast{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1p
 /* A very short page, such as the phone in the guided demo: the chat comes first. */
 @media(max-height:470px){.stu .way,.stu .paprow:not(.need){display:none}.stu .quick{padding-block:6px}}@media(max-width:350px){.way span{font-size:11px}}
 :root[data-theme=quartz] .vc .btn.red,:root .stu .btn.red,:root[data-theme=quartz] .btn.red{color:#fff}
+.a-before{display:grid;gap:5px;margin:2px 0 16px;padding:0;list-style:none;font-size:14px}.a-before time{display:inline-block;min-width:74px;opacity:.7;font-variant-numeric:tabular-nums}
 /* While a page is still arriving, the logo is there instead of an empty screen. A quick page never shows it. */
 #app:empty{min-height:100vh;display:grid;place-items:center}
 #app:empty::before{content:"";width:52px;height:52px;background:url("/icon.svg") center/contain no-repeat;opacity:0;animation:wait-in .3s .25s var(--ease-out,ease-out) forwards,wait-on 1.6s .6s ease-in-out infinite}

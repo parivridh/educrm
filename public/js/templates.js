@@ -22,6 +22,12 @@ export const template = (id, l, who, link) => { const t = TEMPLATES.find((x) => 
 // The same blanks in the order WhatsApp expects them.
 export const blanks = (id, l, who, link) => { const t = TEMPLATES.find((x) => x.id === id), w = words(l, who, link); return [...t.text.matchAll(BLANK)].map((m) => w[m[1]]); };
 
+// What a student agrees to. The office keeps a copy of the exact words with the date, so that it can always show them.
+export const AGREE = { desk: "The college may use my number to talk to me about admission.", site: "You may contact me about admission.",
+  en: "You may use my details to talk to me about admission. I can erase them at any time.",
+  hi: "प्रवेश के बारे में मुझसे बात करने के लिए आप मेरी जानकारी इस्तेमाल कर सकते हैं। मैं इसे कभी भी मिटा सकता/सकती हूँ।",
+  kn: "ಪ್ರವೇಶದ ಬಗ್ಗೆ ನನ್ನೊಂದಿಗೆ ಮಾತನಾಡಲು ನನ್ನ ವಿವರಗಳನ್ನು ಬಳಸಬಹುದು. ನಾನು ಯಾವಾಗ ಬೇಕಾದರೂ ಅವನ್ನು ಅಳಿಸಬಹುದು." };
+
 // Where a printed code or a link was put up. It travels in the address as ?from=fair, and only these words are accepted.
 export const PLACES = { poster: "Poster", fair: "Education fair", school: "School visit", paper: "Newspaper", social: "Instagram", friend: "Friend or alumni", site: "College website" };
 

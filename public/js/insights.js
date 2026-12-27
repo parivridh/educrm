@@ -31,6 +31,8 @@ export const dueToday = (l, now = Date.now()) => !!(!l.wait && l.due && new Date
 const TOPICS = [["Fees", /fee|pay|instal|two parts|cost/i], ["Hostel", /hostel|room|stay/i], ["Scholarship", /scholar|marks|90%/i], ["Visit", /visit|campus|tour/i], ["Placements", /placement|job|salary|package/i], ["Dates", /last date|deadline|apply|admission open/i], ["Documents", /document|marksheet|certificate/i], ["Exam", /exam|entrance|test/i]];
 export const topics = (text) => TOPICS.filter(([, r]) => r.test(text || "")).map(([k]) => k);
 
+// How many students somebody is looking after right now, so that nobody is given more than they can answer.
+export const held = (S, id) => S.leads.filter((l) => l.owner === id && l.stage !== "Enrolled" && l.stage !== S.lost).length;
 export const initials = (name) => String(name || "?").trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join("").toUpperCase();
 export const tone = (name) => [...String(name)].reduce((n, c) => (n + c.charCodeAt(0)) % 5, 0);
 

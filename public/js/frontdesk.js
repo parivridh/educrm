@@ -5,6 +5,7 @@ import { avatar } from "./today.js";
 import { sound } from "./sound.js";
 import * as A from "./api.js";
 import qrcode from "./qrcode.mjs";
+import { AGREE } from "./templates.js";
 
 let app, card = null, adding = false; // the card on screen that waits for a student
 export const setup = (tools) => { app = tools; };
@@ -46,11 +47,11 @@ function show({ id, on, name, roll, owner, about, code }) {
       on2("[data-here]", here); on2("[data-phone]", () => window.open(link, "_blank", "width=420,height=760,noopener"));
     };
     const here = () => {
-      box.innerHTML = `<h3>Turn the screen to ${who}</h3><p>The digits show as dots, so nobody around can read them.</p><form class="form"><label>Phone number<input name="phone" class="dotted" required inputmode="numeric" maxlength="16" autocomplete="off" placeholder="10 digits"></label><label class="tick"><input type="checkbox" name="consent" required><span>The college may use my number to talk to me about admission.</span></label><button class="btn main wide">Lock my number</button><p class="err" role="alert"></p></form><div class="links"><button class="link" data-back>Show the code again</button></div>`;
+      box.innerHTML = `<h3>Turn the screen to ${who}</h3><p>The digits show as dots, so nobody around can read them.</p><form class="form"><label>Phone number<input name="phone" class="dotted" required inputmode="numeric" maxlength="16" autocomplete="off" placeholder="10 digits"></label><label class="tick"><input type="checkbox" name="consent" required><span>${AGREE.desk}</span></label><button class="btn main wide">Lock my number</button><p class="err" role="alert"></p></form><div class="links"><button class="link" data-back>Show the code again</button></div>`;
       code1 = null; on2("[data-back]", scan); $("input", box).focus();
       $("form", box).onsubmit = async (e) => {
         e.preventDefault(); const b = $(".btn", box); b.disabled = true;
-        try { await A.open("POST", "/desk", { code, phone: e.target.phone.value, consent: e.target.consent.checked, here: true }); setTimeout(() => card?.d === d && card.done({ how: "new" }), 1500); } // the live line usually says so first
+        try { await A.open("POST", "/desk", { code, phone: e.target.phone.value, consent: e.target.consent.checked, words: "desk", here: true }); setTimeout(() => card?.d === d && card.done({ how: "new" }), 1500); } // the live line usually says so first
         catch (x) { b.disabled = false; $(".err", box).textContent = x.message; }
       };
     };
