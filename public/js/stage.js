@@ -11,7 +11,7 @@ export function start(id = location.pathname.split("/")[2], tour = new URLSearch
   tour ? play(id) : idle(id);
 }
 function idle(id) {
-  $("#band").innerHTML = `<p>Both screens are live. Press <b>Export</b> on the left and watch the right.</p><button class="btn line" id="go">${icon("play")}<span>Watch the tour</span></button>`;
+  $("#band").innerHTML = `<p>Both screens are live. On the left open <b>Students</b>, press <b>Export</b>, and watch the right.</p><div class="row"><button class="btn line" id="go">${icon("play")}<span>Watch the tour</span></button><a class="btn main" href="/w/${esc(id)}">Use the full app</a></div>`;
   $("#go").onclick = () => play(id);
 }
 

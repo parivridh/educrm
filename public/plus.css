@@ -186,8 +186,9 @@ body.away .desk,body.veiled #app{filter:blur(16px)}
 .welbox{width:min(640px,94vw)}.welbox h2{margin:0 0 14px}.step{margin:0 0 4px;font-size:12px;font-weight:700;color:var(--tq2)}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pick button{display:grid;gap:10px;padding:12px;border-radius:16px;border:2px solid var(--line);text-align:center}.pick button:hover,.pick button:focus-visible{border-color:var(--tq)}
 .sw{display:block;height:110px;border-radius:10px;border:1px solid var(--line)}
-.sw.quartz{background:linear-gradient(90deg,transparent 30%,#e2e5f5 30% 32%,transparent 32%),linear-gradient(135deg,#fff 50%,#4f46e5 50% 64%,#0d9488 64% 78%,#ea580c 78%)}
-.sw.night{background:linear-gradient(90deg,transparent 30%,#2a283f 30% 32%,transparent 32%),linear-gradient(135deg,#0b0a15 55%,#7559ee 55% 70%,#2fe0cf 70%)}
+/* A small drawing of the office: the menu, the banner, two number boxes and the list. */
+.sw.quartz{background:linear-gradient(90deg,#2257d6,#7a3fd6) 82% 14%/62% 18% no-repeat,linear-gradient(#dbe7ff,#dbe7ff) 38% 48%/19% 18% no-repeat,linear-gradient(#e8defb,#e8defb) 65% 48%/19% 18% no-repeat,linear-gradient(#d9f3e6,#d9f3e6) 92% 48%/19% 18% no-repeat,linear-gradient(#fff,#fff) 82% 88%/62% 28% no-repeat,linear-gradient(90deg,#fff 23%,#dfe3ee 23% 24%,#f4f6fb 24%)}
+.sw.night{background:linear-gradient(90deg,#2f6df0,#7c4df0) 82% 14%/62% 18% no-repeat,linear-gradient(#1f3a6e,#1f3a6e) 38% 48%/19% 18% no-repeat,linear-gradient(#3a2f63,#3a2f63) 65% 48%/19% 18% no-repeat,linear-gradient(#1c4a3f,#1c4a3f) 92% 48%/19% 18% no-repeat,linear-gradient(#252838,#252838) 82% 88%/62% 28% no-repeat,linear-gradient(90deg,#101119 23%,#2c3147 23% 24%,#14151e 24%)}
 .wel video{display:block;width:100%;aspect-ratio:16/10;border-radius:12px;background:#000;margin-bottom:12px}
 .wel .btn.wide{margin-top:8px}
 .never{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:13px;color:var(--mute);cursor:pointer}

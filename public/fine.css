@@ -3,7 +3,7 @@
 :root{--edge:#8b87f0;--soft:#c7d2fe;--inkfill:#17153a;--cream:#fff}
 :root[data-theme=quartz]{--edge:#4f46e5}
 :is(.btn,.tool,.who,.theme,.qtabs button,.chips button,.chipsrow button,.quick button,.only button,.bar nav button,.adv,.heat,.chip,input,select,textarea,.modal,.lead,.board section,.board .card,.road .stop,.door,.boxes input,.door .people span,#next button):not(.alarm *,.locked *){border-radius:3px!important}
-.btn:not(.alarm *,.locked *,.quiet,.ap *,.home *,.enq *,.stu *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){text-transform:uppercase;letter-spacing:.11em;font-size:12px!important;font-weight:700}
+.btn:not(.alarm *,.locked *,.quiet,.ap *,.home *,.enq *,.stu *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){font-size:14px!important;font-weight:600}
 .btn.big:not(.alarm *,.ap *,.home *,.enq *,.stu *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){font-size:13px!important}
 .btn:is(.main,.dark):not(.alarm *,.locked *,.ap *,.home *,.enq *,.stu *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){background:#eef0fa!important;color:#12112b!important;border:0!important;box-shadow:0 12px 24px -18px #000!important}
 :root[data-theme=quartz] .btn:is(.main,.dark):not(.alarm *,.locked *,.ap *,.home *,.enq *,.stu *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){background:var(--inkfill)!important;color:var(--cream)!important;box-shadow:0 12px 24px -16px var(--inkfill)!important}
