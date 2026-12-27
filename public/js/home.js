@@ -26,14 +26,14 @@ const head = (h, p, sign = "") => `<header class="mi-head rise"><h2>${lock("sm")
 export function start() {
   $("#app").innerHTML = `<main class="home mi">
     <a class="skip" href="#ways">Skip to the demo</a>
-    <header class="home-top"><a class="nav-brand" href="/"><img src="/icon.svg" alt="" width="28" height="28"><span>EduCRM</span></a><nav class="jumps" aria-label="On this page">${jumps()}</nav></header>
+    <div class="mi-first"><header class="home-top"><a class="nav-brand" href="/"><img src="/icon.svg" alt="" width="28" height="28"><span>EduCRM</span></a><nav class="jumps" aria-label="On this page">${jumps()}</nav></header>
     <div class="mi-bar" inert><img src="/icon.svg" alt="" width="24" height="24"><i></i><nav class="jumps" aria-label="On this page">${jumps()}</nav><button type="button" class="btn main" data-again hidden></button></div>
     <section class="mi-top mi-thief">
       <h1><b>What a thief sees</b><em><span class="by-mouse">Move over it</span><span class="by-touch">Touch it</span> to look with staff eyes</em></h1>
       <p>EduCRM is the admissions CRM where staff call, message and enrol every student, and never see a phone number.</p>
       <div class="home-main"><div class="row" id="ways"></div><p class="fine" id="note"></p></div>
       <div class="mi-eyes"><div class="ht" id="ht"><span class="sr">The counsellor’s screen printed as dots. The real screen shows only under the pointer.</span></div>${caution()}</div>
-    </section>
+    </section></div>
     <section class="mi-dots mi-see"><h2 class="rise"><b>Reach every student</b><em>WhatsApp, calls, email and walk-ins in one app</em></h2><button type="button" class="mi-pill" id="learn">${icon("video")}Watch the half-minute film</button></section>
     ${screens()}
     <p class="mi-for rise">Built for the people in an admission office:<br><span>counsellors,</span> <span>team leads</span> and <span>managers.</span></p>
@@ -64,7 +64,7 @@ export function start() {
   $$("[data-jump]").forEach((b) => (b.onclick = () => window.scrollTo({ top: $("#" + b.dataset.jump).getBoundingClientRect().top + scrollY - 70, behavior: calm ? "instant" : "smooth" })));
   // The small bar takes over once the top one has scrolled away.
   const bar = $(".mi-bar"); new IntersectionObserver(([e]) => { bar.classList.toggle("on", !e.isIntersecting); bar.inert = e.isIntersecting; }).observe($(".home-top"));
-  hire($("#cost")); thousand($("#thou")); halftone($("#ht"), "/shots/hero.jpg"); show($(".mi"));
+  hire($("#cost")); thousand($("#thou")); halftone($("#ht"), "/shots/hero.jpg", $(".mi-first")); show($(".mi"));
   new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); pins($("#towns"), TOWNS, []); } }, { threshold: 0.2 }).observe($("#towns")); // drawn on arrival, so its lines are seen being drawn
   // The buttons are there at once, from what this browser knows, and are put right when the server has answered.
   let open, drawn, checking = /^#invite=[\w-]{10,40}$/.test(location.hash), last = { gate: true, demo: true, days: 14 };
