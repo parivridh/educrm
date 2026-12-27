@@ -5,6 +5,7 @@ import { pins } from "./pins.js";
 import { isLate } from "./insights.js";
 import { findings } from "./minds.js";
 import { lost, whatif } from "./lost.js";
+import { tiles } from "./today.js";
 import * as B from "./boss.js";
 
 let part = "overview";
@@ -29,7 +30,7 @@ function overview(el, S, st, app) {
   const n = S.leads.length, reach = S.stages.map((s, i) => (i ? S.leads.filter((l) => S.stages.indexOf(l.stage) >= i).length : n)), lost = S.leads.filter((l) => l.stage === S.lost);
   const why = S.reasons.map((r) => [r, lost.filter((l) => l.lost === r).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]), won = reach.at(-1), wait = S.leads.filter((l) => l.wait).length;
   const day = (i) => new Date(Date.now() - (13 - i) * 864e5);
-  el.innerHTML = `<div class="tl flat">${[["Students", n, `${lost.length} not joining`], ["Enrolled", won, `${n ? Math.round((won / n) * 100) : 0}% of all enquiries`], ["First reply", st ? B.span(middle(Object.values(st.reply))) : "…", "the usual wait for a first answer"], ["Waiting now", wait, "for a reply"]].map(([k, v, t]) => `<div><span>${k}</span><b>${v}</b><em>${t}</em></div>`).join("")}</div>
+  el.innerHTML = `${tiles([["Students", n, `${lost.length} not joining`, "people", "h-blue"], ["Enrolled", won, `${n ? Math.round((won / n) * 100) : 0}% of all enquiries`, "cap", "h-violet"], ["First reply", st ? B.span(middle(Object.values(st.reply))) : "…", "the usual wait", "clock", "h-cyan"], ["Waiting now", wait, "for a reply", "inbox", "h-red"]])}
     ${st ? fixes(S, st) : ""}${box("From enquiry to enrolment", "How many students got this far", B.bars(S.stages.map((s, i) => [s === "New" ? "Enquired" : s, reach[i] / Math.max(1, n), `${reach[i]} <small>${n ? Math.round((reach[i] / n) * 100) : 0}%</small>`, `s${i}`])))}
     ${box("New enquiries", "Last 14 days", st ? column(st.days.map((v, i) => [String(day(i).getDate()), v, day(i).toLocaleDateString("en-IN", { day: "numeric", month: "short" })]), "New enquiries each day") : `<p class="fine">Counting…</p>`)}
     ${why.length ? box("Why students are lost", "", B.bars(why.map(([r, k]) => [r, k / why[0][1], k, "dim"]))) : ""}`;

@@ -51,6 +51,7 @@ export function helpers(view) {
 const STEPS = [
   [".hm-do", "Do these next", "Everyone who needs you, the longest wait first. Press Reply and you are in the chat."],
   [".hm .tl", "Today in four numbers", "Press one to see those students."],
+  [".hm-fix", "What to fix first", "Problems found in your own numbers, with the students behind each one."],
   [".hm-need", "Needs you", "Only what a manager has to decide."],
   ["[data-tab=inbox]", "Inbox", "Calls, WhatsApp, email and chat, all in one place."],
   ["[data-tab=students]", "Students", "Everyone in one list. Filter it, or tick several and act on them together."],
