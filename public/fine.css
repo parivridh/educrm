@@ -2,7 +2,7 @@
    !important because it has the last word over both themes. */
 :root{--edge:#8b87f0;--soft:#c7d2fe;--inkfill:#17153a;--cream:#fff}
 :root[data-theme=quartz]{--edge:#4f46e5}
-:is(.btn,.tool,.who,.theme,.qtabs button,.chips button,.chipsrow button,.quick button,.only button,.jumps button,.bigger,.bar nav button,.adv,.heat,.chip,.ticket,.ht,.ht .tip1,input,select,textarea,.modal,.lead,.board section,.board .card,.road .stop,.door,.boxes input,.three li,.bignums li,.swap li,.faq,.dare li,.gates span,.hr-bills li,.st-card,.st-card img,.st-desk,.st-row,.st-msg,.door .people span,#next button):not(.alarm *,.locked *){border-radius:3px!important}
+:is(.btn,.tool,.who,.theme,.qtabs button,.chips button,.chipsrow button,.quick button,.only button,.bar nav button,.adv,.heat,.chip,input,select,textarea,.modal,.lead,.board section,.board .card,.road .stop,.door,.boxes input,.door .people span,#next button):not(.alarm *,.locked *){border-radius:3px!important}
 .btn:not(.alarm *,.locked *,.quiet,.ap *,.home *,.enq *,.stu *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){text-transform:uppercase;letter-spacing:.11em;font-size:12px!important;font-weight:700}
 .btn.big:not(.alarm *,.ap *,.home *,.enq *,.stu *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){font-size:13px!important}
 .btn:is(.main,.dark):not(.alarm *,.locked *,.ap *,.home *,.enq *,.stu *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *){background:#eef0fa!important;color:#12112b!important;border:0!important;box-shadow:0 12px 24px -18px #000!important}
@@ -11,34 +11,6 @@
 .btn.line:not(.alarm *,.locked *,.ap *,.home *,.enq *,.stu *,.app *,.vault *,.modal *,.movedbar *,.drill *,.callbox *):hover{background:#8b87f022!important}
 .btn:is(.main,.dark):hover{filter:brightness(1.12)}
 :is(.bar nav button,.qtabs button)[aria-current=page],.qtabs button[aria-pressed=true],.qtabs button.on{background:var(--inkfill)!important;color:var(--cream)!important;box-shadow:inset 0 -2px 0 var(--edge)!important}
-.jumps button:hover{background:transparent!important;box-shadow:inset 0 -2px 0 var(--edge)}
-/* the story */
-:root .story p.st-now.st-now{background:none;border-radius:0;color:var(--ink);padding:6px 0 0;text-transform:uppercase;letter-spacing:.28em;font-size:12px}
-.story p.st-now::before,.story p.st-now::after{content:"";display:inline-block;width:34px;height:1px;margin:0 12px;vertical-align:middle;background:var(--edge)}
-.st-card{outline:1px solid #ffffff33;outline-offset:-9px;box-shadow:0 34px 60px -34px #000!important;color:var(--cream)!important}
-.st-card.c0{background:#1d1a46!important}.st-card.c1{background:#0e3b3c!important}.st-card.c2{background:#54280f!important}.st-card.c3{background:#481433!important}.st-card.c4{background:#052e20!important}
-.st-card em{background:none!important;color:var(--soft)!important;width:auto!important;height:auto!important;place-items:start;font:italic 400 34px/1 Display,serif!important;border-bottom:1px solid var(--edge);padding-bottom:6px;justify-self:start;align-self:flex-start}
-.st-card img{border:1px solid var(--edge)!important}
-.st-msg{background:var(--inkfill)!important;border:1px solid var(--edge);color:var(--cream)!important;box-shadow:0 14px 26px -14px #000!important}
-.st-msg.st-reply{background:#0e3b3c!important}
-.st-trail{background:var(--edge)!important}
-.st-desk>b{background:var(--inkfill)!important;border-bottom:2px solid var(--edge);color:var(--cream)}
-.st-desk,.st-phone{box-shadow:0 30px 60px -30px #000!important}
-.st-row.on{background:#eef0ff!important;box-shadow:0 0 0 1px var(--edge),0 14px 30px -16px #000!important}
-.st-row em{background:var(--inkfill)!important;color:var(--soft)}
-/* in Night the two little screens are dark too */
-:root:not([data-theme=quartz]) .st-phone{border-color:#2c2b3d;background:#11111a;color:#f0f1f8}:root:not([data-theme=quartz]) .st-phone i{background:#26234a}:root:not([data-theme=quartz]) .st-phone i+i{background:#0e3b3c}
-:root:not([data-theme=quartz]) .st-desk{background:#11111a;color:#f0f1f8;outline:1px solid #ffffff1f}:root:not([data-theme=quartz]) .st-desk>i{background:#1e1e2b}:root:not([data-theme=quartz]) .st-row{background:#181823}:root:not([data-theme=quartz]) .st-row small{color:#a0a3b8}:root:not([data-theme=quartz]) .st-row.on{background:#26234a!important}
-/* what it costs */
-.hr-count b{background:none!important;color:var(--ink)!important;font-family:Display,serif;font-weight:400}
-.hire input.hr-slide{height:3px;border-radius:0!important;background:linear-gradient(var(--edge),var(--edge)) 0/var(--at,0%) 100% no-repeat,#8884!important;margin:12px 0}
-.hire input.hr-slide::-webkit-slider-thumb{width:18px;height:18px;border-radius:0;rotate:45deg;background:var(--inkfill);border:2px solid var(--edge);box-shadow:none}
-.hire input.hr-slide::-moz-range-thumb{width:14px;height:14px;border-radius:0;background:var(--inkfill);border:2px solid var(--edge)}
-.hr-bills li b{font-family:Display,serif;font-weight:400}
-.hr-bills li.b0{border:1px solid var(--edge)!important;outline:1px solid var(--edge);outline-offset:-6px;box-shadow:none!important}
-.hr-bills li.b0 b{color:var(--ink)!important}
-.hire .hr-stamp{background:var(--inkfill)!important;border:1px solid var(--edge)!important;outline:1px solid var(--edge);outline-offset:-8px;border-radius:3px!important;box-shadow:0 30px 60px -24px #000!important;color:var(--cream)!important}
-.hire .hr-stamp b{font-family:Display,serif;font-weight:400;color:var(--soft)}
 /* slideshow controls */
 /* the manager's safety check and rules */
 .score{display:flex;align-items:baseline;gap:12px;margin:0 0 14px}.score b{font:400 54px/1 Display,serif;color:var(--edge)}
