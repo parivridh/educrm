@@ -59,7 +59,7 @@ export function modal(html, onReady) {
   const d = document.createElement("dialog");
   d.className = "modal"; d.innerHTML = `<button class="x" data-x aria-label="Close">${icon("close")}</button>${html}`;
   document.body.append(d);
-  const close = () => { d.close(); d.remove(); };
+  const close = () => { if (!d.open) return; d.close(); if (calm) return d.remove(); d.classList.add("bye"); d.inert = true; setTimeout(() => d.remove(), 200); };
   d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-x]")) close(); });
   d.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
   d.showModal(); onReady?.(d, close);

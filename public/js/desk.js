@@ -12,7 +12,8 @@ import { bringIn, myPin } from "./manage.js";
 import { linkApp } from "./shield.js";
 import { sign, unsign, remember, forged } from "./watch.js";
 import { help, palette } from "./counsel.js";
-import { isLate, dueToday } from "./insights.js";
+import { isLate, dueToday, nextDay } from "./insights.js";
+import { turn, glideTo } from "./lively.js";
 import { avatar, drawHome } from "./today.js";
 import { drawTable, show as tableShows } from "./table.js";
 import { drawCalendar } from "./calendar.js";
@@ -46,7 +47,7 @@ const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.sta
 // What every page may use.
 const app = {
   get S() { return S; }, tab: () => tab, line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
-  go, title, sure, moveTo, takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
+  go, title, sure, moveTo, tomorrow: (id) => act(() => A.api("POST", `/lead/${id}/due`, { due: nextDay(new Date().setHours(11, 0, 0, 0)) }), "Follow-up set for tomorrow, 11 am"), takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
 };
 inbox.setup(app); desk.setup(app);
 
@@ -161,12 +162,13 @@ function go(to, how = {}) {
 const PLACE = () => `educrm:at:${A.office}:${S.me.id}`, kept = () => { try { return sessionStorage.getItem(PLACE()); } catch { return ""; } };
 function title(name, sub) { const t = $("#ttl"), s = $("#sub"); if (t && t.textContent !== name) t.textContent = name; if (s && s.textContent !== sub) s.textContent = s.title = sub; }
 function view() {
-  inbox.tall(false); const v = $("#view"); $$("[data-tab]").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
+  inbox.tall(false); const v = $("#view"), all = $$(".nav [data-tab]"), old1 = all.find((b) => b.getAttribute("aria-current") === "page"); all.forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
   v.className = "pg-" + tab; v.onclick = null; v.innerHTML = ""; v.scrollTop = 0;
   if (tab !== "home") title(PAGES[tab][0], PAGES[tab][2]);
   // One filled button to a page: on Home and in the Inbox that is Reply or Send.
   const add = $("#walk"), old = $("#imp"); add.hidden = accounts() || ["reports", "security"].includes(tab); add.classList.toggle("line", ["home", "inbox", "channels"].includes(tab)); add.classList.toggle("main", !add.classList.contains("line")); if (old) old.hidden = tab !== "students";
   paint(true);
+  if (old1) { const way = Math.sign(all.findIndex((b) => b.dataset.tab === tab) - all.indexOf(old1)); if (way) turn(v, way); glideTo($(".nav nav"), old1); }
 }
 function paint(first = false) {
   const v = $("#view"); if (!S || !v) return;

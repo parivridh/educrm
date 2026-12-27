@@ -1,4 +1,5 @@
 // The inbox: everyone on the left, the longest wait first, and one student on the right with every call, message and visit in one place.
+import { arrive } from "./lively.js";
 import { $, $$, esc, icon, CH, cameBy, ago, until, clock, day, toast, modal } from "./ui.js";
 import { sash } from "./sash.js";
 import { flip, enter, shutter, wipe } from "./anim.js";
@@ -124,7 +125,7 @@ function drawThread() {
   new ResizeObserver(() => { if (stick) ev.scrollTop = ev.scrollHeight; latest.hidden = away() < 160; }).observe(ev);
   latest.onclick = () => (ev.scrollTop = ev.scrollHeight);
   ev.onclick = (e) => { const b = e.target.closest("[data-pin]"); if (b) app.act(() => A.api("POST", `/lead/${l.id}/pin`, { event: +b.dataset.pin }), +b.dataset.pin ? "Pinned" : "Unpinned"); };
-  composer(l); drawEvents(); drawSide(); letters();
+  composer(l); drawEvents(); drawSide(); letters(); arrive($(".ib-head .av", el));
   // Clicking into the conversation gives it the whole height. The button beside Follow up, or Esc, brings the rest back.
   const talk = $(".ib-chat", el); talk.addEventListener("pointerdown", () => tall(true));
   $("#saved").onclick = () => { const t = $("#text"); if (t.value.startsWith("/")) put(""); else if (t.value.trim()) toast("Saved replies open in an empty box. Send or clear what you wrote first."); else put("/"); };
