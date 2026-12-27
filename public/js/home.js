@@ -65,12 +65,20 @@ export function start() {
         <article class="w5"><h3>Students need no app</h3><p>They write from their own phone, in their own language.</p><div class="b-lang" aria-hidden="true"><span>English</span><span>हिन्दी</span><span>ಕನ್ನಡ</span></div></article>
       </div></section>
     <section id="cost"></section><section class="mi-in mi-thou"><h3>What 1,000 applicants cost</h3><div id="thou"></div></section>
+    <section class="mi-sec mi-year" id="year"><div class="rise"><h2><b>Once a year, ask</b><em>if you’d hire us again</em></h2>
+        <p>Good managers do this with people. Do it with your software too. Forget the promises, look at the year, and ask one question: knowing what I know now, would I hire them again?</p>
+        <p>If the answer is not a quick yes, you have some thinking to do.</p>
+        <p class="yr-us"><b>So EduCRM marks itself.</b> Every year it hands you its own report card, counted from your own office, bad marks included. We have not seen another CRM do that.</p></div>
+      <div class="yr-card rise"><header><h3>Would you hire EduCRM again?</h3><span>Sample report</span></header>
+        <ul>${[["chat", "Students answered", "98 in 100", 1], ["clock", "First reply", "9 min", 1], ["shield", "Exports that got out", "0", 1], ["lock", "Log", "Untouched", 1], ["calendar", "Overdue follow-ups", "12 in 100", 0]].map(([i, t, v, ok], n) => `<li class="${ok ? "ok" : "think"}" style="--n:${n}">${icon(i)}<span>${t}</span><b>${v}</b><em>${icon(ok ? "check" : "alert")}${ok ? "Passed" : "Think"}</em></li>`).join("")}</ul>
+        <footer><div class="row"><button type="button" class="btn main" data-hire="yes">Yes, again</button><button type="button" class="btn line" data-hire="no">No</button></div><p role="status">Go on, answer it.</p></footer></div></section>
     <section class="mi-sec mi-faq" id="faq"><header class="mi-head rise"><h2><em>Questions</em></h2></header>${FAQ.map(([q, a]) => `<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join("")}</section>
     <section class="mi-end rise"><h2><b>Enrolled</b><em>and nothing leaked.</em></h2><button type="button" class="btn main big" data-again hidden></button></section>
     <footer class="mi-foot"><div><span class="nav-brand"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></span><p>One admission desk, with every number locked in the office.</p></div><nav aria-label="Sections">${jumps()}<a href="/privacy">Privacy policy</a><a href="/privacy#cookies">Cookies</a></nav><p>Built for TAWG Creatology, NOVA ’26</p></footer></main>`;
   $$("[data-jump]").forEach((b) => (b.onclick = () => window.scrollTo({ top: $("#" + b.dataset.jump).getBoundingClientRect().top + scrollY - 70, behavior: calm ? "instant" : "smooth" })));
   // The small bar takes over once the top one has scrolled away.
   const bar = $(".mi-bar"); new IntersectionObserver(([e]) => { bar.classList.toggle("on", !e.isIntersecting); bar.inert = e.isIntersecting; }).observe($(".home-top"));
+  $$("[data-hire]").forEach((b) => (b.onclick = () => { $$("[data-hire]").forEach((x) => x.setAttribute("aria-pressed", x === b)); $(".yr-card [role=status]").textContent = b.dataset.hire === "yes" ? "See you next year. Your answer goes in the log." : "Then you have some thinking to do. EduCRM asks what must get better, and puts it on record."; }));
   hire($("#cost")); thousand($("#thou")); halftone($("#ht"), "/shots/hero.jpg", $(".mi-first")); show($(".mi"));
   new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); pins($("#towns"), TOWNS, []); } }, { threshold: 0.2 }).observe($("#towns")); // drawn on arrival, so its lines are seen being drawn
   // The buttons are there at once, from what this browser knows, and are put right when the server has answered.

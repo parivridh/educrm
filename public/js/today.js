@@ -75,6 +75,7 @@ function team(host, S, app, first) {
     ...locked.map((s) => ["bad", "lock", `${s.name} is locked out`, `${s.lock_reason}. Nothing left the server.`, `<button class="btn main" data-unlock="${s.id}">Unlock</button>`]),
     ...door.map((d) => ["warn", "shield", `${d.label} wants to join`, "Approve it only if you know whose computer it is.", `<button class="btn main" data-dev="${d.id}">Approve</button>`]),
     ...(hour.length ? [["warn", "clock", `${plural(hour.length, "student has", "students have")} waited over an hour`, "Ask their counsellor, or give them to someone else.", `<button class="btn line" data-view="Waiting">See them</button>`]] : []),
+    ...(boss && S.hire < Date.now() ? [["", "calendar", "A year with EduCRM", "Its report card is ready. Would you hire it again?", `<button class="btn line" data-year>Open it</button>`]] : []),
     ...(uneven ? [["", "people", "The work is not shared evenly", `One counsellor has ${Math.max(...loads)} open students, another has ${Math.min(...loads)}.`, `<button class="btn line" data-even>Share evenly</button>`]] : []),
   ];
   const longest = [...wait, ...late].sort((a, b) => (a.wait || a.due) - (b.wait || b.due)).slice(0, 4);
@@ -89,6 +90,7 @@ function team(host, S, app, first) {
   $$("[data-own]", host).forEach((s) => (s.onchange = () => app.act(() => A.api("POST", "/assign", { lead: s.dataset.own, to: s.value }), `Moved to ${app.staffName(s.value)}`)));
   $$("[data-view]", host).forEach((b) => (b.onclick = () => show(app, b.dataset.view)));
   $$("[data-fix]", host).forEach((b) => (b.onclick = () => app.go("students", { ids: fix[b.dataset.fix].ids, name: fix[b.dataset.fix].title })));
+  const year = $("[data-year]", host); if (year) year.onclick = () => app.go("reports", { part: "yearly" });
   const even = $("[data-even]", host); if (even) even.onclick = () => B.shareEvenly(S, app.sure);
   wire(host, app, S);
   if (first) enter($$(".hi1, .tl > *, .hm > section:not(.hi1)", host), { y: 12, step: 36 });

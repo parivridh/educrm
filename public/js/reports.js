@@ -5,6 +5,7 @@ import { enter } from "./anim.js";
 import { pins } from "./pins.js";
 import { isLate, came, narrow, week } from "./insights.js";
 import { custom } from "./custom.js";
+import { yearly, fresh } from "./yearly.js";
 import { findings } from "./minds.js";
 import { lost, whatif } from "./lost.js";
 import { tiles } from "./today.js";
@@ -26,13 +27,13 @@ function filters(host, S, app) {
 }
 export const open = (p) => (part = p);
 export function drawReports(host, S, app, first) {
-  const parts = [["overview", "Overview"], ["lost", "Why they left"], ["whatif", "What if"], ["where", "Where from"], ["team", "Team"], ["custom", "Custom report"], ...(S.me.role === "manager" ? [["cost", "Cost"]] : [])];
+  const parts = [["overview", "Overview"], ["lost", "Why they left"], ["whatif", "What if"], ["where", "Where from"], ["team", "Team"], ["custom", "Custom report"], ...(S.me.role === "manager" ? [["cost", "Cost"], ["yearly", "Yearly check"]] : [])];
   if ($("input:active", host)) return;
   if ($(".rp", host)?.dataset.part !== part) host.innerHTML = `<div class="rp" data-part="${part}"><nav class="lt" aria-label="Reports">${parts.map(([k, n]) => `<button data-part="${k}" aria-current="${k === part ? "page" : "false"}">${n}</button>`).join("")}</nav>${FILTERED.includes(part) ? `<div class="rp-f" role="group" aria-label="Filters"></div>` : ""}<div class="rp-in"></div></div>`, filters(host, S, app), (first = true);
-  $$(".lt button", host).forEach((b) => (b.onclick = () => { part = b.dataset.part; app.redraw(); host.scrollTop = 0; }));
+  $$(".lt button", host).forEach((b) => (b.onclick = () => { part = b.dataset.part; if (part === "yearly") fresh(); app.redraw(); host.scrollTop = 0; }));
   const el = $(".rp-in", host), seats = +($("#money input")?.value || Math.max(20, S.staff.filter((s) => s.role === "counsellor").length));
   if (FILTERED.includes(part)) S = { ...S, leads: narrow(S.leads, F), all: S.leads };
-  ({ overview, lost, whatif, where, team, cost, custom })[part](el, S, B.stats(app.redraw), part === "cost" ? seats : app);
+  ({ overview, lost, whatif, where, team, cost, custom, yearly })[part](el, S, B.stats(app.redraw), part === "cost" ? seats : app);
   if (first) enter($$(":scope > *", el), { y: 10, step: 40 });
 }
 

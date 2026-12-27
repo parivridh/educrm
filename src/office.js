@@ -38,6 +38,7 @@ const helps = (r) => /^(Sent a message|Rang a student)/.test(r.action) || (/ thr
 const UNANSWERED = "Not answered";
 const NAMES = "CREATE INDEX IF NOT EXISTS ln ON leads(name COLLATE NOCASE)"; // finds a second record of the same person
 // So that a student can read who opened their file, straight from the log and without going through all of it.
+const YEAR = 365 * DAY;
 const LOOKS = `action IN ('${OPENED}', '${LOOKED}')`, OPENINGS = `CREATE INDEX IF NOT EXISTS ao ON audit(target) WHERE ${LOOKS}`;
 const WRITTEN = ["whatsapp", "sms", "email", "chat", "form"], QUIET = 12 * HOUR; // the automatic reply goes out once in this time
 const ROBOT = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounces?|notifications?)[@+.-]/i; // machines are never answered by a machine
@@ -209,6 +210,9 @@ export class Office extends DurableObject {
   }
   // The manager's screen starts with the newest entries. Whatever was blocked comes as a list of its own, so that nobody can
   // push it out of sight by filling the log with other things.
+  // When the manager is next asked whether the college would hire EduCRM again.
+  born() { return this.one("SELECT ts FROM audit ORDER BY seq LIMIT 1")?.ts || Date.now(); }
+  hireDue() { return (JSON.parse(this.meta("yearly") || "[]").at(-1)?.ts || this.born()) + YEAR; }
   recentLog() { return { audit: this.newest(150).reverse().map((r) => this.named(r)), alerts: this.all("SELECT * FROM audit WHERE level!='info' ORDER BY seq DESC LIMIT 80").map((r) => this.named(r)) }; }
 
   // ---------- quiet snooping ----------
@@ -798,7 +802,7 @@ export class Office extends DurableObject {
       files: c ? [{ id: this.meta("bait"), name: "Student numbers backup", note: "Full list, 2026" }] : [],
       ...(boss && {
         ...this.recentLog(), auditTotal: this.tail?.seq || this.one("SELECT MAX(seq) n FROM audit").n,
-        devices: this.devices(), nets: this.nets, controls: { hours: this.hours, burst: this.burst, keep: this.guard.keep }, breach: this.guard.breach, two: this.demo, box: this.env.WHERE === "box", blocked: this.blocked, use: this.use, trap: JSON.parse(this.meta("sprung") || "null"),
+        devices: this.devices(), nets: this.nets, controls: { hours: this.hours, burst: this.burst, keep: this.guard.keep }, breach: this.guard.breach, two: this.demo, box: this.env.WHERE === "box", blocked: this.blocked, use: this.use, hire: this.hireDue(), trap: JSON.parse(this.meta("sprung") || "null"),
       }),
     };
   }
@@ -1230,6 +1234,28 @@ export class Office extends DurableObject {
       this.need(me, "manager");
       this.log(me, "Looked at how numbers are stored", "", "Scrambled form only");
       return { rows: this.all("SELECT roll, phone_enc, email_enc FROM leads WHERE erased=0 AND phone_enc!='' ORDER BY created DESC LIMIT 5").map((r) => ({ roll: r.roll, phone: r.phone_enc, email: r.email_enc || "" })), said: this.all("SELECT text FROM events ORDER BY ts DESC, id DESC LIMIT 3").map((e) => e.text) };
+    }
+    if (path === "/yearly") {
+      // Once a year the manager judges EduCRM the way they would judge anybody they hired. Counts only, from what really happened.
+      this.need(me, "manager");
+      const kept = JSON.parse(this.meta("yearly") || "[]"), born = this.born();
+      if (method === "POST") {
+        if (typeof b.again !== "boolean") throw new Refuse(400, "Answer yes or no.");
+        const why = redact(String(b.why || "").trim()).slice(0, 200); if (!b.again && !why) throw new Refuse(400, "Say what has to get better, so that somebody can fix it.");
+        kept.push({ ts: now, again: b.again, why, who: this.user(me.id).name }); this.meta("yearly", JSON.stringify(kept.slice(-10)));
+        this.log(me, "Answered the yearly check", "", b.again ? "Would hire EduCRM again" : `Would not hire EduCRM again: ${why}`);
+      }
+      const from = Math.max(born, now - YEAR), asked = new Map(), met = new Set(), waits = [];
+      const leads = this.all("SELECT id, stage, due, created FROM leads WHERE erased=0 AND created>?", now - YEAR), mine = new Set(leads.map((l) => l.id));
+      for (const e of this.all("SELECT lead, ts, dir, who FROM events WHERE ts>? AND dir!='sys' ORDER BY lead, ts, id", now - YEAR)) {
+        if (!mine.has(e.lead) || (e.dir === "out" && e.who === MACHINE)) continue;
+        if (e.dir === "in") { if (!asked.has(e.lead)) asked.set(e.lead, e.ts); } else if (!met.has(e.lead)) { met.add(e.lead); if (asked.has(e.lead)) waits.push(e.ts - asked.get(e.lead)); }
+      }
+      waits.sort((a, c) => a - c); const log = this.verifyLog(), last = kept.at(-1) || null, open = leads.filter((l) => ![LOST, "Enrolled"].includes(l.stage));
+      return {
+        since: from, asked: leads.length, answered: met.size, enrolled: leads.filter((l) => l.stage === "Enrolled").length, reply: waits.length ? waits[Math.floor(waits.length / 2)] : null, open: open.length, late: open.filter((l) => l.due && l.due < now).length,
+        stopped: this.one("SELECT COUNT(*) n FROM audit WHERE level!='info' AND action LIKE 'Blocked%' AND ts>?", now - YEAR).n, logged: this.tail?.seq || this.one("SELECT MAX(seq) n FROM audit").n, sealed: log.ok, checked: log.count || 0, last, before: kept.slice(-4, -1), due: this.hireDue(),
+      };
     }
     if (method === "GET" && path === "/stats") {
       // Counts for the lead and the manager: no names, no numbers, no message text.
