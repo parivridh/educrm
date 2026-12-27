@@ -511,3 +511,7 @@ textarea.byai{border-color:var(--ai)!important;box-shadow:0 0 0 3px color-mix(in
 [data-still] .nudge,[data-still] .looking .btn{animation:none!important}@media(prefers-reduced-motion:reduce){.nudge,.ty.looking .btn{animation:none!important}}
 [data-theme="quartz"] .pl-tag.hot{color:#a63d20}
 .going{margin:6px 2px 0;color:var(--dim,inherit);font-size:13px;animation:going 1.1s ease-in-out infinite alternate}@keyframes going{to{opacity:.55}}
+
+/* ---------- smaller and lighter, so that the work has the room and not the lettering ---------- */
+@media(min-width:881px){.app{zoom:.88;height:calc(100dvh/.88)}.bub footer,.late1{font-size:12.5px}}
+.app .btn.line{font-weight:500}.app .ib-row.wait b{font-weight:600}.app :is(h1,h2,h3){font-weight:600}
