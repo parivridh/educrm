@@ -10,6 +10,7 @@ const W = {
   callWhen: ["When should we call?", "हम कब कॉल करें?", "ನಾವು ಯಾವಾಗ ಕರೆ ಮಾಡಬೇಕು?"], now: ["Right now", "अभी", "ಈಗಲೇ"], evening: ["This evening", "आज शाम", "ಇಂದು ಸಂಜೆ"], morning: ["Tomorrow morning", "कल सुबह", "ನಾಳೆ ಬೆಳಿಗ್ಗೆ"],
   sent: ["Sent", "भेजा गया", "ಕಳುಹಿಸಲಾಗಿದೆ"], private: ["Your counsellor never sees your phone number or email.", "आपके काउंसलर आपका फ़ोन नंबर या ईमेल कभी नहीं देखते।", "ನಿಮ್ಮ ಸಲಹೆಗಾರರು ನಿಮ್ಮ ಫೋನ್ ಸಂಖ್ಯೆ ಅಥವಾ ಇಮೇಲ್ ಅನ್ನು ಎಂದಿಗೂ ನೋಡುವುದಿಲ್ಲ."],
   more: ["{0} more to go", "{0} अंक और", "ಇನ್ನೂ {0} ಅಂಕಿಗಳು"], good: ["Number looks right", "नंबर सही लगता है", "ಸಂಖ್ಯೆ ಸರಿಯಾಗಿದೆ"], offline: ["No internet. Your message has not been sent yet.", "इंटरनेट नहीं है। आपका संदेश अभी नहीं भेजा गया।", "ಇಂಟರ್ನೆಟ್ ಇಲ್ಲ. ನಿಮ್ಮ ಸಂದೇಶ ಇನ್ನೂ ಕಳುಹಿಸಿಲ್ಲ."],
+  way0: ["Enquiry", "पूछताछ", "ವಿಚಾರಣೆ"], way1: ["Counselling", "काउंसलिंग", "ಕೌನ್ಸೆಲಿಂಗ್"], way2: ["Application", "आवेदन", "ಅರ್ಜಿ"], way3: ["Admission", "प्रवेश", "ಪ್ರವೇಶ"], way: ["Your admission", "आपका प्रवेश", "ನಿಮ್ಮ ಪ್ರವೇಶ"], wayNow: ["You are here", "आप यहाँ हैं", "ನೀವು ಇಲ್ಲಿದ್ದೀರಿ"],
   brand: ["Admissions", "प्रवेश", "ಪ್ರವೇಶ"],
   title: ["Ask us anything about joining.", "प्रवेश के बारे में कुछ भी पूछें।", "ಪ್ರವೇಶದ ಬಗ್ಗೆ ಏನು ಬೇಕಾದರೂ ಕೇಳಿ."],
   sub: ["A counsellor who speaks your language will reply here.", "आपकी भाषा बोलने वाले काउंसलर यहीं जवाब देंगे।", "ನಿಮ್ಮ ಭಾಷೆ ಮಾತನಾಡುವ ಸಲಹೆಗಾರರು ಇಲ್ಲೇ ಉತ್ತರಿಸುತ್ತಾರೆ."],

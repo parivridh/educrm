@@ -6,6 +6,7 @@ import { sound } from "./sound.js";
 import { t, language, setLanguage, NAMES } from "./words.js";
 import { initials, tone } from "./insights.js";
 const KEY = "educrm:me:" + A.office;
+const from = new URLSearchParams(location.search).get("from") || ""; // which poster, fair or website sent them here
 const me = () => ({ "x-portal": localStorage.getItem(KEY) || "" });
 let line, vid;
 
@@ -35,7 +36,7 @@ async function form(keep = {}) {
   $("#f").onsubmit = async (e) => {
     e.preventDefault(); const b = $("#f .btn"), d = Object.fromEntries(new FormData(e.target)); b.disabled = true;
     try {
-      const r = await A.open("POST", "/enquire", { ...d, consent: d.consent === "on" });
+      const r = await A.open("POST", "/enquire", { ...d, ...(from && { from }), consent: d.consent === "on" });
       sessionStorage.removeItem("educrm:form"); await enter(r.portal);
     } catch (x) { b.disabled = false; $("#err").textContent = x.message; }
   };
@@ -71,12 +72,19 @@ async function desk(code) {
 const languages = () => `<div class="langs" role="group" aria-label="Language">${Object.entries(NAMES).map(([k, n]) => `<button type="button" data-l="${k}" lang="${k}" aria-pressed="${k === language()}">${n}</button>`).join("")}</div>`;
 async function chat(s) {
   let me1 = s, typing;
-  $("#app").innerHTML = `<main class="stu"><header><span class="av" id="face" aria-hidden="true"></span><div><h1 id="cn"></h1><span id="st" aria-live="polite"></span></div><button class="btn mini" id="mydata">${icon("lock")}${t("myData")}</button></header><p class="privacy">${icon("lock")}${t("private")}</p><p class="offline" id="off" role="status" hidden>${t("offline")}</p><div class="log" id="log" aria-live="polite"></div>
+  $("#app").innerHTML = `<main class="stu"><header><span class="av" id="face" aria-hidden="true"></span><div><h1 id="cn"></h1><span id="st" aria-live="polite"></span></div><button class="btn mini" id="mydata">${icon("lock")}${t("myData")}</button></header><p class="privacy">${icon("lock")}${t("private")}</p><ol class="way" id="way" aria-label="${t("way")}" hidden></ol><p class="offline" id="off" role="status" hidden>${t("offline")}</p><div class="log" id="log" aria-live="polite"></div>
     <div class="quick">${["qFees", "qHostel", "qDate"].map((k) => `<button type="button" data-q="${k}">${t(k)}</button>`).join("")}<button type="button" id="visit">${t("qVisit")}</button></div>
     <form id="c"><button type="button" class="btn line" id="callme" title="${t("askCall")}" aria-label="${t("askCall")}">${icon("call")}</button><input id="t" maxlength="500" placeholder="${t("write")}" aria-label="${t("write")}" autocomplete="off"><button class="btn dark" aria-label="Send">${icon("send")}</button></form></main>`;
   const status = (typing) => { $("#st").textContent = me1.stopped ? t("noContact") : typing ? t("typing") : me1.online ? t("online") : t("soon"); $("#st").classList.toggle("dots", !!typing); $("#st").classList.toggle("on", !!me1.online && !me1.stopped); };
+  // Where they are on the way to joining: enquiry, counselling, application, admission. Only a phone that has proved it is theirs sees it.
+  const way = (step) => { const el = $("#way"), at = [0, 0, 1, 2, 3][step]; el.hidden = at === undefined; if (el.hidden || el.dataset.at === String(at)) return; el.dataset.at = at; el.innerHTML = [0, 1, 2, 3].map((i) => `<li class="${i < at ? "done" : i === at ? "now" : ""}"${i === at ? ` aria-current="step" title="${t("wayNow")}"` : ""}>${i < at ? icon("check") : ""}<span>${t("way" + i)}</span></li>`).join(""); };
+  // Tells the counsellor that the newest message was really on their screen, once.
+  // Inside a college's website that is only while the chat window there is open.
+  let read = 0, seen = parent === window; const tell = () => { const last = me1.chat.filter((m) => m.dir === "out").at(-1)?.id; if (seen && last > read && document.visibilityState === "visible" && line?.send({ t: "read", id: last }) !== false) read = last; };
+  let had = s.chat.length;
   const draw = (x) => {
-    me1 = x; const by = x.counsellor || t("team"); $("#cn").textContent = by; $("#face").textContent = initials(by); $("#face").className = "av t" + tone(by); status();
+    if (parent !== window && x.chat.slice(had).some((m) => m.dir === "out")) parent.postMessage({ educrm: "new" }, "*"); // the website puts a dot on its button
+    had = x.chat.length; me1 = x; way(x.step); setTimeout(tell); const by = x.counsellor || t("team"); $("#cn").textContent = by; $("#face").textContent = initials(by); $("#face").className = "av t" + tone(by); status();
     $("#log").innerHTML = `<p class="first">${t(x.counsellor ? "hello" : "helloTeam", esc(x.name.split(" ")[0]), esc(x.course), esc(x.counsellor))}</p>` + x.chat.map((m, i) => `<p class="b ${m.dir}">${esc(m.text)}<i>${clock(m.ts)}${m.dir === "in" && i === x.chat.length - 1 ? ` · ${t("sent")} ✓` : ""}</i></p>`).join("") + (x.stopped ? `<p class="first stopped">${t("stopped")}</p>` : "");
     $("#log").scrollTop = 1e9;
   };
@@ -101,7 +109,9 @@ async function chat(s) {
     else if (m.t === "type") { status(true); clearTimeout(typing); typing = setTimeout(() => $("#st") && status(), 3500); }
     else if (m.t === "you") load();
     else if (m.t === "rtc") rtc(m);
-  }, (up, e) => { if (e?.status === 404) gone(); });
+  }, (up, e) => { if (up) tell(); if (e?.status === 404) gone(); });
+  document.addEventListener("visibilitychange", tell);
+  addEventListener("message", (e) => { if (e.source === parent && ["open", "shut"].includes(e.data?.educrm)) { seen = e.data.educrm === "open"; tell(); } });
 }
 // What the college holds, and what the student can do about it.
 function mine(m, changed) {

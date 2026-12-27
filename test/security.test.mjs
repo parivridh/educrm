@@ -5,7 +5,7 @@ import { leaksContact, leaksInPieces, redact, normalise, providerPayload } from 
 import { raw, post, device, login, signed, setup, line, socket } from "./client.mjs";
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const form = (o, data, headers) => post(`/api/${o.id}/enquire`, { name: "Test Student", phone: "1234567890", consent: true, ...data }, headers);
-const mine = async (ask, i = 0) => (await ask("GET", "/state")).json.leads[i];
+const mine = async (ask, i = 0) => (await ask("GET", "/state")).json.leads.filter((l) => l.phone && l.email)[i];
 
 test("nobody gets student data without a login", async () => {
   const o = await setup();
@@ -87,7 +87,7 @@ test("the live line opens once, and carries only what that person may see", asyn
   const o = await setup(), c = await o.who("ananya"), boss = await o.who("vikram"), ticket = (await c("POST", "/ticket")).json.ticket;
   const live = await socket(o.id, "staff", ticket), top = await line(o, boss);
   await assert.rejects(socket(o.id, "staff", ticket));
-  const all = (await boss("GET", "/state")).json.leads, theirs = all.find((l) => l.owner !== "ananya"), hers = all.find((l) => l.owner === "ananya");
+  const all = (await boss("GET", "/state")).json.leads, theirs = all.find((l) => l.owner !== "ananya"), hers = all.find((l) => l.owner === "ananya" && l.phone);
   await boss("POST", `/lead/${theirs.id}/due`, { due: Date.now() + 1e6 });
   await c("GET", `/lead/${hers.id}`);
   await c("POST", `/lead/${hers.id}/send`, { channel: "sms", text: "A private reply" });
@@ -108,7 +108,7 @@ test("export locks the person, signing in again does not help, a manager can unl
   assert.equal((await boss("POST", "/verify")).json.ok, true);
 });
 test("a locked or signed-out person's open screen goes silent at once", async () => {
-  const o = await setup(), c = await o.who("ananya"), boss = await o.who("vikram"), screen = await line(o, c), l = (await screen.until((m) => m.t === "state")).s.leads[0];
+  const o = await setup(), c = await o.who("ananya"), boss = await o.who("vikram"), screen = await line(o, c), l = (await screen.until((m) => m.t === "state")).s.leads.find((x) => x.phone && x.email);
   const ticket = (await c("POST", "/ticket")).json.ticket;
   await c("POST", "/export"); await screen.until((m) => m.t === "locked"); const n = screen.got.length;
   await boss("POST", `/lead/${l.id}/send`, { channel: "sms", text: "Anything secret" }); await form(o, { question: "New here", lang: "Kannada" }); await nap(150);

@@ -23,10 +23,9 @@ import * as inbox from "./inbox.js";
 import * as desk from "./frontdesk.js";
 import { drawFees } from "./fees.js";
 import { again } from "./guide.js";
-import { trial } from "./trial.js";
+import * as channels from "./channels.js";
 import * as secure from "./secure.js";
 import * as B from "./boss.js";
-import qrcode from "./qrcode.mjs";
 sashes();
 
 const ROLE = { counsellor: "Counsellor", lead: "Team lead", finance: "Accounts", manager: "Manager" }, IDLE = 15 * 60e3; // minutes away before signing out
@@ -34,10 +33,11 @@ const ROLE = { counsellor: "Counsellor", lead: "Team lead", finance: "Accounts",
 const PAGES = {
   home: ["Home", "home", ""], inbox: ["Inbox", "inbox", "Everyone you talk to, the longest wait first."], students: ["Students", "people", "Every student in one list. Press a name to open it."],
   calendar: ["Calendar", "calendar", "The follow-ups you promised, day by day."], pipeline: ["Pipeline", "pipeline", "How close each student is to joining. Drag a card to move it."],
+  channels: ["Channels", "hub", "Every call, message and visit, through one gateway into one timeline."],
   fees: ["Fees", "file", "Students who have applied or joined, and whether their fee has come in."],
   reports: ["Reports", "chart", "How admissions are going."], security: ["Security", "shield", "Who can get in, and everything anyone has done."],
 };
-const MENU = { counsellor: ["home", "inbox", "students", "calendar", "pipeline"], lead: ["home", "inbox", "students", "calendar", "pipeline", "reports"], finance: ["fees"], manager: ["home", "inbox", "students", "calendar", "pipeline", "reports", "security"] };
+const MENU = { counsellor: ["home", "inbox", "students", "calendar", "pipeline"], lead: ["home", "inbox", "students", "calendar", "pipeline", "channels", "reports"], finance: ["fees"], manager: ["home", "inbox", "students", "calendar", "pipeline", "channels", "reports", "security"] };
 let S, tab, line, leave, controller, rawLeave, greeted, drawing;
 const accounts = () => S.me.role === "finance", manager = () => S.me.role === "manager", embedded = window.top !== window; // the guided tour shows this page in a frame
 const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.staff.find((s) => s.id === id)?.name || "Nobody";
@@ -45,12 +45,12 @@ const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.sta
 // What every page may use.
 const app = {
   get S() { return S; }, tab: () => tab, line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
-  go, title, sure, test: () => simulator(), moveTo, takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
+  go, title, sure, moveTo, takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
 };
 inbox.setup(app); desk.setup(app);
 
 export async function start(onLeave) {
-  B.forget(); secure.start(); freshReports(); inbox.forget(); pipelineOf({});
+  B.forget(); secure.start(); freshReports(); channels.forget(); inbox.forget(); pipelineOf({});
   $("#app").innerHTML = `<div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div>`;
   rawLeave = onLeave;
   leave = () => { inbox.forget(); line?.stop(); line = null; controller?.abort(); unsign(); dropCall(); alarmOff(); onLeave(); };
@@ -88,7 +88,9 @@ const soon = () => { drawing ||= requestAnimationFrame(() => { drawing = 0; pain
 const merge = (l) => { const i = S.leads.findIndex((x) => x.id === l.id); if (i >= 0) S.leads[i] = l; else S.leads.unshift(l); };
 const ON = {
   state(m) { const was = lead(inbox.current())?.touched; S = m.s; secure.rewind(); seals(); soon(); inbox.heard(m, greeted ? NaN : was); greeted = true; },
-  lead(m) { const old = lead(m.lead.id); merge(m.lead); soon(); inbox.heard(m, old); },
+  lead(m) { const old = lead(m.lead.id); merge(m.lead); channels.heard(m); soon(); inbox.heard(m, old); },
+  refused(m) { channels.heard(m); if (tab === "channels") soon(); },
+  seen(m) { inbox.heard(m); },
   leads(m) { const map = new Map(S.leads.map((l) => [l.id, l])); for (const l of m.leads) map.set(l.id, l); S.leads = [...map.values()]; soon(); inbox.heard(m); },
   gone(m) { S.leads = S.leads.filter((l) => l.id !== m.id); inbox.heard(m); soon(); },
   fresh(m) { if (m.source === "walkin" && desk.busy()) return; sound("arrive"); toast(`${m.name} just enquired${m.owner ? `, assigned to ${m.owner.split(" ")[0]}` : ""}`, "good"); },
@@ -122,7 +124,7 @@ function frame() {
   const item = (id, pic, text) => `<button class="nav-item" ${id} title="${text}">${icon(pic)}<span>${text}</span><em></em></button>`;
   $("#app").innerHTML = `<div class="app"><aside class="nav" aria-label="Menu"><a class="nav-brand" href="/" target="_top" title="Back to the home page"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></a>
       <nav aria-label="Pages">${MENU[S.me.role].map((k) => item(`data-tab="${k}"`, PAGES[k][1], PAGES[k][0])).join("")}</nav>
-      <div class="nav-more">${S.demo && !accounts() ? `<h2>Try the demo</h2>${item('id="sim"', "send", "Test channels")}${item('id="five"', "check", "Five things to try")}` : ""}</div>
+      <div class="nav-more">${S.demo && !accounts() ? `<h2>Try the demo</h2>${S.me.role === "counsellor" ? item('id="sim"', "hub", "Test channels") : ""}${item('id="five"', "check", "Five things to try")}` : ""}</div>
       <div class="nav-foot"><button class="me" id="who" title="Your settings">${avatar(S.me.name)}<span><b>${esc(S.me.name)}</b><em><i id="net" title="Live connection"></i>${ROLE[S.me.role]}</em></span></button></div></aside>${sash("nav")}
     <div class="page"><header class="top"><button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><div><h1 id="ttl"></h1><p id="sub"></p></div><button class="top-find" id="seek">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" || accounts() ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button></header>
       <main id="view" tabindex="0"></main></div></div>`;
@@ -132,7 +134,7 @@ function frame() {
   if (q.has("learn")) { q.delete("learn"); history.replaceState(null, "", location.pathname + (q.size ? "?" + q : "")); setTimeout(tour, 900); }
   $$("[data-tab]").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
   const on = (id, fn) => { const b = $("#" + id); if (b) b.onclick = fn; };
-  on("imp", () => bringIn(S, trouble)); on("walk", desk.addStudent); on("sim", simulator); on("five", () => { again(); go("home"); }); on("who", profile); on("seek", jump);
+  on("imp", () => bringIn(S, trouble)); on("walk", desk.addStudent); on("sim", () => go("channels")); on("five", () => { again(); go("home"); }); on("who", profile); on("seek", jump);
   view();
 }
 // Opens a page. The second part says what to show on it, such as { view: "Overdue" } or { part: "log" }.
@@ -141,6 +143,7 @@ function go(to, how = {}) {
   if (to === "pipeline") pipelineOf(how);
   if (to === "reports" && how.part) reportOn(how.part);
   if (to === "security" && how.part) secure.open(how.part, how.lead);
+  if (to === "channels") channels.open(how.part || "live");
   tab = to; view();
 }
 function title(name, sub) { const t = $("#ttl"), s = $("#sub"); if (t && t.textContent !== name) t.textContent = name; if (s && s.textContent !== sub) s.textContent = s.title = sub; }
@@ -149,13 +152,13 @@ function view() {
   v.className = "pg-" + tab; v.onclick = null; v.innerHTML = ""; v.scrollTop = 0;
   if (tab !== "home") title(PAGES[tab][0], PAGES[tab][2]);
   // One filled button to a page: on Home and in the Inbox that is Reply or Send.
-  const add = $("#walk"), old = $("#imp"); add.className = "btn " + (tab === "home" || tab === "inbox" ? "line" : "main"); add.hidden = accounts() || tab === "reports" || tab === "security"; if (old) old.hidden = tab !== "students";
+  const add = $("#walk"), old = $("#imp"); add.hidden = accounts() || ["reports", "security"].includes(tab); add.classList.toggle("line", ["home", "inbox", "channels"].includes(tab)); add.classList.toggle("main", !add.classList.contains("line")); if (old) old.hidden = tab !== "students";
   paint(true);
 }
 function paint(first = false) {
   const v = $("#view"); if (!S || !v) return;
   counts();
-  ({ fees: () => drawFees(v, S, app), home: () => drawHome(v, S, app, first), inbox: () => inbox.drawInbox(v, first), students: () => drawTable(v, S, app), calendar: () => drawCalendar(v, S, app), pipeline: () => drawPipeline(v, S, app, first), reports: () => drawReports(v, S, app, first), security: () => secure.drawSecurity(v, S, app, first) })[tab]();
+  ({ fees: () => drawFees(v, S, app), channels: () => channels.drawChannels(v, S, app, first), home: () => drawHome(v, S, app, first), inbox: () => inbox.drawInbox(v, first), students: () => drawTable(v, S, app), calendar: () => drawCalendar(v, S, app), pipeline: () => drawPipeline(v, S, app, first), reports: () => drawReports(v, S, app, first), security: () => secure.drawSecurity(v, S, app, first) })[tab]();
 }
 // The numbers beside the menu: who is waiting, what is due, and who is at the door.
 function counts() {
@@ -175,11 +178,6 @@ function moveTo(id, stage, reason) {
 function why(id) {
   modal(`<h2>Why is ${esc(lead(id).name.split(" ")[0])} not joining?</h2><p>They leave your list. If they write again, they come straight back.</p><div class="stack">${S.reasons.map((r) => `<button class="btn line wide" data-why="${esc(r)}">${esc(r)}</button>`).join("")}</div>`, (d, close) => $$("[data-why]", d).forEach((b) => (b.onclick = () => { close(); moveTo(id, S.lost, b.dataset.why); })));
 }
-function simulator() {
-  const link = `${location.origin}/e/${A.office}`, q = qrcode(0, "M"); q.addData(link); q.make();
-  const at = inbox.current(), l = at && lead(at);
-  trial({ mail: S.mail, code: (t) => { const m = qrcode(0, "M"); m.addData(t); m.make(); return m.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); }, qr: q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }), link, at, who: l?.name, open: (id) => inbox.pick(id), log: manager() && (() => go("security", { part: "log" })), trouble });
-}
 function profile() {
   const root = document.documentElement, day = root.dataset.theme === "quartz";
   modal(`<h2>${esc(S.me.name)}</h2><p>${ROLE[S.me.role]}, on ${esc(S.me.device)}</p><div class="set"><h3>Look</h3><div class="stack2"><button class="btn line" id="look">${day ? "Dark mode" : "Light mode"}</button><button class="btn line" id="big">${root.hasAttribute("data-big") ? "Normal text" : "Bigger text"}</button><button class="btn line" id="still">${root.hasAttribute("data-still") ? "Animations on" : "Animations off"}</button><button class="btn line" id="snd">${muted() ? "Sound on" : "Sound off"}</button></div>
@@ -187,7 +185,7 @@ function profile() {
     const set = (k, attr, off, yes) => (e) => { const now = !root.hasAttribute(attr); try { localStorage.setItem(k, now ? "1" : "0"); } catch {} dispatchEvent(new Event("comfort")); e.target.textContent = now ? yes : off; };
     $("#look", d).onclick = () => { dispatchEvent(new CustomEvent("theme:pick", { detail: root.dataset.theme === "quartz" ? "night" : "quartz" })); close(); };
     $("#big", d).onclick = set("big", "data-big", "Bigger text", "Normal text"); $("#still", d).onclick = set("still", "data-still", "Animations off", "Animations on");
-    if ($("#around", d)) $("#around", d).onclick = () => { close(); go("home"); tour(); }; $("#keys", d).onclick = () => { close(); help(); }; if ($("#sim2", d)) { $("#sim2", d).onclick = () => { close(); simulator(); }; $("#five2", d).onclick = () => { close(); again(); go("home"); }; } $("#mypin", d).onclick = () => { close(); myPin(); };
+    if ($("#around", d)) $("#around", d).onclick = () => { close(); go("home"); tour(); }; $("#keys", d).onclick = () => { close(); help(); }; if ($("#sim2", d)) { $("#sim2", d).onclick = () => { close(); go("channels"); }; $("#five2", d).onclick = () => { close(); again(); go("home"); }; } $("#mypin", d).onclick = () => { close(); myPin(); };
     $("#snd", d).onclick = (e) => { mute(!muted()); e.target.textContent = muted() ? "Sound on" : "Sound off"; }; $("#bye", d).onclick = async () => { close(); await bye(); };
   });
 }

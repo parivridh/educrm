@@ -33,17 +33,17 @@ const check = (file, env) => !file.includes(only) || new Promise((ok) => spawn(p
 let good = false;
 // The stand-in for Meta, for the Gmail script and for an AI model: remembers what it was sent, and can be told what to say or to fail.
 // Each copy of the app has a model of its own, because their tests run at the same time.
-const KEY = "a1".repeat(32), sent = [], models = {}; let fail = false;
+const KEY = "a1".repeat(32), sent = [], models = {}; let fail = "";
 const provider = createServer((req, res) => { let body = ""; req.on("data", (d) => (body += d)).on("end", () => {
   if (req.url.startsWith("/dns")) return res.end(JSON.stringify({ Status: 0, ...(!req.url.includes("nomail") && { Answer: [{ type: 15, data: "10 mail." }] }) }));
   if (req.url === "/sent") return res.end(JSON.stringify(sent));
-  if (req.url === "/fail") { fail = body === "on"; return res.end(); }
+  if (req.url === "/fail") { fail = body; return res.end(); } // only for the office it names, because other tests share this stand-in
   if (req.url === "/script") { const { mail, sig } = JSON.parse(body), ok = createHmac("sha256", KEY).update(JSON.parse(mail).office + "." + mail).digest("hex") === sig; return res.end(ok ? "checked" : "refused"); } // checks signatures the way gmail.gs does
   const [, model, what] = req.url.match(/^\/(model-\w)(?:\/(\w+))?$/) || [], m = model && (models[model] ||= { asked: [], says: "" });
   if (what === "asked") return res.end(JSON.stringify(m.asked));
   if (what === "says") { m.says = body; return res.end(); }
   if (m) { m.asked.push(JSON.parse(body)); res.statusCode = m.says ? 200 : 500; return res.end(JSON.stringify({ choices: [{ message: { content: m.says } }] })); }
-  sent.push({ url: req.url, auth: req.headers.authorization, body }); res.statusCode = fail ? 500 : 200; res.end(req.url === "/gmail" ? "sent" : "{}");
+  sent.push({ url: req.url, auth: req.headers.authorization, body, id: "wamid.out" + (sent.length + 1) }); res.statusCode = fail && (req.url.startsWith("/graph") || body.includes(fail)) ? 500 : 200; res.end(req.url === "/gmail" ? "sent" : req.url.startsWith("/graph") ? JSON.stringify({ messages: [{ id: sent.at(-1).id }] }) : "{}");
 }); });
 try {
   provider.listen(await port(), "127.0.0.1"); await new Promise((r) => provider.once("listening", r));
@@ -57,7 +57,7 @@ try {
   const o = await (await fetch(first.base + "/api/office", { method: "POST" })).json(), dev = await at.device(o.id, o.boot, true), token = (await at.login(o.id, dev, "vikram")).json.token;
   await at.signed(o.id, dev, token, "POST", "/pin", { old: at.PIN, pin: "864209" }); await first.stop();
   const live = await app({ LIVE_OFFICE: o.id, DEMO: "off", WEBHOOK_SECRET: "hook-secret", WHATSAPP_APP_SECRET: "app-secret", WHATSAPP_VERIFY_TOKEN: "verify-me", WHATSAPP_TOKEN: "meta-token", WHATSAPP_PHONE_ID: "555", WHATSAPP_URL: mock + "/graph", EMAIL_URL: mock + "/gmail" }, "b");
-  const done = await Promise.all([check("test/access.test.mjs", { BASE: gated.base, INVITE, REVIEW_KEY }), check("test/insights.test.mjs", {}), check("test/sample.test.mjs", {}), check("test/link.test.mjs", { BASE: alone.base, KEY }), check("test/sash.test.mjs", {}), check("test/controls.test.mjs", { BASE: open.base }), check("test/security.test.mjs", { BASE: open.base }), check("test/everyday.test.mjs", { BASE: open.base }), check("test/fees.test.mjs", { BASE: open.base }), check("test/mail.test.mjs", { BASE: open.base, MOCK: mock }), check("test/desk.test.mjs", { BASE: open.base }), check("test/student.test.mjs", { BASE: open.base }), check("test/ai.test.mjs", { BASE: open.base, MODEL: mock + "/model-a" }), check("test/channels.test.mjs", { BASE: live.base, MOCK: mock, OFFICE: o.id, DEVICE: dev.saved, SECRET_PIN: "864209" }), check("test/security.test.mjs", inside), check("test/ai.test.mjs", { ...inside, MODEL: mock + "/model-c" }), check("test/box.test.mjs", { ...inside, ELSEWHERE: elsewhere.BASE, NODE_EXTRA_CA_CERTS: join(folder, "trust.crt") })]);
+  const done = await Promise.all([check("test/access.test.mjs", { BASE: gated.base, INVITE, REVIEW_KEY }), check("test/insights.test.mjs", {}), check("test/sample.test.mjs", {}), check("test/link.test.mjs", { BASE: alone.base, KEY }), check("test/sash.test.mjs", {}), check("test/controls.test.mjs", { BASE: open.base }), check("test/security.test.mjs", { BASE: open.base }), check("test/gateway.test.mjs", { BASE: open.base }), check("test/website.test.mjs", { BASE: open.base }), check("test/website.test.mjs", inside), check("test/everyday.test.mjs", { BASE: open.base }), check("test/fees.test.mjs", { BASE: open.base }), check("test/mail.test.mjs", { BASE: open.base, MOCK: mock }), check("test/desk.test.mjs", { BASE: open.base }), check("test/student.test.mjs", { BASE: open.base }), check("test/ai.test.mjs", { BASE: open.base, MODEL: mock + "/model-a" }), check("test/channels.test.mjs", { BASE: live.base, MOCK: mock, OFFICE: o.id, DEVICE: dev.saved, SECRET_PIN: "864209" }), check("test/security.test.mjs", inside), check("test/ai.test.mjs", { ...inside, MODEL: mock + "/model-c" }), check("test/box.test.mjs", { ...inside, ELSEWHERE: elsewhere.BASE, NODE_EXTRA_CA_CERTS: join(folder, "trust.crt") })]);
   good = done.every(Boolean);
 } finally {
   for (const c of running) try { process.kill(-c.pid); } catch {}

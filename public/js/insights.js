@@ -1,4 +1,5 @@
 // Plain rules that anyone can read, worked out on the screen from what it already has. No model, no guessing.
+import { PLACES, PRICE } from "./templates.js";
 const HOUR = 36e5, DAY = 24 * HOUR;
 export const isOpen = (l, lost) => l.stage !== "Enrolled" && l.stage !== lost;
 export const days = (ts, now = Date.now()) => Math.max(0, Math.floor((now - ts) / DAY));
@@ -45,6 +46,21 @@ export function whatsappWindow(thread, now = Date.now()) {
   if (!last) return null;
   const left = last.ts + DAY - now;
   return left <= 0 ? { open: false, text: "It is over 24 hours since they wrote, so WhatsApp takes only a ready template." } : { open: true, text: `You can write freely for another ${left > HOUR ? `${Math.floor(left / HOUR)} h ` : ""}${Math.floor((left % HOUR) / 6e4)} min.` };
+}
+
+// Who to answer first, and anyone can check it: on their page this second, then whoever tried to call, then the longest wait.
+const online = (l) => !!(l.online && l.wait), rang = (l) => !!l.wait && ["call", "video"].includes(l.wch);
+export const nextUp = (a, b) => online(b) - online(a) || rang(b) - rang(a) || (b.wait > 0) - (a.wait > 0) || (a.wait || 0) - (b.wait || 0);
+
+// The same student twice: two open records with one full name. A first name alone says nothing.
+const full = (l) => l.name.trim().toLowerCase().split(/\s+/).join(" ");
+export const pair = (a, b) => [a.id, b.id].sort().join(" ");
+export const twinOf = (l, all, lost, apart) => (full(l).includes(" ") ? all.find((x) => x.id !== l.id && full(x) === full(l) && ![x, l].some((y) => y.stage === "Enrolled" || y.stage === lost) && !apart.has(pair(x, l))) : undefined);
+
+// Students by the poster, the fair or the link that brought them, and how many of them joined.
+export function came(leads) {
+  const n = {}; for (const l of leads) if (PLACES[l.via]) { const c = (n[l.via] ||= [0, 0]); c[0]++; if (l.stage === "Enrolled") c[1]++; }
+  return Object.entries(n).sort((a, b) => b[1][0] - a[1][0]).map(([k, [all, won]]) => [PLACES[k], all, won]);
 }
 
 export const lateHour = (now = Date.now()) => { const h = new Date(now).getHours(); return h >= 21 || h < 8; };
@@ -129,6 +145,12 @@ export function moves(leads, stages, lost, now = Date.now()) {
 
 // What messages cost for a thousand applicants, at the prices the networks publish. The office's own share, hosting, is ₹0.
 export const PRICES = { wa: 0.115, free: 1000, sms: 0.25 };
+// Who a message reaches on this channel, who is left out and why, and what it costs before tax.
+export function reach(list, ch, text = "", kind = "utility") {
+  const why = (l) => (l.stop ? "asked for no contact" : ch === "email" ? (l.email ? "" : "no email yet") : l.phone ? "" : "no phone number yet"), go = list.filter((l) => !why(l)), out = {};
+  for (const l of list) if (why(l)) out[why(l)] = (out[why(l)] || 0) + 1;
+  return { go, skipped: Object.entries(out), cost: ch === "whatsapp" ? go.length * PRICE[kind] : ch === "sms" ? go.reduce((n, l) => n + smsParts(fill(text, l)), 0) * PRICES.sms : 0 };
+}
 export function perThousand({ wa, sms }) {
   const rows = [
     ["Hosting and database", "Free plan, up to about 300 counsellors", 0],

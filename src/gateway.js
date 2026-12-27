@@ -43,7 +43,7 @@ export function normalise(channel, payload) {
 }
 
 // Builds the same payload a real provider would send, for the demo simulator.
-export function providerPayload(channel, { phone, email, name, text, file, heard }) {
+export function providerPayload(channel, { phone, email, name, text, file, heard, missed }) {
   switch (channel) {
     case "whatsapp":
       return { object: "whatsapp_business_account", entry: [{ changes: [{ value: { contacts: [{ profile: { name } }], messages: [{ from: phone, type: "text", text: { body: text } }] } }] }] };
@@ -52,7 +52,7 @@ export function providerPayload(channel, { phone, email, name, text, file, heard
     case "email":
       return { from: `"${name}" <${email}>`, subject: "Admission question", text, attachments: file ? [{ filename: file }] : [] };
     case "call":
-      return { CallFrom: phone, Status: "completed", Duration: 60 + Math.floor(Math.random() * 300), Transcript: heard };
+      return missed ? { CallFrom: phone, Status: "no-answer", Duration: 0 } : { CallFrom: phone, Status: "completed", Duration: 60 + Math.floor(Math.random() * 300), Transcript: heard };
     case "chat":
       return { visitor: { name, email }, message: text };
     case "video":
@@ -116,6 +116,28 @@ export function leaksInPieces(texts) {
   const runs = texts.map((t) => (spelled(everyday(plain(t))).match(RUN) || []).map(digits).filter((d) => d.length > 2)), before = runs.slice(0, -1).flat(), all = [...before, ...runs.at(-1)];
   return all.some((_, i) => all.some((_, j) => j >= before.length && j > i && /^(?:91|0)?[6-9]\d{9}$/.test(all.slice(i, j + 1).join(""))));
 }
+
+// ---------- stop and start ----------
+// One word ends all contact, on any channel and in the student's own language. It only counts when the message says nothing
+// else, so "is there a bus stop near the campus?" stops nobody. An email counts by its subject or its first line.
+const bare = (t) => plain(t).toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{M}]+/gu, " ").trim().replace(/^(?:please|pls|plz|kindly|कृपया|ದಯವಿಟ್ಟು) | (?:please|pls|plz|now)$/g, "");
+const speech = (list) => new Map(Object.entries(list).flatMap(([lang, t]) => t.split("|").map((x) => [bare(x), lang])));
+const STOP = speech({
+  en: "stop|stop it|stop all|stop messages|stop messaging|stop messaging me|stop calling|stop calling me|stop contacting me|unsubscribe|opt out|remove me|do not contact me|dont contact me|do not message me|dont message me|do not call me|dont call me|no more messages",
+  hi: "बंद करो|बंद करें|बंद कीजिए|बन्द करो|रोको|संपर्क मत करो|संपर्क न करें|मैसेज मत करो|मैसेज बंद करो|मत भेजो|band karo|band karen|band kijiye|message band karo|message mat karo|mat bhejo|contact mat karo",
+  kn: "ನಿಲ್ಲಿಸಿ|ನಿಲ್ಲಿಸು|ಸಂಪರ್ಕಿಸಬೇಡಿ|ಸಂದೇಶ ಕಳುಹಿಸಬೇಡಿ|ಕರೆ ಮಾಡಬೇಡಿ|nillisi|message madabedi|call madabedi",
+}), START = speech({
+  en: "start|start again|yes start|restart|unstop|subscribe",
+  hi: "शुरू करो|शुरू करें|शुरू|फिर शुरू करो|चालू करो|shuru karo|shuru karen|chalu karo",
+  kn: "ಪ್ರಾರಂಭಿಸಿ|ಆರಂಭಿಸಿ|ಶುರು ಮಾಡಿ|prarambhisi|shuru madi",
+});
+const heard = (list, text, channel) => (channel === "email" ? String(text).split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 2) : [text]).map((x) => list.get(bare(x))).find(Boolean) || "";
+export const stopWord = (text, channel) => heard(STOP, text, channel);
+export const startWord = (text, channel) => heard(START, text, channel);
+
+// What the office answers by itself, in three languages. A person always answers the question itself.
+export const MACHINE = "EduCRM", tongue = (lang) => ({ Hindi: "hi", Kannada: "kn" })[lang] || "en";
+export { REPLIES } from "../public/js/templates.js";
 
 // Students may type a number into a chat. Staff see it masked.
 export const redact = (text) => {

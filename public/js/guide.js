@@ -10,7 +10,7 @@ const steps = (S, app) => {
   const boss = S.me.role === "manager";
   return [
     ["security", "shield", boss ? "Run the break-in test" : "Try to export the list", "Data security", () => { app.go(boss ? "security" : "students", boss ? { part: "overview" } : {}); soon(boss ? "#drill" : "#exp", (b) => (boss ? b.click() : b.classList.add("nudge"))); }],
-    ["channels", "send", S.mail ? "Email this office yourself" : "Send in a test message", "One CRM for every channel", app.test],
+    ["channels", "send", S.mail ? "Email this office yourself" : "Send in a test message", "One CRM for every channel", () => { app.go("channels"); soon(S.mail ? "[data-test=email]" : "[data-test=whatsapp]", (b) => b.classList.add("nudge")); }],
     ["screens", "pipeline", "Move a student along", "Screen design", () => app.go("pipeline")],
     ["ease", "inbox", "Answer the longest wait", "Ease of use", () => app.go("inbox")],
     ["cost", "chart", "See what it costs", "Cost per user", () => (boss ? app.go("reports", { part: "cost" }) : window.open("/#cost", "_blank", "noopener"))],

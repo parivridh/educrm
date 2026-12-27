@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { makeLeads, INBOUND } from "../src/seed.js";
 import { minds, about } from "../public/js/minds.js";
+import { PLACES } from "../public/js/templates.js";
 const MIN = 6e4, HOUR = 60 * MIN, DAY = 24 * HOUR, IST = 5.5 * HOUR, MIDNIGHT = Date.UTC(2026, 11, 28) - IST;
 const clock = (t) => ((t + IST) % DAY) / HOUR, times = [0, 3, 6, 9, 10.25, 12, 15, 18, 18.75, 21, 23.9].map((h) => MIDNIGHT + h * HOUR);
 const open = (l) => l.stage !== "Enrolled" && !l.lost, waits = (l) => open(l) && l.events.at(-1).dir === "in";
@@ -35,4 +36,19 @@ test("staff answer what was asked, so nobody who has an answer still has an open
 test("students who left were let down in a way the office can learn from", () => {
   const gone = makeLeads(times[5]).filter((l) => l.lost && l.stage !== "Enrolled"); assert.ok(gone.length >= 3);
   assert.ok(gone.some((l) => minds(l.events).some((m) => m.open)));
+});
+test("one student is in the sample twice, so that joining two records can be tried", () => {
+  for (const now of times) {
+    const all = makeLeads(now), by = Map.groupBy(all, (l) => l.name), twice = [...by.values()].filter((x) => x.length > 1);
+    assert.equal(twice.length, 1); const [a, b] = twice[0]; assert.equal(twice[0].length, 2);
+    assert.ok(open(a) && open(b)); assert.ok(a.phone && b.email && !b.phone && a.email !== b.email, "the second record has only an email address, another one"); assert.equal(a.course, b.course);
+  }
+});
+test("whoever filled in the form came from somewhere a college can name, and the ticks follow the conversation", () => {
+  const all = makeLeads(times[5]), via = new Set(all.map((l) => l.via).filter(Boolean)); assert.ok(via.size >= 3);
+  for (const l of all) assert.ok(!l.via || (l.source === "form" && Object.hasOwn(PLACES, l.via)), l.name);
+  for (const l of all) for (const [i, e] of l.events.entries()) {
+    const heard = l.events.slice(i + 1).some((x) => x.dir === "in" && x.ch === "whatsapp");
+    assert.equal(e.st ?? null, e.dir !== "out" ? null : e.ch === "whatsapp" ? (heard ? 3 : 2) : e.ch === "sms" ? 2 : null, `${l.name} ${e.ch}`);
+  }
 });

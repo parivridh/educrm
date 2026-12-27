@@ -30,6 +30,10 @@ export const whatsappMessages = (body) =>
       payload: { entry: [{ changes: [{ value: { contacts: (v.contacts || []).filter((c) => c.wa_id === m.from), messages: [{ from: String(m.from), text: { body: m.text?.body || m.button?.text || `Sent a ${m.type || "message"}` } }] } }] }] },
     })));
 
+// What became of messages sent earlier. 2 is delivered, 3 is read, and -1 means that WhatsApp could not deliver it.
+export const whatsappReports = (body) =>
+  (body?.entry || []).flatMap((e) => e.changes || []).flatMap(({ value: v = {} }) => (v.statuses || []).map((s) => ({ id: String(s.id), st: { delivered: 2, read: 3, failed: -1 }[s.status] || 0 }))).filter((s) => s.st);
+
 export const WHATSAPP_WINDOW = 24 * 3600e3; // Meta allows ordinary replies for a day after the student's last message
 
 const post = async (url, headers, body) => {
@@ -37,10 +41,13 @@ const post = async (url, headers, body) => {
   try { r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body, signal: AbortSignal.timeout(15000) }); } catch { return { ok: false, status: 0 }; }
   return r;
 };
-export async function sendWhatsApp(env, to, text) {
-  const r = await post(`${env.WHATSAPP_URL || "https://graph.facebook.com/v23.0"}/${env.WHATSAPP_PHONE_ID}/messages`, { authorization: "Bearer " + env.WHATSAPP_TOKEN }, JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body: text } }));
-  if (!r.ok) console.error("WhatsApp refused a message", r.status);
-  return r.ok;
+// `ready` is a message approved beforehand: its name, and the words for its blanks. Gives back WhatsApp's own number for the message,
+// so that its later reports (delivered, read) can be matched to it.
+export async function sendWhatsApp(env, to, text, ready) {
+  const what = ready ? { type: "template", template: { name: ready.name, language: { code: "en" }, components: [{ type: "body", parameters: ready.blanks.map((t) => ({ type: "text", text: t })) }] } } : { type: "text", text: { body: text } };
+  const r = await post(`${env.WHATSAPP_URL || "https://graph.facebook.com/v23.0"}/${env.WHATSAPP_PHONE_ID}/messages`, { authorization: "Bearer " + env.WHATSAPP_TOKEN }, JSON.stringify({ messaging_product: "whatsapp", to, ...what }));
+  if (!r.ok) { console.error("WhatsApp refused a message", r.status); return ""; }
+  try { return String((await r.json()).messages[0].id); } catch { return "sent"; }
 }
 async function toInbox(env, office, order) {
   const mail = JSON.stringify({ office, ...order, ts: Date.now() });

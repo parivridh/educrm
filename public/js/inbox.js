@@ -5,7 +5,8 @@ import { flip, enter, shutter, wipe } from "./anim.js";
 import { startCall } from "./call.js";
 import { gist } from "./brief.js";
 import * as A from "./api.js";
-import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, SAVED, fill, readyFor } from "./insights.js";
+import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, SAVED, fill, readyFor, nextUp, twinOf, pair } from "./insights.js";
+import { TEMPLATES, PRICE, PLACES, template, suited } from "./templates.js";
 import { times, pickTime, picking } from "./when.js";
 import { minds, parents } from "./minds.js";
 import { outcome, visit, undoable, tally } from "./counsel.js";
@@ -13,7 +14,7 @@ import { avatar, waited } from "./today.js";
 import { ready, hello, writer } from "./writer.js";
 
 const SHOWN = 120; // rows on screen at once
-let app, open = null, thread = [], shelf = "all", only = "all", find = "", pane = "chat", seeking = false, pending = null, peeks = {}, channel = "whatsapp", busy = false, loadSeq = 0, seen = new Set(), typer, told = 0, ai = {}, pen = null;
+let app, open = null, thread = [], shelf = "all", only = "all", find = "", pane = "chat", seeking = false, pending = null, peeks = {}, channel = "whatsapp", busy = false, loadSeq = 0, seen = new Set(), typer, told = 0, ai = {}, pen = null, chosen = "";
 const drafts = new Map(); // half-typed replies
 const over = (l) => l.stage === "Enrolled" || l.stage === app.S.lost, first = (l) => l.name.split(" ")[0], lead = () => app.lead(open);
 const SHELVES = [["all", "All", () => true], ["waiting", "Waiting", (l) => !!l.wait], ["today", "Today", (l) => !over(l) && dueToday(l)], ["late", "Overdue", (l) => !over(l) && isLate(l)]];
@@ -29,6 +30,7 @@ export function heard(m, old) {
   if (m.t === "type") return m.id === open && typing(true);
   if (m.t === "gone") { if (open === m.id) { open = null; drawThread(); } return; }
   if (m.t === "leads") { if (m.leads.some((l) => l.id === open)) load(open); return; }
+  if (m.t === "seen") { if (m.id === open) { for (const e of thread) if (m.ids.includes(e.id)) e.st = m.st; ticks(); } return; }
   if (m.t === "state") { if (open && lead()?.touched !== old) load(open); return; }
   if (m.lead.id !== open) return;
   if (old && (old.phone !== m.lead.phone || old.email !== m.lead.email) && $(".ib-facts .num")) { $(".ib-facts .num span").textContent = hidden(m.lead); shutter($(".ib-facts .num")); if (channel === "note" && !$("#text")?.value) { channel = channelFor(m.lead); $$("[name=ch]").forEach((r) => (r.checked = r.value === channel)); } drawNotices(); }
@@ -40,10 +42,12 @@ export function heard(m, old) {
 
 // ---------- the list ----------
 const here = (l) => !!(l.online && l.wait); // on their page this second, waiting for us
+const APART = "educrm:apart:" + A.office; // pairs somebody has said are two different people
+const apart = () => { try { return new Set(JSON.parse(localStorage.getItem(APART)) || []); } catch { return new Set(); } };
 export function queue() {
   const on = SHELVES.find((x) => x[0] === shelf)[2];
   return app.S.leads.filter((l) => (l.stage !== app.S.lost && on(l)) || l.id === open)
-    .sort((a, b) => here(b) - here(a) || (b.wait > 0) - (a.wait > 0) || (a.wait || 0) - (b.wait || 0) || over(a) - over(b) || (a.due || 9e15) - (b.due || 9e15));
+    .sort((a, b) => nextUp(a, b) || over(a) - over(b) || (a.due || 9e15) - (b.due || 9e15));
 }
 export function drawInbox(host, isFirst) {
   if (!$(".ib", host)) {
@@ -78,7 +82,7 @@ const can = (l, ch) => (ch === "note" ? true : ch === "chat" ? l.chat : l.stop ?
 export const channelFor = (l) => (l.online || l.stop ? ["chat"] : [l.wch === "chat" ? "" : l.wch, "whatsapp", "email", "chat"]).find((ch) => ["whatsapp", "sms", "email", "chat"].includes(ch) && can(l, ch)) || "note";
 export async function pick(id, focus) {
   if (!id || !app.lead(id)) return;
-  if (id !== open) { pending?.now(); only = "all"; find = ""; seeking = false; pane = "chat"; }
+  if (id !== open) { pending?.now(); only = "all"; find = ""; seeking = false; pane = "chat"; chosen = ""; }
   open = id; thread = []; seen = new Set(); channel = channelFor(lead());
   if (app.tab() !== "inbox") app.go("inbox"); else { paint(); drawThread(); }
   if (await load(id)) { shutter($(".ib-facts .num")); if (focus) $("#text")?.focus({ preventScroll: true }); }
@@ -103,7 +107,7 @@ function drawThread() {
     <div class="ib-chat"><div class="ib-log"><div class="events" id="events" role="region" aria-label="Conversation" tabindex="0"></div><button type="button" id="latest" class="btn line" hidden>Jump to newest</button><p id="typing" aria-live="polite"></p></div>
       <form class="ib-send" id="composer"><div id="suggest"></div>
         <div class="ib-by" role="radiogroup" aria-label="Send by">${["whatsapp", "sms", "email", "chat", "note"].map((c) => `<label title="${CH[c]}"><input type="radio" name="ch" value="${c}" ${c === channel ? "checked" : ""}><span>${CH[c]}</span></label>`).join("")}</div>
-        <p class="ib-rule" id="rule" hidden></p><div class="byline" id="byline" aria-live="polite"></div>
+        <p class="ib-rule" id="rule" hidden></p><div class="byline" id="byline" aria-live="polite"></div><div class="ib-ready" id="ready" hidden></div>
         <div class="ib-box"><textarea id="text" rows="1" maxlength="1000" aria-label="Message"></textarea><div class="ib-bar"><button type="button" class="aiw" id="aiw"></button><p id="hint"></p><span id="count"></span><button class="btn main send" aria-label="Send">${icon("send")}<span>Send</span></button></div></div>
         <p class="err" id="cerr" role="alert"></p><div id="after"></div></form></div></div>
     <aside class="ib-info" aria-label="Student details"><button type="button" class="btn line" id="chatback">${icon("back")}Back to the chat</button><nav id="path" aria-label="Stage"></nav><div id="brief"></div><div class="ib-details" id="side"></div></aside>`;
@@ -151,27 +155,27 @@ function composer(l) {
   if (box.value) requestAnimationFrame(() => { box.style.height = Math.min(box.scrollHeight, 120) + "px"; }); // a reply that was put there for them shows whole
   $("#composer").onsubmit = (e) => {
     e.preventDefault(); if (box.classList.contains("thinking")) return;
-    const text = box.value.trim(), via = channel; if (!text || busy || pending) return;
-    if (!app.embedded && ["whatsapp", "sms"].includes(via) && lateHour()) return app.sure("It is late", `It is ${clock(Date.now())}. ${esc(first(l))}’s phone will buzz now. Send it anyway?`, "Send anyway", async () => deliver(l, via, text));
-    if (app.embedded || via === "note" || via === "chat") return deliver(l, via, text);
-    box.value = ""; pen.quiet(); pen.face(); drafts.delete(l.id); $("#cerr").textContent = "";
+    const tpl = $("#composer").classList.contains("fixed") ? chosen : "", text = tpl ? template(tpl, l, app.S.me.name) : box.value.trim(), via = channel; if (!text || busy || pending) return;
+    if (!app.embedded && ["whatsapp", "sms"].includes(via) && lateHour()) return app.sure("It is late", `It is ${clock(Date.now())}. ${esc(first(l))}’s phone will buzz now. Send it anyway?`, "Send anyway", async () => deliver(l, via, text, tpl));
+    if (app.embedded || via === "note" || via === "chat") return deliver(l, via, text, tpl);
+    if (!tpl) { box.value = ""; pen.quiet(); pen.face(); drafts.delete(l.id); } $("#cerr").textContent = "";
     pending = undoable($("#after"), `Sending to ${first(l)} by ${CH[via]}`,
-      () => { pending = null; deliver(l, via, text); },
-      () => { pending = null; drafts.set(l.id, text); if (open === l.id && $("#text")) { $("#text").value = text; $("#text").focus(); pen.face(); } });
+      () => { pending = null; deliver(l, via, text, tpl); },
+      () => { pending = null; if (tpl) return; drafts.set(l.id, text); if (open === l.id && $("#text")) { $("#text").value = text; $("#text").focus(); pen.face(); } });
   };
 }
-async function deliver(l, via, text) {
+async function deliver(l, via, text, tpl) {
   busy = true;
   // A real email takes a few seconds to leave, so the screen says what is happening.
   const slow = setTimeout(() => { if (open === l.id && $("#after")) $("#after").innerHTML = `<p class="going" role="status">Sending by ${CH[via]}…</p>`; }, 400);
   try {
-    await A.api("POST", `/lead/${l.id}/send`, { channel: via, text });
-    drafts.delete(l.id); if (open === l.id && $("#text")?.value.trim() === text) { $("#text").value = ""; pen.quiet(); $("#text").style.height = "auto"; }
+    await A.api("POST", `/lead/${l.id}/send`, { channel: via, ...(tpl ? { template: tpl } : { text }) });
+    if (!tpl) drafts.delete(l.id); if (open === l.id && $("#text")?.value.trim() === text) { $("#text").value = ""; pen.quiet(); $("#text").style.height = "auto"; }
     if ($("#cerr")) $("#cerr").textContent = ""; letters();
     if (via !== "note") { count("sent", l.id); offerNext(l.id); }
   } catch (err) {
     if (["locked", "network", "device"].includes(err.gate) || err.status === 401) app.trouble(err);
-    else { drafts.set(l.id, text); if (open === l.id && $("#cerr")) { $("#text").value = text; $("#cerr").textContent = err.message; } else toast(err.message, "bad"); }
+    else { if (!tpl) drafts.set(l.id, text); if (open === l.id && $("#cerr")) { if (!tpl) $("#text").value = text; $("#cerr").textContent = err.message; } else toast(err.message, "bad"); }
   }
   clearTimeout(slow); $(".going")?.remove();
   busy = false;
@@ -227,8 +231,21 @@ function hint() {
   box.placeholder = channel === "note" ? "Write a note that only staff can see" : `Write to ${first(l)}, rough words are fine`; pen?.face();
   if (l.guest && channel === "chat") return say(`Someone typed this number on the website. Make sure it is ${first(l)} before you share anything.`, true);
   if (l.stop) return say(l.chat ? "They asked for no contact. Someone opened a new chat with their number, and you may answer it there." : `${first(l)} asked for no contact. You can only add a note. If they write again, you can reply.`);
-  const win = channel === "whatsapp" && whatsappWindow(thread);
-  say(win && !win.open ? win.text : channel === "chat" ? (l.online ? "Free, and they are on their page right now." : l.chat ? "Free. They will see it when they open their page." : "This student has not opened the web chat yet.") : (win ? win.text + " " : "") + COST[channel], win && !win.open); letters();
+  const win = channel === "whatsapp" && thread.length > 0 && whatsappWindow(thread);
+  say(channel === "chat" ? (l.online ? "Free, and they are on their page right now." : l.chat ? "Free. They will see it when they open their page." : "This student has not opened the web chat yet.") : (win ? win.text + " " : "") + COST[channel]); letters(); readyOnes(l, channel === "whatsapp" && thread.length > 0 && !win?.open, win);
+}
+// WhatsApp lets a college write freely only within 24 hours of the student's last message. After that the box gives way to the
+// messages WhatsApp has approved, each with its price, and to the channels where one can still write freely.
+const rupees = (n) => "₹" + n.toFixed(2);
+function readyOnes(l, on, win) {
+  const el = $("#ready"), form = $("#composer"), is = on && !l.stop; form.classList.toggle("fixed", is); el.hidden = !is; if (!is) return;
+  const t = TEMPLATES.find((x) => x.id === chosen) || suited(l), free = ["chat", "email", "sms"].filter((ch) => can(l, ch)).slice(0, 2); chosen = t.id;
+  const k = [l.id, t.id, !!win, free].join(); if (el.dataset.k === k) return; el.dataset.k = k;
+  el.innerHTML = `<p>${icon("clock")}<span>${win ? `${esc(first(l))} last wrote on WhatsApp over 24 hours ago` : `${esc(first(l))} has not written on WhatsApp yet`}, so it takes only these ready messages.${free.length ? " Write freely by " : ""}${free.map((ch) => `<button type="button" data-by="${ch}">${ch === "sms" ? "SMS" : CH[ch].toLowerCase()}</button>`).join(" or ")}</span></p>
+    <div class="opts" role="group" aria-label="Ready messages">${TEMPLATES.map((x) => `<button type="button" aria-pressed="${x === t}" data-tpl="${x.id}">${esc(x.name)}</button>`).join("")}</div>
+    <blockquote>${esc(template(t.id, l, app.S.me.name))}</blockquote><footer><span>${rupees(PRICE[t.kind])} for this message, before tax</span><button class="btn main">${icon("send")}Send</button></footer>`;
+  $$("[data-tpl]", el).forEach((b) => (b.onclick = () => { chosen = b.dataset.tpl; readyOnes(l, on, win); $(`[data-tpl="${chosen}"]`, el).focus(); }));
+  $$("[data-by]", el).forEach((b) => (b.onclick = () => { $(`[name=ch][value="${b.dataset.by}"]`, form).click(); $("#text").focus(); }));
 }
 function typing(yes) {
   const el = $("#typing"); if (!el) return;
@@ -237,6 +254,10 @@ function typing(yes) {
 }
 
 // ---------- the conversation ----------
+// One tick: sent. Two: it reached their phone. Two in colour: they have read it.
+const TICKS = { 2: ["checks", "Delivered"], 3: ["checks", "Read"], [-1]: ["alert", "Not delivered"] };
+const tick = (e) => { if (e.dir !== "out" || e.ch === "note" || CALLS.includes(e.ch)) return ""; const [pic, says] = TICKS[e.st] || ["check", "Sent"]; return `<i class="tk" data-tick="${e.id}" data-st="${e.st || 0}" title="${says}" role="img" aria-label="${says}">${icon(pic)}${e.st === -1 ? says : ""}</i>`; };
+const ticks = () => $$("[data-tick]").forEach((x) => { const e = thread.find((y) => y.id === +x.dataset.tick); if (e && String(e.st || 0) !== x.dataset.st) x.outerHTML = tick(e); });
 const CALLS = ["call", "video", "walkin"], kind = (ch) => (["call", "video"].includes(ch) ? "call" : ch === "form" ? "chat" : ch);
 // Everything a student ever sent is on one timeline. These chips narrow it to one channel, and the glass looks for a word.
 const KINDS = [["whatsapp", "WhatsApp"], ["sms", "SMS"], ["email", "Email"], ["chat", "Website"], ["call", "Calls"], ["walkin", "Visits"], ["note", "Notes"]];
@@ -262,7 +283,7 @@ function drawEvents() {
     const by = esc(e.dir === "in" ? e.who.split(" ")[0] : e.who), sim = e.sim ? ", simulated" : "", foot = `${CH[e.ch]} · ${by} · ${clock(e.ts)}${e.sim ? " · simulated" : ""}`, pin = e.ch === "note" ? `<button type="button" data-pin="${l.pin === e.id ? 0 : e.id}">${l.pin === e.id ? "Unpin" : "Pin to top"}</button>` : "";
     html += e.dir === "sys" && e.ch === "system" ? `<p class="ib-sys">${esc(e.text)} · ${by} · ${clock(e.ts)}</p>`
       : CALLS.includes(e.ch) ? `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-fact" title="${foot}">${icon(e.ch)}<p>${esc(e.text)}</p><footer>${by}, ${clock(e.ts)}${sim}</footer></article>`
-      : `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-ev ${e.ch === "note" ? "note" : e.dir} ${last ? "last" : ""}">${last ? avatar(e.dir === "in" ? l.name : e.who) : ""}<div class="bub"><p>${esc(e.text)}</p><footer title="${foot}">${e.ch === "note" ? `Note by ${by}` : CH[e.ch]}, ${clock(e.ts)}${sim}${pin}</footer></div>${e === asks ? `<b class="late1">${/now/i.test(waited(l.wait)) ? "Waiting for a reply" : `No reply for ${waited(l.wait).toLowerCase()}`}</b>` : ""}</article>`;
+      : `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-ev ${e.ch === "note" ? "note" : e.dir} ${last ? "last" : ""}">${last ? avatar(e.dir === "in" ? l.name : e.who) : ""}<div class="bub"><p>${esc(e.text)}</p><footer title="${foot}">${e.ch === "note" ? `Note by ${by}` : CH[e.ch]}, ${clock(e.ts)}${sim}${tick(e)}${pin}</footer></div>${e === asks ? `<b class="late1">${/now/i.test(waited(l.wait)) ? "Waiting for a reply" : `No reply for ${waited(l.wait).toLowerCase()}`}</b>` : ""}</article>`;
   }
   el.innerHTML = html || `<p class="none">${find ? "Nobody wrote that here." : "Nothing of this kind yet."}</p>`;
   drawBrief(); drawSuggest(); drawNotices(); hint(); el.scrollTop = el.scrollHeight;
@@ -273,8 +294,13 @@ function drawEvents() {
 // Anything to know before answering: a pinned note, or a colleague on the same student.
 function drawNotices() {
   const el = $("#notices"), l = lead(); if (!el || !l) return;
-  const pin = l.pin && thread.find((e) => e.id === l.pin), others = peeks[l.id] || [];
-  el.innerHTML = (l.phone || l.stop || over(l) ? "" : `<p class="nonum1">${icon("lock")}<span>${esc(first(l))} has not typed a phone number yet.</span><button type="button" data-ask>Show the code</button></p>`) + (others.length ? `<p class="peek1">${icon("people")}<span><b>${esc(others.join(" and "))}</b> ${others.length > 1 ? "have" : "has"} this student open too.</span></p>` : "") + (pin ? `<p>${icon("note")}<span>${esc(pin.text)}</span><button type="button" data-unpin>Unpin</button></p>` : "");
+  const pin = l.pin && thread.find((e) => e.id === l.pin), others = peeks[l.id] || [], twin = twinOf(l, app.S.leads, app.S.lost, apart());
+  el.innerHTML = (twin ? `<p class="same1">${icon("people")}<span>There is another <b>${esc(twin.name)}</b>, ${esc(twin.roll)}. Is it the same student?</span><button type="button" data-join>Yes, join them</button><button type="button" data-apart>No</button></p>` : "") + (l.phone || l.stop || over(l) ? "" : `<p class="nonum1">${icon("lock")}<span>${esc(first(l))} has not typed a phone number yet.</span><button type="button" data-ask>Show the code</button></p>`) + (others.length ? `<p class="peek1">${icon("people")}<span><b>${esc(others.join(" and "))}</b> ${others.length > 1 ? "have" : "has"} this student open too.</span></p>` : "") + (pin ? `<p>${icon("note")}<span>${esc(pin.text)}</span><button type="button" data-unpin>Unpin</button></p>` : "");
+  if (twin) {
+    const [keep, other] = [l, twin].sort((a, b) => a.created - b.created); // the first record stays, with its roll number
+    $("[data-join]", el).onclick = () => app.sure(`Join the two records of ${esc(l.name)}?`, `Every message, call and visit of ${esc(other.roll)} moves into ${esc(keep.roll)}, on one timeline. This cannot be undone.`, "Join them", async () => { await A.api("POST", "/join", { keep: keep.id, other: other.id }); pick(keep.id); }, "Joined. One student, one timeline");
+    $("[data-apart]", el).onclick = () => { localStorage.setItem(APART, JSON.stringify([...apart(), pair(l, twin)])); drawNotices(); };
+  }
   const ask = $("[data-ask]", el); if (ask) ask.onclick = () => app.askNumber(l);
   const off = $("[data-unpin]", el); if (off) off.onclick = () => app.act(() => A.api("POST", `/lead/${l.id}/pin`, { event: 0 }), "Unpinned");
 }
@@ -315,7 +341,7 @@ function drawSide() {
   el.dataset.of = l.id;
   const h = score(l, S.stages), asked = topics(thread.filter((e) => e.dir === "in").map((e) => e.text).join(" "));
   el.innerHTML = `<section><h3>Next follow-up</h3>${l.stop ? `<p>None. They asked for no contact.</p>` : `<p class="lead1 ${isLate(l) ? "bad" : ""}">${l.due ? `${day(l.due) === "Today" ? "Today" : new Date(l.due).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, ${clock(l.due)}` : "Not planned"}</p>${times()}${over(l) ? "" : `<button class="btn line" id="visit">${icon("walkin")}Book a campus visit</button>`}`}</section>
-    <section><h3>Student</h3><dl><dt>Course</dt><dd>${esc(l.course)}</dd><dt>Language</dt><dd>${esc(l.lang)}</dd>${l.city ? `<dt>City</dt><dd>${esc(l.city)}</dd>` : ""}<dt>Came by</dt><dd>${esc(cameBy(l.source))}</dd>${asked.length ? `<dt>Asked about</dt><dd>${esc(asked.join(", "))}</dd>` : ""}
+    <section><h3>Student</h3><dl><dt>Course</dt><dd>${esc(l.course)}</dd><dt>Language</dt><dd>${esc(l.lang)}</dd>${l.city ? `<dt>City</dt><dd>${esc(l.city)}</dd>` : ""}<dt>Came by</dt><dd>${esc(cameBy(l.source))}${l.via ? `<small>${esc(PLACES[l.via])}</small>` : ""}</dd>${asked.length ? `<dt>Asked about</dt><dd>${esc(asked.join(", "))}</dd>` : ""}
       ${["Applied", "Enrolled"].includes(l.stage) ? `<dt>Fee</dt><dd>${l.fee ? `Received ${day(l.fee).toLowerCase()}` : "Not received yet"}</dd>` : ""}<dt>Counsellor</dt><dd>${S.me.role === "counsellor" ? esc(app.staffName(l.owner)) : `<select id="own" aria-label="Counsellor">${S.staff.filter((s) => s.role === "counsellor").map((s) => `<option value="${s.id}" ${s.id === l.owner ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>`}<small>${esc(l.why)}</small></dd>
       <dt>Agreed to contact</dt><dd>${l.stop ? `<span class="bad">Withdrawn on ${date(l.stop)}</span>` : l.consent?.when ? `${date(l.consent.when)}<small>${esc(l.consent.how)}</small>` : "Not recorded"}</dd></dl><button class="btn line" id="edit">Edit details</button></section>
     ${over(l) ? "" : `<section><h3>Chance of joining</h3><p class="lead1"><span class="heat1 ${h.label.toLowerCase()}">${h.label}</span>${h.points} out of 100</p><ul class="why1">${h.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>`}

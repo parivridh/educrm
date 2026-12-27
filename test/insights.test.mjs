@@ -1,7 +1,8 @@
 // The rules behind the score, the badges and the small counters.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { score, waitLevel, isCold, noNext, topics, initials, smsParts, whatsappWindow, lateHour, followUps, fill, stay, perThousand, halfHours, nextDay, dueToday } from "../public/js/insights.js";
+import { score, waitLevel, isCold, noNext, topics, initials, smsParts, whatsappWindow, lateHour, followUps, fill, stay, perThousand, halfHours, nextDay, dueToday, nextUp, reach, came, twinOf } from "../public/js/insights.js";
+import { suited } from "../public/js/templates.js";
 const STAGES = ["New", "Contacted", "Counselling", "Applied", "Enrolled"], now = Date.now(), HOUR = 36e5;
 const lead = (x) => ({ name: "Aarav Das", course: "BCA", stage: "New", touched: now, n: {}, ...x });
 
@@ -42,6 +43,29 @@ test("the times offered for a day are the half hours the office is open, and non
   const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime(), text = (l) => l.map((t) => new Date(t).toTimeString().slice(0, 5));
   const all = text(halfHours(at(29, 0), at(28, 12))); assert.equal(all[0], "09:30"); assert.equal(all.at(-1), "19:00"); assert.equal(all.length, 20);
   assert.equal(text(halfHours(at(28, 0), at(28, 16, 10)))[0], "16:30"); assert.deepEqual(halfHours(at(28, 0), at(28, 21)), []);
+});
+
+test("whoever tried to call comes before everyone who wrote, and someone on their page comes before both", () => {
+  const a = { name: "Wrote first", wait: now - 5 * HOUR, wch: "whatsapp" }, b = { name: "Called", wait: now - HOUR, wch: "call" }, c = { name: "On the page", wait: now, wch: "chat", online: true }, d = { name: "Wrote later", wait: now - 2 * HOUR, wch: "email" };
+  assert.deepEqual([a, b, c, d].sort(nextUp).map((l) => l.name), ["On the page", "Called", "Wrote first", "Wrote later"]);
+});
+test("a message to many says who gets it, who is left out and why, and what it costs", () => {
+  const list = [lead({ phone: "Hidden", email: "Hidden" }), lead({ phone: "Hidden" }), lead({ email: "Hidden" }), lead({ phone: "Hidden", stop: now })];
+  const wa = reach(list, "whatsapp", "", "marketing"); assert.equal(wa.go.length, 2); assert.deepEqual(wa.skipped, [["no phone number yet", 1], ["asked for no contact", 1]]); assert.equal(wa.cost.toFixed(2), "1.73");
+  assert.equal(reach(list, "whatsapp", "", "utility").cost.toFixed(2), "0.23");
+  const sms = reach(list, "sms", "a".repeat(161)); assert.equal(sms.go.length, 2); assert.equal(sms.cost, 1, "two people, two parts each, 25 paise a part");
+  const mail = reach(list, "email", "Hello"); assert.equal(mail.go.length, 2); assert.deepEqual(mail.skipped, [["no email yet", 1], ["asked for no contact", 1]]); assert.equal(mail.cost, 0);
+});
+test("the ready message offered first fits where the student is", () => {
+  assert.equal(suited(lead({ stage: "Applied" })).id, "documents"); assert.equal(suited(lead({ wait: now })).id, "answer"); assert.equal(suited(lead({ stage: "New" })).id, "answer", "nobody has answered them yet"); assert.equal(suited(lead({ stage: "Counselling" })).id, "hello");
+});
+test("reports count students by the poster, fair or link they came from, and how many joined", () => {
+  assert.deepEqual(came([lead({ via: "fair" }), lead({ via: "fair", stage: "Enrolled" }), lead({ via: "poster" }), lead({})]), [["Education fair", 2, 1], ["Poster", 1, 0]]);
+});
+test("only two open records with the same full name are offered as one student", () => {
+  const a = lead({ id: "a", roll: "1" }), S = (...rest) => [a, ...rest.map((x, i) => lead({ id: "x" + i, ...x }))], none = new Set();
+  assert.equal(twinOf(a, S({ name: "aarav  das" }), "Not joining", none).id, "x0"); assert.equal(twinOf(a, S({ name: "Aarav Das", stage: "Enrolled" }, { name: "Aarav Dash" }), "Not joining", none), undefined);
+  assert.equal(twinOf(a, S({}), "Not joining", new Set(["a x0"])), undefined, "someone already said they are two people"); assert.equal(twinOf(lead({ id: "b", name: "Aarav" }), S({ name: "Aarav" }), "Not joining", none), undefined, "a first name alone says nothing");
 });
 
 // ---------- what a student worries about, and why students are lost ----------

@@ -5,7 +5,7 @@ import { setup, line, login, post, signed } from "./client.mjs";
 const digits = (t) => t.replace(/[\s()+-]/g, "");
 
 test("a student's details can be corrected", async () => {
-  const o = await setup(), a = await o.who("ananya"), l = (await a("GET", "/state")).json.leads[0], edit = (d) => a("POST", `/lead/${l.id}/edit`, d);
+  const o = await setup(), a = await o.who("ananya"), l = (await a("GET", "/state")).json.leads.find((x) => x.phone && x.email), edit = (d) => a("POST", `/lead/${l.id}/edit`, d);
   assert.equal((await edit({ course: "mba", lang: "Hindi", city: "Hubballi" })).status, 200);
   const r = (await a("GET", "/lead/" + l.id)).json.lead; assert.deepEqual([r.course, r.lang, r.city, r.phone], ["MBA", "Hindi", "Hubballi", "Hidden"]); assert.match(r.roll, /^\d{2}EDU-\d{4}$/);
   assert.equal((await edit({ city: "98765 43210" })).status, 200); assert.equal((await a("GET", "/lead/" + l.id)).json.lead.city, "[number hidden]");
@@ -68,7 +68,7 @@ test("a student who is not joining leaves the list with a reason, and comes back
   now = await get(); assert.equal(now.stage, "Contacted"); assert.equal(now.lost, null); assert.ok(now.wait);
 });
 test("a call nobody picks up leaves the student waiting", async () => {
-  const o = await setup(), a = await o.who("ananya"), l = (await a("GET", "/state")).json.leads.find((x) => x.wait), now = async () => (await a("GET", "/lead/" + l.id)).json;
+  const o = await setup(), a = await o.who("ananya"), l = (await a("GET", "/state")).json.leads.find((x) => x.wait && x.phone), now = async () => (await a("GET", "/lead/" + l.id)).json;
   await a("POST", `/lead/${l.id}/call`, { seconds: 0 }); let r = await now(); assert.equal(r.lead.wait, l.wait); assert.equal(r.events.at(-1).text, "Outgoing call, not answered");
   await a("POST", `/lead/${l.id}/call`, { seconds: 65 }); r = await now(); assert.equal(r.lead.wait, null);
   await a("POST", "/simulate", { lead: l.id, channel: "sms" }); r = await now(); assert.ok(r.lead.wait); // they wrote again, then rang and someone picked up
@@ -76,7 +76,7 @@ test("a call nobody picks up leaves the student waiting", async () => {
 });
 
 test("notes can be pinned, devices renamed, people signed out, and only scrambled numbers are ever shown", async () => {
-  const o = await setup(), a = await o.who("ananya"), v = await o.who("vikram"), l = (await a("GET", "/state")).json.leads[0];
+  const o = await setup(), a = await o.who("ananya"), v = await o.who("vikram"), l = (await a("GET", "/state")).json.leads.find((x) => x.phone && x.email);
   await a("POST", `/lead/${l.id}/send`, { channel: "note", text: "Parents decide on Sunday" });
   const note = (await a("GET", "/lead/" + l.id)).json.events.find((e) => e.ch === "note");
   assert.equal((await a("POST", `/lead/${l.id}/pin`, { event: note.id })).status, 200);
@@ -105,8 +105,8 @@ test("the time in a stage starts again when a student moves, and not when they a
   assert.ok((await find(l.id)).since >= before - 1000);
 });
 test("each channel can be tried with one press, through the signature check a real provider meets, and a forged one is refused", async () => {
-  const o = await setup(), v = await o.who("vikram"), a = await o.who("ananya"), l = (await a("GET", "/state")).json.leads.find((x) => x.stage === "New" || x.stage === "Contacted");
-  const last = async () => (await a("GET", `/lead/${l.id}`)).json.events.at(-1);
+  const o = await setup(), v = await o.who("vikram"), a = await o.who("ananya"), l = (await a("GET", "/state")).json.leads.find((x) => x.phone && x.email && ["New", "Contacted"].includes(x.stage));
+  const last = async () => (await a("GET", `/lead/${l.id}`)).json.events.filter((e) => e.dir === "in").at(-1);
   for (const [channel, says] of [["whatsapp", /fee/i], ["call", /^Incoming call, .*\n.*/s], ["email", /Attached: /], ["sms", /visit/i], ["chat", /scholarship/i]]) {
     const r = await a("POST", "/simulate", { channel, lead: l.id }); assert.equal(r.status, 200, r.text);
     assert.equal(r.json.id, l.id); assert.match(r.json.seal, /^[a-f0-9]{12}$/); assert.ok(!r.text.includes("@"));

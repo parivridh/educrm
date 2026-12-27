@@ -1,7 +1,8 @@
 // The all-students table: views, filters, columns and bulk actions. No export, on purpose.
-import { $, esc, icon, ago, day, clock, until, cameBy, toast, modal } from "./ui.js";
+import { $, esc, icon, CH, ago, day, clock, until, cameBy, toast, modal } from "./ui.js";
 import * as A from "./api.js";
-import { score, isLate, waitLevel, dueToday, noNext, followUps, SAVED, fill } from "./insights.js";
+import { score, isLate, waitLevel, dueToday, noNext, followUps, SAVED, fill, reach } from "./insights.js";
+import { TEMPLATES, PRICE, template, suited } from "./templates.js";
 import { avatar, waited } from "./today.js";
 
 const keep = (k, d) => { try { return JSON.parse(localStorage.getItem("tb-" + k)) ?? d; } catch { return d; } };
@@ -148,20 +149,34 @@ async function bulk(kind, v, label, again) {
   if (kind === "owner") await each(() => "/assign", (id) => ({ lead: id, to: v }), `Given to ${label}:`);
   again();
 }
+// One message to many. WhatsApp allows only its ready messages here, and the window says who gets it, who does not, and what it costs.
 function compose(again) {
-  const list = S.leads.filter((l) => picked.has(l.id)), can = list.filter((l) => !l.stop);
-  if (!can.length) return toast("Everyone ticked has asked not to be contacted.", "bad");
-  modal(`<h2>Message ${can.length} student${can.length === 1 ? "" : "s"}</h2><p>${list.length - can.length ? `${list.length - can.length} asked us to stop, so they are skipped.` : "Nobody ticked has asked us to stop."}</p>
-    <form class="form"><label>Start from<select name="t">${SAVED.map(([k], i) => `<option value="${i}">${esc(k[0].toUpperCase() + k.slice(1))}</option>`).join("")}</select></label>
-    <label>Send by<select name="ch"><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option><option value="email">Email</option></select></label>
-    <label>Message<textarea name="m" rows="4" required maxlength="900">${esc(SAVED[0][1])}</textarea></label><p class="peek"></p>
-    <button class="btn main">Send to ${can.length}</button></form>`, (dlg, close) => {
-    const form = $("form", dlg), peek = () => ($(".peek", dlg).textContent = `${can[0].name.split(" ")[0]} will read: ${fill(form.m.value, can[0])}`);
-    form.t.onchange = () => { form.m.value = SAVED[form.t.value][1]; peek(); }; form.m.oninput = peek; peek();
+  const list = S.leads.filter((l) => picked.has(l.id)), someone = list.find((l) => !l.stop);
+  if (!someone) return toast("Everyone ticked has asked not to be contacted.", "bad");
+  let ch = "whatsapp", tpl = suited(someone).id, text = SAVED[0][1];
+  modal(`<h2>Message ${list.length} student${list.length === 1 ? "" : "s"}</h2><form class="form many"><div class="opts" role="group" aria-label="Send by">${["whatsapp", "sms", "email"].map((c) => `<button type="button" data-ch="${c}">${icon(c)}${CH[c]}</button>`).join("")}</div>
+    <div class="body"></div><dl></dl><button class="btn main wide"></button></form>`, (dlg, close) => {
+    const form = $("form", dlg), rupees = (n) => (n ? "₹" + n.toFixed(2) : "Free"), kind = () => TEMPLATES.find((t) => t.id === tpl).kind;
+    const count = () => {
+      const { go, skipped, cost } = reach(list, ch, text, kind());
+      $("dl", form).innerHTML = `<dt>Goes to</dt><dd>${go.length} student${go.length === 1 ? "" : "s"}</dd>${skipped.length ? `<dt>Left out</dt><dd>${skipped.map(([why, n]) => `${n} ${n === 1 && why.startsWith("no ") ? "has" : why.startsWith("no ") ? "have" : ""} ${why}`.replace("  ", " ")).join(", ")}</dd>` : ""}<dt>Cost</dt><dd>${rupees(cost)}${cost ? `<span>${ch === "sms" ? "at 25 paise a part" : `${go.length} × ${rupees(PRICE[kind()])}`}, before tax</span>` : ""}</dd>`;
+      const b = $(".btn.main", form); b.textContent = go.length ? `Send to ${go.length}` : "Nobody to send to"; b.disabled = !go.length;
+      const eg = go[0], p = $(".eg", form); if (p) p.textContent = eg ? `${eg.name.split(" ")[0]} will read: ${ch === "whatsapp" ? template(tpl, eg, S.me.name) : fill(text, eg)}` : "";
+      return go;
+    };
+    const draw = () => {
+      for (const b of dlg.querySelectorAll("[data-ch]")) b.setAttribute("aria-pressed", b.dataset.ch === ch);
+      $(".body", form).innerHTML = ch === "whatsapp" ? `<p class="fine">WhatsApp lets a college send only these to many people at once.</p><div class="opts" role="group" aria-label="Ready message">${TEMPLATES.map((t) => `<button type="button" data-tpl="${t.id}" aria-pressed="${t.id === tpl}">${esc(t.name)}</button>`).join("")}</div><p class="eg"></p>`
+        : `<label>Start from<select name="t">${SAVED.map(([k, v], i) => `<option value="${i}" ${v === text ? "selected" : ""}>${esc(k[0].toUpperCase() + k.slice(1))}</option>`).join("")}</select></label><label>Message<textarea name="m" rows="4" required maxlength="900">${esc(text)}</textarea></label><p class="eg"></p>`;
+      for (const b of form.querySelectorAll("[data-tpl]")) b.onclick = () => { tpl = b.dataset.tpl; draw(); $(`[data-tpl="${tpl}"]`, form).focus(); };
+      if (form.t) form.t.onchange = () => { text = form.m.value = SAVED[form.t.value][1]; count(); }; if (form.m) form.m.oninput = () => { text = form.m.value; count(); };
+      count();
+    };
+    for (const b of dlg.querySelectorAll("[data-ch]")) b.onclick = () => { ch = b.dataset.ch; draw(); };
+    draw();
     form.onsubmit = async (ev) => {
-      ev.preventDefault(); const text = form.m.value, channel = form.ch.value; close();
-      picked = new Set(can.map((l) => l.id));
-      await each("send", (id) => ({ channel, text: fill(text, S.leads.find((l) => l.id === id)) }), "Sent to");
+      ev.preventDefault(); const go = count(); if (!go.length) return; close(); picked = new Set(go.map((l) => l.id));
+      await each("send", (id) => ({ channel: ch, ...(ch === "whatsapp" ? { template: tpl } : { text: fill(text, S.leads.find((l) => l.id === id)) }) }), "Sent to");
       again();
     };
   });

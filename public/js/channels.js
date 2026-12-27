@@ -1,0 +1,165 @@
+// Every channel on one page: which of them really work, how much came through, and a test for each. On the right, the gateway
+// itself: each message as it passes, with its signature checked. A second part holds what a college puts on its website and walls.
+import { $, $$, esc, icon, modal, clock, calm, ago, CH } from "./ui.js";
+import { tiles } from "./today.js";
+import { span } from "./boss.js";
+import { topics } from "./insights.js";
+import { sound } from "./sound.js";
+import { enter } from "./anim.js";
+import { TEMPLATES, PRICE, PLACES, REPLIES } from "./templates.js";
+import * as A from "./api.js";
+import qrcode from "./qrcode.mjs";
+
+let part = "live", data = null, asking = false, busy = false, steps = "", place = "fair", app;
+export const forget = () => { part = "live"; data = null; steps = ""; };
+export const open = (p) => (part = p);
+export const code = (text) => { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); };
+const page = (path) => `${location.origin}/${path}/${A.office}`, wait = (ms) => new Promise((ok) => setTimeout(ok, calm ? 0 : ms));
+
+// What is real and what is not, in one line each. Nothing here claims more than the app does.
+const LIST = (S) => [
+  ["whatsapp", S.real.whatsapp, S.real.whatsapp ? "Connected to the college’s own business number" : "Ready for a WhatsApp Business number"],
+  ["call", true, "Real in the browser. Phone lines: test mode"],
+  ["sms", false, "Ready for any SMS company"],
+  ["email", !!S.mail || S.real.email, S.mail ? "Real. Write to this office and answer from here" : "Ready for the college’s own mailbox"],
+  ["chat", true, "Real, on the student’s page and any website"],
+  ["video", true, "Real, from browser to browser"],
+  ["walkin", true, "Real. They scan a code at the desk"],
+  ["form", true, "Real, from the website, posters and fairs"],
+];
+const TITLE = { ...CH, call: "Calls", walkin: "Walk-ins", form: "Enquiry form" };
+
+export function heard(m) {
+  if (!data) return;
+  if (m.t === "refused") { data.refused++; data.flow.unshift({ ts: m.ts, id: "no" + m.ts, ch: m.ch, bad: 1 }); }
+  for (const e of m.flow || []) if (!data.flow.some((x) => x.id === e.id)) {
+    data.flow.unshift({ ...e, lead: m.lead.id, name: m.lead.name, roll: m.lead.roll }); const c = data.channels[e.ch]; if (c) c[e.dir]++;
+  }
+  data.flow.length = Math.min(data.flow.length, 40);
+}
+async function fetchAll() {
+  asking = true; try { data = await A.api("GET", "/channels"); } catch (e) { app.trouble(e); data = null; } asking = false;
+  if (app.tab() === "channels" && data) app.redraw();
+}
+
+export function drawChannels(host, S, tools, first) {
+  app = tools; const boss = ["lead", "manager"].includes(S.me.role), parts = [["live", "Live"], ["website", "Website and posters"], ["messages", "Automatic messages"]];
+  if (first && !asking) fetchAll();
+  if (!boss) part = "live";
+  if ($(".cn", host)?.dataset.part !== part) { host.innerHTML = `<div class="cn" data-part="${part}">${boss ? `<nav class="lt" aria-label="Channels">${parts.map(([k, n]) => `<button data-part="${k}" aria-current="${k === part ? "page" : "false"}">${n}</button>`).join("")}</nav>` : ""}<div class="cn-in"></div></div>`; first = true; }
+  $$(".lt button", host).forEach((b) => (b.onclick = () => { part = b.dataset.part; app.redraw(); host.scrollTop = 0; }));
+  ({ live, website, messages })[part]($(".cn-in", host), S, first);
+}
+
+// ---------- live ----------
+const n = (k, d) => (data ? data.channels[k][d] : "…"), total = (d) => (data ? Object.values(data.channels).reduce((s, c) => s + c[d], 0) : "…");
+const TEST = { walkin: ["Add one", "plus"], form: ["Open website", "form"], email: ["Send a real one", "email"] };
+function live(el, S, first) {
+  const waits = data && Object.values(data.channels).map((c) => c.wait).filter((x) => x != null).sort((a, b) => a - b);
+  if (!$(".cn-list", el)) {
+    el.innerHTML = `<div class="cn-top"></div><section class="bx cn-list"><header><h2>Every way a student can reach you</h2><span>Last 30 days</span></header><div class="cn-scroll"></div>
+        <div class="cn-more"><b>Also try</b><button type="button" class="btn line" data-also="forge">${icon("shield")}Forged message</button><button type="button" class="btn line" data-also="stop">${icon("close")}Student writes STOP</button><button type="button" class="btn line" data-also="night">${icon("moon")}Message at 11 at night</button><button type="button" class="btn line" data-also="missed">${icon("call")}Missed call</button></div></section>
+      <section class="bx cn-gate"><header><h2>The gateway</h2><span>Everything passes here first</span></header><div class="cn-steps" aria-live="polite"></div><ol class="cn-flow" aria-label="Newest messages"></ol></section>`;
+    $$("[data-also]", el).forEach((b) => (b.onclick = () => also(b.dataset.also)));
+    if (steps) $(".cn-steps", el).innerHTML = steps; wireSteps(el); if (!S.demo) $(".cn-more", el).remove();
+  }
+  $(".cn-top", el).innerHTML = tiles([["Came in", total("in"), "messages, calls and visits", "inbox", "h-blue"], ["Answered", total("out"), "by your team", "send", "h-violet"], ["Usual wait", waits ? span(waits[Math.floor(waits.length / 2)]) : "…", "for a first answer", "clock", "h-cyan"], ["Forged", data ? data.refused : "…", "refused at the gateway", "shield", "h-red"]]);
+  $(".cn-scroll", el).innerHTML = `<table><thead><tr><th>Channel</th><th></th><th class="num">In</th><th class="num">Out</th><th class="num">Usual wait</th>${S.demo ? "<th></th>" : ""}</tr></thead><tbody>${LIST(S).map(([k, on, says]) => {
+    const [text, pic] = (k !== "email" || S.mail) && TEST[k] ? TEST[k] : ["Send a test", "send"], w = data?.channels[k].wait;
+    return `<tr data-ch="${k}"><td><span class="cn-name">${icon(k)}<span><b>${TITLE[k]}</b><em>${says}</em></span></span></td><td><span class="tag ${on ? "here" : ""}">${on ? "Live" : "Test mode"}</span></td><td class="num">${n(k, "in")}</td><td class="num">${n(k, "out")}</td><td class="num">${w ? span(w) : "–"}</td>${S.demo ? `<td><button type="button" class="btn ${k === "email" && S.mail ? "main" : "line"}" data-test="${k}"${busy ? " disabled" : ""}>${icon(pic)}${text}</button></td>` : ""}</tr>`;
+  }).join("")}</tbody></table>`;
+  $$("[data-test]", el).forEach((b) => (b.onclick = () => one(b.dataset.test, S)));
+  flow($(".cn-flow", el)); if (first) enter([...$$(".tl>*", el), $(".cn-list", el), $(".cn-gate", el)], { y: 8, step: 30 });
+}
+const seen = new Set();
+function flow(el) {
+  if (!data) return (el.innerHTML = `<li class="none">Reading the last messages…</li>`);
+  const fresh = seen.size > 0;
+  el.innerHTML = data.flow.slice(0, 14).map((e) => (e.bad
+    ? `<li class="bad" data-k="${e.id}">${icon(e.ch)}<span><b>Refused</b><em>${CH[e.ch]}, the signature did not match</em></span><time>${clock(e.ts)}</time></li>`
+    : `<li data-k="${e.id}" data-ch="${e.ch}"><button type="button" data-lead="${e.lead}" title="Open the conversation">${icon(e.ch)}<span><b>${esc(e.name)}</b><em>${e.auto ? "Automatic reply" : e.dir === "in" ? `${TITLE[e.ch]}, came in` : `${TITLE[e.ch]}, went out`}${e.sim ? ", simulated" : ""}</em></span><time title="${new Date(e.ts).toLocaleString("en-IN")}">${Date.now() - e.ts < 864e5 ? clock(e.ts) : ago(e.ts)}</time>${icon("check")}</button></li>`)).join("") || `<li class="none">Nothing yet. The first message shows here by itself.</li>`;
+  $$("[data-lead]", el).forEach((b) => (b.onclick = () => app.pick(b.dataset.lead)));
+  for (const li of $$("[data-k]", el)) { if (fresh && !seen.has(li.dataset.k)) li.classList.add("just"); seen.add(li.dataset.k); }
+}
+
+// ---------- the tests ----------
+const step = (h, p, tone = "ok") => ({ h, p, tone });
+async function show(list, end) {
+  const host = $(".cn-steps"); if (!host) return; host.innerHTML = `<ol class="ty-steps"></ol>`; const el = $("ol", host);
+  for (const { h, p, tone } of list) { if (!el.isConnected) break; el.insertAdjacentHTML("beforeend", `<li class="${tone}">${icon(tone === "bad" ? "close" : "check")}<b>${h}</b><span>${esc(p)}</span></li>`); await wait(300); }
+  if (end && el.isConnected) el.insertAdjacentHTML("afterend", `<button type="button" class="btn main" data-end="${end[1]}">${end[0]}</button>`);
+  steps = host.innerHTML; wireSteps();
+}
+function wireSteps(root = document) { const b = $("[data-end]", root); if (b) b.onclick = () => (b.dataset.end === "log" ? app.go("security", { part: "log" }) : app.pick(b.dataset.end)); }
+async function send(body) {
+  if (busy) return; busy = true; $$("[data-test],[data-also]").forEach((b) => (b.disabled = true));
+  const r = await app.act(() => A.api("POST", "/simulate", body)); if (r) sound(r.refused ? "slam" : "arrive");
+  return r;
+}
+const rest = () => { busy = false; $$("[data-test],[data-also]").forEach((b) => (b.disabled = false)); };
+const arrived = (ch, r) => [step("Reached the gateway", `as ${CH[ch]} would send it`), step("Signature checked", `${r.seal}… matches`), step("Student found", `${r.name}, number stays scrambled`)];
+async function one(ch, S) {
+  if (ch === "walkin") return $("#walk").click();
+  if (ch === "form") return window.open(page("site"), "_blank", "noopener");
+  if (ch === "email" && S.mail) return mail(S.mail);
+  const r = await send({ channel: ch }); if (!r) return rest();
+  const about = topics(r.said || "");
+  await show([...arrived(ch, r), step("On the timeline", about.length ? `about ${about.join(" and ").toLowerCase()}` : "every open screen has it")], ["Open the conversation", r.id]); rest();
+}
+async function also(kind) {
+  const boss = app.S.me.role === "manager", r = await send({ forge: { channel: "whatsapp", forge: true }, stop: { channel: "whatsapp", text: "STOP" }, night: { channel: "whatsapp", how: "night" }, missed: { channel: "call", how: "missed" } }[kind]); if (!r) return rest();
+  if (kind === "forge") await show([step("Reached the gateway", "someone pretends to be WhatsApp"), step("Signature checked", `should be ${r.found}…, was ${r.seal}…`, "bad"), step("Refused", "nothing was read or saved", "bad"), step("Written in the log", "your manager can see it")], boss && ["See it in the log", "log"]);
+  if (kind === "stop") await show([...arrived("whatsapp", r), step("Contact switched off", "nobody can write or call now"), step("Told them so", "START brings it back")], ["Open the conversation", r.id]);
+  if (kind === "night") await show([...arrived("whatsapp", r), r.answer ? step("Answered by itself", "“Nobody is at the desk right now…”") : step("Already told today", "one automatic reply in 12 hours"), step("Still waiting for a person", "first on the list in the morning")], ["Open the conversation", r.id]);
+  if (kind === "missed") await show([...arrived("call", r), step("Missed call", "first on Home, with Call back")], ["Open the conversation", r.id]);
+  rest();
+}
+
+// Real email. Opening the window already tells the office who is waiting for it; pressing the button looks in the inbox every few seconds.
+function mail(address) {
+  modal(`<h2>Send this office a real email</h2><p>Write from your own inbox. It lands here, and your answer from the CRM reaches your real inbox.</p>
+    <section class="ty-mail"><div class="qr">${code(`mailto:${address}?subject=${encodeURIComponent("A question about admission")}`)}</div><div><h3>${icon("email")}Scan, or write to</h3><p class="addr"><code>${esc(address)}</code><button type="button" class="btn line" data-copy>Copy</button></p><p class="ty-wait"><button type="button" class="btn main" data-sent>I have sent it</button><span aria-live="polite"></span></p></div></section>`, (d, close) => {
+    d.classList.add("ty");
+    const say = $(".ty-wait span", d), b = $("[data-sent]", d), look = () => A.api("POST", "/mail", {}); look().catch(() => {});
+    copies(d, address);
+    b.onclick = async () => {
+      b.disabled = true; say.textContent = "Looking for it. This usually takes a few seconds…"; d.classList.add("looking");
+      try {
+        for (let i = 0; i < 20 && d.isConnected; i++) {
+          const { lead } = await look();
+          if (lead) { sound("arrive"); say.textContent = "It is here. The address is hidden, even from you."; b.textContent = "Open it and reply"; b.disabled = false; d.classList.remove("looking"); b.onclick = () => { close(); app.pick(lead); }; return; }
+          await new Promise((ok) => setTimeout(ok, 4000));
+        }
+        say.textContent = "Nothing yet. Check the address, then look again.";
+      } catch (e) { app.trouble(e); }
+      b.textContent = "Look again"; b.disabled = false; d.classList.remove("looking");
+    };
+  });
+}
+// The only thing on this page that may be copied is what the college itself publishes.
+const copies = (root, text) => { $("[data-copy]", root).onclick = (e) => navigator.clipboard.writeText(text).then(() => (e.target.textContent = "Copied"), () => getSelection().selectAllChildren($("code", root))); };
+
+// ---------- the website and the walls ----------
+function website(el, S, first) {
+  const line = `<script src="${location.origin}/chat.js" data-office="${A.office}" async></script>`, link = `${page("e")}?from=${place}`;
+  el.innerHTML = `<section class="bx"><header><h2>On your website</h2><span>A form, a chat button, an email link and a call-back, all on one timeline</span></header>
+      <div class="cn-web"><a class="cn-shot" href="${page("site")}" target="_blank" rel="noopener" aria-label="Open the sample college website"><i></i><span><b></b><u></u><u></u><em></em></span><span class="f"><u></u><u></u><u></u><em></em></span><strong>${icon("chat")}</strong></a>
+      <div><p>See it on a sample college website. Whatever you send there arrives here at once.</p><p><a class="btn main" href="${page("site")}" target="_blank" rel="noopener">${icon("arrow")}Open the sample website</a></p></div></div></section>
+    <section class="bx"><header><h2>The chat button is one line of code</h2><span>Paste it on any page</span></header><p class="cn-code"><code>${esc(line)}</code><button type="button" class="btn line" data-copy>Copy</button></p><p class="fine">It keeps nothing on your website and sets no cookies.</p></section>
+    <section class="bx wide"><header><h2>Posters with a code</h2><span>Each place has a code of its own, so Reports shows which one brings students</span></header>
+      <div class="cn-post"><div class="chips" role="group" aria-label="Where will it hang?">${Object.entries(PLACES).filter(([k]) => k !== "site").map(([k, v]) => `<button type="button" data-place="${k}" aria-pressed="${k === place}">${v}</button>`).join("")}</div>
+      <div class="qr">${code(link)}</div><div><b>${PLACES[place]}</b><p>Scanning it opens the enquiry page. The report counts the student under “${PLACES[place]}”.</p><p><a class="btn main" href="${page("poster")}?from=${place}" target="_blank" rel="noopener">${icon("file")}Open the poster</a></p></div></div></section>`;
+  copies(el, line); $$("[data-place]", el).forEach((b) => (b.onclick = () => { place = b.dataset.place; website(el, S); }));
+  if (first) enter($$(":scope>*", el), { y: 8, step: 40 });
+}
+
+// ---------- what goes out without a person ----------
+function messages(el, S, first) {
+  const on = data?.auto;
+  el.innerHTML = `<section class="bx"><header><h2>When nobody is at the desk</h2><label class="cn-on"><input type="checkbox" class="switch" id="auto" ${on ? "checked" : ""} ${data ? "" : "disabled"}><span>${on ? "On" : "Off"}</span></label></header>
+      <blockquote>${esc(REPLIES.closed.en)}</blockquote><p class="fine">In English, Hindi or Kannada, whichever the student chose. Once in 12 hours, and they still wait first in line for a person.</p></section>
+    <section class="bx"><header><h2>Words that stop everything</h2></header><dl class="cn-words"><dt>STOP</dt><dd>also बंद करो and ನಿಲ್ಲಿಸಿ</dd><dd>Nobody can write to them or call them again</dd><dt>START</dt><dd>also शुरू करो and ಪ್ರಾರಂಭಿಸಿ</dd><dd>They hear from you again</dd></dl><p class="fine">On every channel. Both are written in the activity log.</p></section>
+    <section class="bx wide"><header><h2>Ready WhatsApp messages</h2><span>WhatsApp allows only these when a student has not written for 24 hours</span></header><table class="cn-tpl"><tbody>${TEMPLATES.map((t) => `<tr><td><b>${t.name}</b></td><td>${esc(t.text).replace(/\{(\w+)\}/g, (_, k) => `<mark>${{ name: "name", who: "counsellor", course: "course" }[k]}</mark>`)}</td><td class="num">₹${PRICE[t.kind].toFixed(2)}</td></tr>`).join("")}</tbody></table></section>`;
+  $("#auto", el).onchange = async (e) => { const want = e.target.checked, r = await app.act(() => A.api("POST", "/auto", { on: want }), want ? "Students now get an answer at night" : "Switched off"); if (r) data.auto = r.auto; messages(el, S); };
+  if (first) enter($$(":scope>*", el), { y: 8, step: 40 });
+}

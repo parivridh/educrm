@@ -53,6 +53,8 @@ const MIN = 6e4, HOUR = 60 * MIN, DAY = 24 * HOUR, IST = 5.5 * HOUR; // the samp
 const hour = (t) => ((t + IST) % DAY) / HOUR, midnight = (t) => Math.floor((t + IST) / DAY) * DAY - IST;
 // How long each waiting student has waited, in minutes, by their place in the list. The first eight are new enquiries.
 const WAITS = { 0: 128, 7: 12, 8: 47, 15: 4, 16: 74, 23: 26, 24: 185, 3: 96, 12: 34, 21: 18 };
+const PUT = ["fair", "site", "social", "poster", "school"]; // where those who filled in the form had found the college
+const TWIN = 1, AGAIN = "Which documents do I need for admission?"; // the student who is there twice, and what they asked the second time
 const LOST_FOR = { 4: 0, 13: 1, 20: 0, 31: 1 }; // who left, and which of the reasons they gave
 // When the office gets back to whoever is not waiting: 0 is later today, 1 is tomorrow, and -1 was yesterday and is late.
 const PLAN = [0, 1, -1, 1, 2, 0, 3, -1, 1, 0, 2, 4, -1, 1, 2, 0, 5, 3];
@@ -66,7 +68,7 @@ export function makeLeads(now) {
   const reply = (t) => open(t + (4 + rnd() * 52) * MIN);
   const slot = (add) => midnight(now) + add * DAY + (9.5 + Math.floor(rnd() * 19) / 2) * HOUR;
   const later = () => { const t = Math.ceil((now + IST + (0.5 + rnd() * 3) * HOUR) / (30 * MIN)) * 30 * MIN - IST; return midnight(t) === midnight(now) && hour(t) >= 9.5 && hour(t) <= 19 ? t : hour(now) < 9.5 ? slot(0) : slot(1); };
-  return FIRST.map((first, i) => {
+  const leads = FIRST.map((first, i) => {
     const last = LAST[(i * 5) % LAST.length], stage = STAGES[[0, 1, 1, 2, 2, 3, 4, 0][i % 8]], gone = i in LOST_FOR, wait = !gone && WAITS[i], news = stage === "New" && !gone;
     const source = pick(["form", "whatsapp", "call", "walkin", "email", "sms"]), course = COURSES[(i * 3 + (i >> 2)) % COURSES.length], events = [];
     const add = (ts, ch, dir, text) => events.push({ ts: Math.round(ts), ch, dir, text });
@@ -98,6 +100,13 @@ export function makeLeads(now) {
       city: pick(CITY), source, stage, created: events[0].ts, events,
       due: stage === "Enrolled" || gone ? null : wait ? later() : ((d) => (d ? slot(d) : later()))(PLAN[planned++ % PLAN.length]),
       lost: gone ? REASONS[LOST_FOR[i]] : null, fee: stage === "Enrolled" && i !== 30 ? Math.round(events.at(-1).ts + 2 * HOUR) : null,
+      via: source === "form" ? PUT[i % PUT.length] : null,
     };
   });
+  // One of them wrote again from another email address, so there are two records of the same person to join.
+  const same = leads[TWIN], ts = Math.round(Math.max(same.events.at(-1).ts + 5 * MIN, now - 41 * MIN));
+  leads.push({ ...same, phone: "", email: "hello." + same.email, source: "email", via: null, stage: "New", created: ts, fee: null, due: later(), events: [{ ts, ch: "email", dir: "in", text: AGAIN }] });
+  // What WhatsApp and the phone company reported: read when the student wrote back, otherwise delivered.
+  for (const l of leads) l.events.forEach((e, i) => { if (e.dir === "out" && e.ch === "whatsapp") e.st = l.events.slice(i + 1).some((x) => x.dir === "in" && x.ch === "whatsapp") ? 3 : 2; else if (e.dir === "out" && e.ch === "sms") e.st = 2; });
+  return leads;
 }

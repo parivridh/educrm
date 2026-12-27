@@ -2,7 +2,7 @@
 import { $, $$, esc, CH, cameBy } from "./ui.js";
 import { enter } from "./anim.js";
 import { pins } from "./pins.js";
-import { isLate } from "./insights.js";
+import { isLate, came } from "./insights.js";
 import { findings } from "./minds.js";
 import { lost, whatif } from "./lost.js";
 import { tiles } from "./today.js";
@@ -38,10 +38,12 @@ function overview(el, S, st, app) {
   const list = st ? findings(S, st) : []; $$("[data-fix]", el).forEach((b) => (b.onclick = () => app.go("students", { ids: list[b.dataset.fix].ids, name: list[b.dataset.fix].title })));
 }
 function where(el, S) {
+  const places = came(S.leads);
   const src = {}, course = {};
   for (const l of S.leads) { const k = cameBy(l.source); src[k] = (src[k] || 0) + 1; const c = (course[l.course] ||= [0, 0]); c[0]++; if (l.stage === "Enrolled") c[1]++; }
   const list = Object.entries(src).sort((a, b) => b[1] - a[1]);
   el.innerHTML = box("Where students come from", "Press a town to see what its students want to study", `<div id="pins"></div>`, "wide") + box("How they first reached us", "", B.bars(list.map(([k, v]) => [k, v / list[0][1], v])))
+    + (places.length ? box("Which poster, fair or link", "Counted by the code each one carries", B.bars(places.map(([k, n, won]) => [k, n / places[0][1], won ? `${n}, ${won} joined` : n]))) : "")
     + box("Courses", "Enrolled, out of everyone who asked", B.bars(Object.entries(course).sort((a, b) => b[1][0] - a[1][0]).map(([k, [all, won]]) => [k, won / all, `${won} of ${all}`, "good"])));
   pins($("#pins"), S.leads, S.staff);
 }

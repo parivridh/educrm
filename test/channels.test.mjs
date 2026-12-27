@@ -7,7 +7,8 @@ import vm from "node:vm";
 import { raw, post, device, savedDevice, login, signed, BASE } from "./client.mjs";
 const { OFFICE: id, DEVICE, SECRET_PIN: pin, MOCK } = process.env, hmac = (k, t) => createHmac("sha256", k).update(t).digest("hex");
 const dev = await savedDevice(DEVICE), token = (await login(id, dev, "vikram", { pin })).json.token, boss = (m, p, d) => signed(id, dev, token, m, p, d);
-const sent = async () => (await fetch(MOCK + "/sent")).json(), state = async () => (await boss("GET", "/state")).json, find = async (name) => (await state()).leads.find((l) => l.name === name);
+// Other test files use the same stand-in at the same time, so only what this office sent is counted.
+const sent = async () => (await (await fetch(MOCK + "/sent")).json()).filter((x) => x.url !== "/gmail" || x.body.includes(id)), state = async () => (await boss("GET", "/state")).json, find = async (name) => (await state()).leads.find((l) => l.name === name);
 const PHONE = "919000000001", MAIL = "real.student@example.org";
 const meta = (text, mid = "wamid." + Math.random(), from = PHONE) => JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { contacts: [{ wa_id: from, profile: { name: "Whats Student" } }], messages: [{ id: mid, from, type: "text", text: { body: text } }] } }] }] });
 const hook = (body, key = "app-secret") => raw("POST", `/hooks/${id}/whatsapp`, body, { "x-hub-signature-256": "sha256=" + hmac(key, body) });
@@ -45,16 +46,35 @@ test("a reply really goes to WhatsApp, and staff still see no number", async () 
   assert.equal(m.url, "/graph/555/messages"); assert.equal(m.auth, "Bearer meta-token"); assert.equal(b.to, PHONE); assert.equal(b.text.body, "Yes, it is open.");
   assert.ok(!r.text.includes(PHONE));
 });
+test("a ready message goes out under its approved name, with only the blanks filled in", async () => {
+  const l = await find("Whats Student"), n = (await sent()).length; assert.equal((await boss("POST", `/lead/${l.id}/send`, { channel: "whatsapp", template: "documents" })).status, 200);
+  const b = JSON.parse((await sent())[n].body); assert.equal(b.type, "template"); assert.equal(b.template.name, "documents"); assert.deepEqual(b.template.components[0].parameters.map((p) => p.text), ["Whats", "your course", "Vikram Sethi"]);
+});
+test("only a ready message may open a conversation with a student who agreed but never wrote on WhatsApp", async () => {
+  await post(`/api/${id}/enquire`, { name: "Quiet Student", phone: "1777700003", consent: true }); const l = await find("Quiet Student"), n = (await sent()).length;
+  await boss("POST", `/lead/${l.id}/send`, { channel: "whatsapp", text: "Hello" }); assert.equal((await sent()).length, n);
+  await boss("POST", `/lead/${l.id}/send`, { channel: "whatsapp", template: "hello" }); const b = JSON.parse((await sent())[n].body); assert.equal(b.to, "911777700003"); assert.equal(b.type, "template");
+});
+test("WhatsApp's own reports say whether a message was delivered and read, and never go backwards", async () => {
+  const l = await find("Whats Student"), n = (await sent()).length; await boss("POST", `/lead/${l.id}/send`, { channel: "whatsapp", text: "See you on Monday." });
+  const mid = (await sent())[n].id, report = (status, key) => hook(JSON.stringify({ entry: [{ changes: [{ value: { statuses: [{ id: mid, status }] } }] }] }), key), state = async () => (await boss("GET", `/lead/${l.id}`)).json.events.at(-1).st;
+  assert.equal(await state(), null); assert.equal((await report("read", "wrong")).status, 401); assert.equal(await state(), null);
+  await report("delivered"); assert.equal(await state(), 2); await report("read"); assert.equal(await state(), 3); await report("delivered"); assert.equal(await state(), 3);
+});
+test("a student who writes while nobody is at the desk really hears back on WhatsApp, once", async () => {
+  const n = (await sent()).length, from = "919000000077"; for (const text of ["Anyone there?", "Hello?"]) await hook(meta(text, undefined, from));
+  const out = (await sent()).slice(n).map((x) => JSON.parse(x.body)).filter((b) => b.to === from); assert.equal(out.length, 1); assert.match(out[0].text.body, /We have your message/);
+});
 test("sample students never receive a real message", async () => {
   const s = await state(), l = s.leads.find((x) => x.consent.how === "Sample record"), n = (await sent()).length;
   for (const channel of ["whatsapp", "email"]) await boss("POST", `/lead/${l.id}/send`, { channel, text: "Hello" });
   assert.equal((await sent()).length, n); assert.ok((await boss("GET", `/lead/${l.id}`)).json.events.slice(-2).every((e) => e.sim === 1));
 });
 test("if the provider fails, the counsellor is told and nothing is recorded as sent", async () => {
-  await fetch(MOCK + "/fail", { method: "POST", body: "on" });
+  await fetch(MOCK + "/fail", { method: "POST", body: id });
   const l = await find("Whats Student"), before = (await boss("GET", `/lead/${l.id}`)).json.events.length;
   assert.equal((await boss("POST", `/lead/${l.id}/send`, { channel: "whatsapp", text: "Second reply" })).status, 502);
-  await fetch(MOCK + "/fail", { method: "POST", body: "off" });
+  await fetch(MOCK + "/fail", { method: "POST", body: "" });
   assert.equal((await boss("GET", `/lead/${l.id}`)).json.events.length, before);
 });
 test("the Gmail script and the server understand each other, both ways", async () => {
@@ -75,11 +95,17 @@ test("the Gmail script and the server understand each other, both ways", async (
   const l = await find("Mail Student"); assert.equal((await boss("GET", `/lead/${l.id}`)).json.events.filter((e) => e.dir === "in").length, 1);
   const n = (await sent()).length; assert.equal((await boss("POST", `/lead/${l.id}/send`, { channel: "email", text: "Two lakh a year." })).status, 200);
   const e = { postData: { contents: (await sent()).slice(n).find((x) => x.body.includes(MAIL)).body } }; // other tests use the same stand-in at the same time
-  assert.equal(g.doPost(e), "sent"); assert.equal(g.doPost(e), "refused"); assert.equal(mails.length, 1); assert.equal(mails[0][0], MAIL); assert.ok(mails[0][2].startsWith("Two lakh a year."));
+  assert.equal(g.doPost(e), "sent"); assert.equal(g.doPost(e), "refused"); assert.equal(mails.length, 1); assert.equal(mails[0][0], MAIL); assert.equal(mails[0][1], "Re: Fees"); assert.ok(mails[0][2].startsWith("Two lakh a year."));
   assert.equal(g.doPost({ postData: { contents: JSON.stringify({ mail: JSON.stringify({ to: "x@y.z", ts: Date.now() }), sig: "bad" }) } }), "refused");
 });
 test("a second enquiry without an email does not switch off the first one's", async () => {
   const ask = (more) => post(`/api/${id}/enquire`, { name: "Twice Student", phone: "1777700001", consent: true, ...more });
   await ask({ email: "twice@example.org" }); await ask(); const l = await find("Twice Student"), n = (await sent()).length;
   assert.equal((await boss("POST", `/lead/${l.id}/send`, { channel: "email", text: "Hello" })).status, 200); assert.equal((await sent()).length, n + 1);
+});
+test("a student who never wrote on WhatsApp gets a ready message there, and never one that only looks sent", async () => {
+  await post(`/api/${id}/enquire`, { name: "Never Wrote", phone: "1777700009", question: "Is there a hostel?", consent: true }); const l = await find("Never Wrote"), n = (await sent()).length;
+  const free = await boss("POST", `/lead/${l.id}/send`, { channel: "whatsapp", text: "Yes, there is a hostel." }); assert.equal(free.status, 400); assert.match(free.json.error, /ready message/); assert.equal((await sent()).length, n);
+  const ok = await boss("POST", `/lead/${l.id}/send`, { channel: "whatsapp", template: "answer" }); assert.equal(ok.status, 200);
+  assert.equal((await boss("GET", `/lead/${l.id}`)).json.events.filter((e) => e.ch === "whatsapp" && e.sim).length, 0, "nothing on this timeline pretends");
 });
