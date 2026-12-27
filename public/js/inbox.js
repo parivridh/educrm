@@ -155,6 +155,8 @@ function composer(l) {
 }
 async function deliver(l, via, text) {
   busy = true;
+  // A real email takes a few seconds to leave, so the screen says what is happening.
+  const slow = setTimeout(() => { if (open === l.id && $("#after")) $("#after").innerHTML = `<p class="going" role="status">Sending by ${CH[via]}…</p>`; }, 400);
   try {
     await A.api("POST", `/lead/${l.id}/send`, { channel: via, text });
     drafts.delete(l.id); if (open === l.id && $("#text")?.value.trim() === text) { $("#text").value = ""; pen.quiet(); $("#text").style.height = "auto"; }
@@ -164,6 +166,7 @@ async function deliver(l, via, text) {
     if (["locked", "network", "device"].includes(err.gate) || err.status === 401) app.trouble(err);
     else { drafts.set(l.id, text); if (open === l.id && $("#cerr")) { $("#text").value = text; $("#cerr").textContent = err.message; } else toast(err.message, "bad"); }
   }
+  clearTimeout(slow); $(".going")?.remove();
   busy = false;
 }
 export const answered = (id) => count("sent", id);
