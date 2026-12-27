@@ -21,7 +21,7 @@ Sign in with one press: **Vikram** (manager), **Ananya** (counsellor), **Kavita*
 | Marks | Where to look |
 |---|---|
 | Security, 30 | As Vikram: **Security**, then **Attack this office**. It sends 13 real attacks and shows the server's answer to each. In **Activity log**, press **Try to cheat it** and change the record yourself. As Ananya: **Students**, then **Export**. |
-| Omnichannel, 25 | **Test every channel** sends a WhatsApp, a call with its transcript, an email, an SMS, a web chat and a forged message, and shows each step it goes through. Or email the office from your own phone and answer it from the CRM. |
+| Omnichannel, 25 | **Test channels** sends a WhatsApp, a call with its transcript, an email, an SMS, a web chat and a forged message, and shows each step it goes through. Or email the office from your own phone and answer it from the CRM. |
 | Screen design, 15 | **Pipeline**: move a student along. Switch between Light and Dark at the top right, then open it on a phone. |
 | Ease of use, 15 | **Home** says who to answer first, and why. Type rough words in the chat, press **Write it for me**, and check the draft before it goes. Press **Ctrl K** to find anything. |
 | Cost, 15 | **Reports**, then **Cost**: move the slider for your team, and see what 1,000 applicants cost in messages. |

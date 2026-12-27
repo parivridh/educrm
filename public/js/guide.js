@@ -23,8 +23,11 @@ export function guide(S, app) {
   return `<section class="gd" aria-label="Five things to try"><header><b>${n === 5 ? "You have seen it all" : "New here? Five things to try"}</b><span>${n} of 5 done</span><button type="button" class="gd-x" aria-label="Hide this" title="Hide this">${icon("close")}</button></header>
     <ol>${list.map(([k, pic, name, text]) => `<li><button type="button" data-gd="${k}" class="${done[k] ? "done" : ""}">${icon(done[k] ? "check" : pic)}<span><b>${name}</b>${text}</span></button></li>`).join("")}</ol></section>`;
 }
+const tick = (host, b) => { // Home may stay open behind what was pressed, so the tick shows at once
+  b.classList.add("done"); $("svg", b).outerHTML = icon("check"); $(".gd header span", host).textContent = `${$$("[data-gd].done", host).length} of 5 done`;
+};
 export function wireGuide(host, S, app) {
-  $$("[data-gd]", host).forEach((b) => (b.onclick = () => { save({ ...read(), [b.dataset.gd]: 1 }); steps(S, app).find(([k]) => k === b.dataset.gd)[4](); }));
+  $$("[data-gd]", host).forEach((b) => (b.onclick = () => { save({ ...read(), [b.dataset.gd]: 1 }); tick(host, b); steps(S, app).find(([k]) => k === b.dataset.gd)[4](); }));
   const x = $(".gd-x", host); if (x) x.onclick = () => { save({ ...read(), off: 1 }); app.redraw(); };
 }
 export const again = () => save({ ...read(), off: 0 });
