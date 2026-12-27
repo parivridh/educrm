@@ -268,3 +268,9 @@ test("no cookies are set or read anywhere, as the privacy policy says", async ()
   for (const dir of ["public/js", "src"]) for (const f of readdirSync(dir)) assert.ok(!/document\.cookie|set-cookie/i.test(readFileSync(`${dir}/${f}`, "utf8")), f);
   for (const path of ["/", "/privacy", "/api/about"]) assert.equal((await fetch(new URL(path, process.env.BASE || o.base))).headers.get("set-cookie"), null);
 });
+test("a sample office has a log of the last two days, so that a manager can try its questions at once", async () => {
+  const o = await setup(), v = await o.who("vikram"), s = (await v("GET", "/state")).json;
+  const r = (await v("POST", "/breach", { who: "Ananya Rao", from: Date.now() - 48 * 36e5 })).json; assert.ok(r.students.length >= 2, `${r.students.length} files`);
+  const log = [...s.audit].reverse(); log.forEach((r, i) => i && assert.ok(r.ts >= log[i - 1].ts, "in order")); assert.ok(!s.audit.some((r) => r.level === "warn"), "nothing suspicious happened");
+  assert.equal((await v("POST", "/verify", {})).json.ok, true);
+});

@@ -418,16 +418,19 @@ export class Office extends DurableObject {
   seed() {
     const now = Date.now();
     for (const s of STAFF) this.insert("users", { id: s.id, name: s.name, role: s.role, langs: JSON.stringify(s.langs), focus: JSON.stringify(s.focus), pin: this.pinHash(s.id, DEMO_PIN), fails: 0, locked: 0 });
-    this.log({ name: "System" }, "Office opened", "", "Synthetic data loaded");
-    let papered = 0; this.meta("seats", JSON.stringify(Object.fromEntries(COURSES.map((c, i) => [c, [8, 6, 10, 5, 4, 5][i] || 6]))));
+    const did = []; let papered = 0; this.meta("seats", JSON.stringify(Object.fromEntries(COURSES.map((c, i) => [c, [8, 6, 10, 5, 4, 5][i] || 6]))));
     for (const s of makeLeads(now).sort((a, b) => a.created - b.created)) {
       const l = this.newLead({ ...s, consent: { when: s.created, how: "Sample record" } }, s.created), last = s.events.at(-1);
       for (const e of s.events) this.event(l, e.ch, e.dir, e.dir === "out" ? this.user(l.owner).name : l.name, e.text, { sim: !["form", "walkin", "chat"].includes(e.ch), ts: e.ts, st: e.st });
+      for (const e of s.events) if (e.dir === "out" && now - e.ts < 48 * HOUR) did.push([e.ts - 2 * MIN, l, OPENED, ""], [e.ts, l, ...(e.ch === "call" ? ["Call through the gateway", e.text.replace(/^.*?, /, "")] : e.ch === "video" ? ["Video session through the gateway", e.text.replace(/^.*?, /, "")] : [`Sent a message on ${e.ch}`, ""])]);
       const waiting = last.dir === "in" && s.stage !== "Enrolled";
       this.change(l, { ...(s.page && { pid: uid() }), stage: s.stage, since: s.stage === "New" ? s.created : s.events[Math.ceil(s.events.length / 2)]?.ts || last.ts, due: s.due, fee: s.fee, touched: last.ts, unread: waiting ? 1 : 0, wait: waiting ? last.ts : null, wch: waiting ? last.ch : null, ask: waiting ? this.veil(last.text) : null, ...(s.lost && s.stage !== "Enrolled" && { stage: LOST, lost: s.lost, due: null, unread: 0, wait: null, ask: null }) });
       if (["Counselling", ...FEE_STAGES].includes(s.stage) && !s.lost) this.papers.sample(l, papered++, s.stage === "Enrolled", last.ts, waiting);
       if (papered === 1 && !l.erased && JSON.parse(l.consent).how) this.change(l, { consent: JSON.stringify({ ...JSON.parse(l.consent), minor: 1, parent: { rel: "mother", when: s.created + HOUR } }) }); // one sample student is under 18
     }
+    // What staff did in those conversations is in the log too, so that its questions have answers from the first minute.
+    for (const [ts, l, action, detail] of did.sort((a, b) => a[0] - b[0])) { const u = this.user(l.owner); if (u) this.log({ name: u.name, role: u.role, device: "Office PC, Chrome" }, action, "student:" + l.id, detail, "info", ts); }
+    this.log({ name: "System" }, "Office opened", "", "Sample data loaded");
     this.news = [];
   }
 
