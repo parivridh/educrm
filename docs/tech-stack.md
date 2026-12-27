@@ -24,6 +24,6 @@
 
 **Use of AI, declared:** Claude (Anthropic) wrote the code, tests, slides, video and documents, directed by the participant. Inside the app, plain rules choose the counsellor, the next step and the ready replies. AI writes only when somebody presses a button: it sums up a conversation, drafts a reply or tidies rough words, and a person checks it before it goes.
 
-**Made by others, all open source or free to use:** the Instrument Sans and Libre Caslon Display fonts, qrcode-generator, and Tabler icons in the slides and video.
+**Made by others, all open source or free to use:** the Instrument Sans and Libre Caslon Display fonts, qrcode-generator, Tabler icons in the slides and video, and the Kokoro voice (an AI model, Apache 2.0) in the video.
 
 **Data:** the demo uses sample data only, for illustrative purposes. Phone numbers start with 1, which no Indian mobile number does.

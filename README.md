@@ -156,6 +156,6 @@ All on one computer, so internet travel time comes on top.
 
 ## Use of AI
 
-Claude (Anthropic) wrote the code, tests and documents in this repository, directed by the participant.
+Claude (Anthropic) wrote the code, tests, slides, video and documents, directed by the participant. The voice in the video is AI too: Kokoro, an open-source model (Apache 2.0).
 
 Inside the app, plain rules choose the counsellor, the next step and the ready replies, so each choice can be explained. AI writes only when somebody presses a button: it sums up a conversation, drafts a reply or tidies rough words. It is given what was said, with full numbers and emails already hidden, the names we know swapped out and staff notes left out. It cannot send, open or change anything. A person reads the draft and decides.
