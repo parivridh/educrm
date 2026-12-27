@@ -29,7 +29,8 @@ export function gaze(svg) {
     svg.classList.toggle("near", near(Math.hypot(q.x - 56, q.y - 47), svg.classList.contains("near")));
     if (more) busy = requestAnimationFrame(step);
   };
-  const see = (e) => { p = { x: e.clientX, y: e.clientY }; if (!busy && svg.getBoundingClientRect().bottom > 0) busy = requestAnimationFrame(step); };
+  // The nearer a piece stands, the more it shifts with the pointer, so the picture has depth.
+  const see = (e) => { p = { x: e.clientX, y: e.clientY }; if (!calm) { svg.style.setProperty("--mx", ((e.clientX / innerWidth) * 2 - 1).toFixed(3)); svg.style.setProperty("--my", ((e.clientY / innerHeight) * 2 - 1).toFixed(3)); } if (!busy && svg.getBoundingClientRect().bottom > 0) busy = requestAnimationFrame(step); };
   addEventListener("pointermove", see, { passive: true }); addEventListener("pointerdown", see, { passive: true });
 }
 const smile = (x, y, k = 1) => `<path d="M${x - 9 * k} ${y}q${9 * k} ${8 * k} ${18 * k} 0" fill="none" stroke-width="3"/>`;
