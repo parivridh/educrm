@@ -9,6 +9,8 @@ import { yearly, fresh } from "./yearly.js";
 import { findings } from "./minds.js";
 import { lost, whatif } from "./lost.js";
 import { tiles } from "./today.js";
+import { funnelHtml, funnelLive, again } from "./funnel.js";
+import { roll } from "./lively.js";
 import * as B from "./boss.js";
 
 let part = "overview";
@@ -22,25 +24,27 @@ let F = {}; const FILTERED = ["overview", "lost", "where", "team", "custom"];
 function filters(host, S, app) {
   const bar = $(".rp-f", host); if (!bar) return; const pick = (k, name, list) => `<label><span>${name}</span><select data-f="${k}"><option value="">All</option>${list.map(([v, n]) => `<option value="${esc(v)}" ${F[k] === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
   bar.innerHTML = `<label><span>From</span><input type="date" data-f="from" value="${F.from || ""}"></label><label><span>To</span><input type="date" data-f="to" value="${F.to || ""}"></label>${pick("course", "Course", S.courses.map((c) => [c, c]))}${pick("owner", "Counsellor", S.staff.filter((x) => x.role === "counsellor").map((c) => [c.id, c.name]))}${pick("stage", "Stage", [...S.stages, S.lost].map((x) => [x, x]))}${pick("source", "Came by", [...new Set(S.leads.map((l) => l.source))].map((x) => [x, cameBy(x)]))}<button class="btn line" ${Object.values(F).some(Boolean) ? "" : "disabled"}>Reset</button>`;
-  $$("[data-f]", bar).forEach((i) => (i.onchange = () => { F[i.dataset.f] = i.value; $("button", bar).disabled = !Object.values(F).some(Boolean); app.redraw(); }));
-  $("button", bar).onclick = () => { F = {}; filters(host, S, app); app.redraw(); };
+  $$("[data-f]", bar).forEach((i) => (i.onchange = () => { F[i.dataset.f] = i.value; draws(host); $("button", bar).disabled = !Object.values(F).some(Boolean); app.redraw(); }));
+  $("button", bar).onclick = () => { F = {}; draws(host); filters(host, S, app); app.redraw(); };
 }
 export const open = (p) => (part = p);
+// The charts draw themselves when a page opens and when a filter changes, not each time a message arrives.
+let drawn; const draws = (host) => { const el = $(".rp-in", host); if (!el) return; clearTimeout(drawn); el.classList.add("draws"); drawn = setTimeout(() => el.classList.remove("draws"), 1500); };
 export function drawReports(host, S, app, first) {
   const parts = [["overview", "Overview"], ["lost", "Why they left"], ["whatif", "What if"], ["where", "Where from"], ["team", "Team"], ["custom", "Custom report"], ...(S.me.role === "manager" ? [["cost", "Cost"], ["yearly", "Yearly check"]] : [])];
   if ($("input:active", host)) return;
   if ($(".rp", host)?.dataset.part !== part) host.innerHTML = `<div class="rp" data-part="${part}"><nav class="lt" aria-label="Reports">${parts.map(([k, n]) => `<button data-part="${k}" aria-current="${k === part ? "page" : "false"}">${n}</button>`).join("")}</nav>${FILTERED.includes(part) ? `<div class="rp-f" role="group" aria-label="Filters"></div>` : ""}<div class="rp-in"></div></div>`, filters(host, S, app), (first = true);
   $$(".lt button", host).forEach((b) => (b.onclick = () => { part = b.dataset.part; if (part === "yearly") fresh(); app.redraw(); host.scrollTop = 0; }));
+  if (first) { draws(host); again(); }
   const el = $(".rp-in", host), seats = +($("#money input")?.value || Math.max(20, S.staff.filter((s) => s.role === "counsellor").length));
   if (FILTERED.includes(part)) S = { ...S, leads: narrow(S.leads, F), all: S.leads };
   ({ overview, lost, whatif, where, team, cost, custom, yearly })[part](el, S, B.stats(app.redraw), part === "cost" ? seats : app);
-  if (first) enter($$(":scope > *", el), { y: 10, step: 40 });
+  if (first) { enter($$(":scope > *", el), { y: 10, step: 40 }); roll($$(".kp b", el)); }
 }
 
 // ---------- the drawings ----------
 const nice = (v) => { const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000].find((k) => k * 4 >= v) || Math.ceil(v / 4); return [0, 1, 2, 3, 4].map((i) => i * step).filter((x, i) => i < 2 || x - step < v); };
 const grid = (ticks) => `<div class="gy" aria-hidden="true">${ticks.map((t) => `<i style="bottom:${(t / ticks.at(-1)) * 100}%"><em>${t}</em></i>`).join("")}</div>`;
-const funnel = (list) => { const ticks = nice(Math.max(1, ...list.map((x) => x[1]))), top = ticks.at(-1); return `<div class="ch fu" role="img" aria-label="${list.map(([k, v]) => `${k} ${v}`).join(", ")}"><div class="plot">${grid(ticks)}<div class="chc">${list.map(([k, v, p]) => `<div data-tip="${k}: ${v}, ${p}% of enquiries"><b>${v}</b><i style="height:${(v / top) * 100}%"></i></div>`).join("")}</div></div><div class="names">${list.map(([k, , p]) => `<span>${k}<em>${p}%</em></span>`).join("")}</div></div>`; };
 function line(list) {
   const ticks = nice(Math.max(1, ...list.map((x) => x[1]))), top = ticks.at(-1), at = list.map(([, v], i) => [((i + 0.5) / list.length) * 100, 100 - (v / top) * 100]), d = at.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`).join(""), name = (t) => t.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
   return `<div class="ch ln" role="img" aria-label="New enquiries a day: ${list.map(([t, v]) => `${name(t)} ${v}`).join(", ")}"><div class="plot">${grid(ticks)}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="${d}L${at.at(-1)[0]} 100L${at[0][0]} 100Z"/><path class="stroke" d="${d}" vector-effect="non-scaling-stroke"/></svg><div class="chc">${list.map(([t, v], i) => `<div data-tip="${name(t)}: ${v}"><u style="top:${at[i][1]}%"></u></div>`).join("")}</div></div><div class="names">${list.map(([t], i) => `<span>${i % 2 ? "" : t.getDate()}</span>`).join("")}</div></div>`;
@@ -57,13 +61,14 @@ function overview(el, S, st, app) {
   const cs = S.staff.filter((c) => c.role === "counsellor").map((c) => { const m = S.leads.filter((l) => l.owner === c.id); return [c.name, m.filter((l) => l.stage === "Enrolled").length, m.filter((l) => l.stage === "Applied").length, m.length]; }).filter((c) => c[3]).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
   const one = F.owner && st ? st.reply[F.owner] : st && middle(Object.values(st.reply)), from = Object.entries(src).sort((a, b) => b[1] - a[1]), rest = from.slice(6).reduce((k, x) => k + x[1], 0);
   el.innerHTML = `<div class="kp">${[["people", "Enquiries", n], ["chat", "In counselling", S.leads.filter((l) => l.stage === "Counselling").length], ["file", "Applied", S.leads.filter((l) => l.stage === "Applied").length], ["cap", "Enrolled", won], ["clock", "First reply", st ? B.span(one) : "…"], ["inbox", "Waiting now", wait]].map(([k, name, v]) => `<div>${icon(k)}<span>${name}</span><b>${v}</b></div>`).join("")}</div>
+    ${n ? funnelHtml(S) : ""}
     <section class="gr wide">${icon("chart")}<div><span>New enquiries, last 7 days</span><b>${w.now}</b></div><div><span>The 7 days before</span><b>${w.before}</b></div><p class="${w.change < 0 ? "down" : ""}">${w.change === null ? "Nothing to compare with yet" : `<b>${w.change > 0 ? "▲" : w.change < 0 ? "▼" : ""} ${Math.abs(w.change)}%</b> ${w.change > 0 ? "more than" : w.change < 0 ? "fewer than" : "the same as"} the week before`}</p></section>
     ${n ? "" : `<p class="fine wide">No student matches these filters.</p>`}
-    ${box("Conversion funnel", "How many students got this far", funnel(S.stages.map((s, i) => [s === "New" ? "Enquired" : s, reach[i], n ? Math.round((reach[i] / n) * 100) : 0])), "two3")}
     ${box("Top counsellors", "By students enrolled", `<table class="best"><thead><tr><th>#</th><th>Name</th><th>Enrolled</th><th>Applied</th></tr></thead><tbody>${cs.slice(0, 5).map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c[0])}</td><td><b>${c[1]}</b></td><td>${c[2]}</td></tr>`).join("")}</tbody></table>`, "one3")}
     ${box("New enquiries", "Last 14 days", line(daily.map((v, i) => [day(i), v])), "two3")}
     ${box("Where they came from", "", donut([...from.slice(0, 6), ...(rest ? [["Others", rest]] : [])], n), "one3")}
     ${st ? fixes(S, st) : ""}${seats(S)}${why.length ? box("Why students are lost", "", B.bars(why.map(([r, k]) => [r, k / why[0][1], k, "dim"]))) : ""}`;
+  funnelLive(el, S, app);
   if ($("#seats", el)) $("#seats", el).onclick = () => plan(S, app);
   const list = st ? findings(S, st) : []; $$("[data-fix]", el).forEach((b) => (b.onclick = () => app.go("students", { ids: list[b.dataset.fix].ids, name: list[b.dataset.fix].title })));
 }
