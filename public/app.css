@@ -942,3 +942,13 @@ dialog.ngbox{width:min(440px,calc(100vw - 24px))}.ng1{display:grid;gap:14px}.ng1
 .app .av:is(i){font-style:normal}.qh i.av,.qd i.av{font-style:normal}
 .qd section>div>:nth-child(6)[data-qz=due]{--z:var(--ch-c)}.qd [data-qz=due]{min-width:92px}
 @media(max-width:880px){.ib-ev .qg{display:none}}
+
+/* ---------- back and forward ---------- */
+.top-go{display:flex;flex:none;gap:2px;margin-left:-8px}.top-go+.top-fold{margin-left:0}
+.app .top-go button{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--text);transition:background .15s,opacity .15s,transform .16s var(--out)}
+.app .top-go button[hidden]{display:none}.app .top-go button:disabled{opacity:.3;cursor:default}
+.top-go .i{width:19px;height:19px;stroke-width:2;transition:transform .2s var(--out)}
+.app .top-go button:hover:not(:disabled){background:var(--hover)}.app .top-go button:active:not(:disabled){transform:scale(.92)}
+#goback:hover:not(:disabled) .i{transform:translateX(-2px)}#goon:hover .i{transform:translateX(2px)}
+.goback{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;color:var(--text);transition:background .15s,transform .16s var(--out)}.goback:hover{background:var(--hover)}.goback:active{transform:scale(.92)}.goback .i{width:20px;height:20px;stroke-width:2;transition:transform .2s var(--out)}.goback:hover .i{transform:translateX(-2px)}
+.ap-top{justify-content:flex-start;gap:8px}.ap-top .goback{margin-left:-8px}.ap-top>:last-child:not(.nav-brand){margin-left:auto}.vault .goback{position:fixed;top:14px;left:14px;z-index:3}

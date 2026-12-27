@@ -16,6 +16,7 @@ import { isLate, dueToday, nextDay } from "./insights.js";
 import { turn, glideTo } from "./lively.js";
 import * as nudges from "./nudge.js";
 import * as queueing from "./queue.js";
+import { trail } from "./trail.js";
 import { avatar, drawHome } from "./today.js";
 import { drawTable, show as tableShows } from "./table.js";
 import { drawCalendar } from "./calendar.js";
@@ -48,7 +49,7 @@ const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.sta
 
 // What every page may use.
 const app = {
-  get S() { return S; }, tab: () => tab, open: () => lead(inbox.current()), line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
+  get S() { return S; }, been: () => been(), tab: () => tab, open: () => lead(inbox.current()), line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
   go, title, sure, moveTo, tomorrow: (id) => act(() => A.api("POST", `/lead/${id}/due`, { due: nextDay(new Date().setHours(11, 0, 0, 0)) }), "Follow-up set for tomorrow, 11 am"), takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
 };
 inbox.setup(app); desk.setup(app); queueing.setup(app);
@@ -61,7 +62,7 @@ export async function start(onLeave) {
   S = null; greeted = false; tab = "";
   try { S = await A.api("GET", "/state"); }
   catch (e) { if (e.gate === "locked") return lockScreen(e.message); throw e; }
-  const at = kept(); tab = MENU[S.me.role].includes(at) ? at : MENU[S.me.role][0]; frame(); guard(); seals(); connect();
+  const at = kept(); tab = MENU[S.me.role].includes(at) ? at : MENU[S.me.role][0]; frame(); steps(); guard(); seals(); connect();
 }
 // While locked, a ticket is refused, so a line that opens again means the manager has unlocked us.
 function connect() {
@@ -140,7 +141,7 @@ function frame() {
       <nav aria-label="Pages">${MENU[S.me.role].map((k) => item(`data-tab="${k}"`, PAGES[k][1], PAGES[k][0])).join("")}</nav>
       <div class="nav-more">${S.demo && !accounts() ? `<h2>Try the demo</h2>${S.me.role === "counsellor" ? item('id="sim"', "hub", "Test channels") : ""}${item('id="five"', "check", "Five things to try")}` : ""}</div>
       <div class="nav-foot"><button class="me" id="who" title="Your settings">${avatar(S.me.name)}<span><b>${esc(S.me.name)}</b><em><i id="net" title="Live connection"></i>${ROLE[S.me.role]}</em></span></button></div></aside>${sash("nav")}
-    <div class="page"><header class="top"><button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><div><h1 id="ttl"></h1><p id="sub"></p></div><button class="top-find" id="seek" aria-label="Find a student, Ctrl K">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" || accounts() ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button></header>
+    <div class="page"><header class="top">${embedded ? "" : `<span class="top-go"><button type="button" id="goback" title="Back" aria-label="Back" disabled>${icon("left")}</button><button type="button" id="goon" title="Forward" aria-label="Forward" hidden>${icon("arrow")}</button></span>`}<button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><div><h1 id="ttl"></h1><p id="sub"></p></div><button class="top-find" id="seek" aria-label="Find a student, Ctrl K">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" || accounts() ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button></header>
       <p class="offl" id="offl" role="status" hidden>${icon("alert")}<span><b>No connection.</b> Keep typing, your words stay here. This screen reconnects by itself.</span></p>
       <section class="ndg" id="ndg" aria-live="polite" hidden></section>
       <main id="view" tabindex="0"></main></div></div>`;
@@ -160,8 +161,32 @@ function go(to, how = {}) {
   if (to === "reports" && how.part) reportOn(how.part);
   if (to === "security" && how.part) secure.open(how.part, how.lead);
   if (to === "channels") channels.open(how.part || "live");
-  tab = to; view(); try { sessionStorage.setItem(PLACE(), to); } catch {}
+  quiet++; tab = to; view(); quiet--; been(how); try { sessionStorage.setItem(PLACE(), to); } catch {}
 }
+// ---------- back and forward ----------
+let way = null, quiet = 0;
+// What is on the screen now, in the few words needed to open it again.
+function spot(how = {}) {
+  const part = ["reports", "security", "channels"].includes(tab) && $("#view .lt [data-part][aria-current=page]")?.dataset.part;
+  return { tab, ...(tab === "inbox" && { lead: inbox.current() || "" }), ...(part && { part }), ...(["students", "pipeline"].includes(tab) && Object.keys(how).length && { how }) };
+}
+function been(how) { if (!way || quiet) return; way.visit(spot(how)); arrows(); }
+function arrows() { const b = $("#goback"), f = $("#goon"); if (!b || !way) return; b.disabled = !way.back; f.hidden = !way.forward; }
+function reopen(p) {
+  quiet++; $$("dialog").forEach((d) => { d.close(); d.remove(); });
+  if (!MENU[S.me.role].includes(p.tab)) go(MENU[S.me.role][0]);
+  else if (p.tab === "inbox" && lead(p.lead)) inbox.pick(p.lead);
+  else if (p.tab === "inbox") { go("inbox"); if (!p.lead) inbox.list(); }
+  else go(p.tab, { ...p.how, ...(p.part && { part: p.part }) });
+  quiet--; arrows();
+}
+function steps() {
+  if (embedded) return;
+  way = trail(history, `${A.office}:${S.me.id}`); const p = way.begin(spot()); if (p && p.tab === tab) reopen(p); arrows();
+  $("#goback").onclick = () => history.back(); $("#goon").onclick = () => history.forward();
+  $("#view").addEventListener("click", (e) => { if (e.target.closest(".lt [data-part]")) setTimeout(been); });
+}
+addEventListener("popstate", () => { if (S && way?.place && $("#view")) reopen(way.place); });
 // After a reload everybody is back on the page they were on, in this browser tab only.
 const PLACE = () => `educrm:at:${A.office}:${S.me.id}`, kept = () => { try { return sessionStorage.getItem(PLACE()); } catch { return ""; } };
 function title(name, sub) { const t = $("#ttl"), s = $("#sub"); if (t && t.textContent !== name) t.textContent = name; if (s && s.textContent !== sub) s.textContent = s.title = sub; }

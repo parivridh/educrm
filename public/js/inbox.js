@@ -87,9 +87,11 @@ export async function pick(id, focus) {
   if (!id || !app.lead(id)) return;
   if (id !== open) { pending?.now(); only = "all"; find = ""; seeking = false; pane = "chat"; chosen = ""; }
   open = id; thread = []; seen = new Set(); channel = channelFor(lead());
-  if (app.tab() !== "inbox") app.go("inbox"); else { paint(); drawThread(); }
+  if (app.tab() !== "inbox") app.go("inbox"); else { paint(); drawThread(); app.been(); }
   if (await load(id)) { shutter($(".ib-facts .num")); if (focus) $("#text")?.focus({ preventScroll: true }); }
 }
+// The list alone, on a small screen.
+export function list() { open = null; drawThread(); paint(); }
 // Opening a student is the only request that returns their messages, and it is always logged.
 async function load(id) {
   const seq = ++loadSeq;
@@ -116,7 +118,7 @@ function drawThread() {
     <aside class="ib-info" aria-label="Student details"><button type="button" class="btn line" id="chatback">${icon("back")}Back to the chat</button><nav id="path" aria-label="Stage"></nav><div id="brief"></div><div class="ib-details" id="side"></div></aside>`;
   const show = (k) => { pane = k; el.dataset.pane = k; };
   show(pane); $("#info").onclick = () => show("details"); $("#chatback").onclick = () => show("chat");
-  $("#back").onclick = () => { open = null; drawThread(); paint(); };
+  $("#back").onclick = () => { list(); app.been(); };
   $("#call").onclick = () => ring("call"); $("#video").onclick = () => ring("video"); $("#later").onclick = () => later(lead());
   $$("[name=ch]", el).forEach((r) => (r.onchange = () => { channel = r.value; hint(); }));
   const ev = $("#events"), latest = $("#latest"), away = () => ev.scrollHeight - ev.scrollTop - ev.clientHeight;

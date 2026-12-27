@@ -15,7 +15,7 @@ const PARTS = [
 
 export function start() {
   document.title = "Privacy policy | EduCRM";
-  $("#app").innerHTML = `<main class="ap pv"><header class="ap-top"><a class="nav-brand" href="/"><img src="/icon.svg" alt="" width="28" height="28"><span>EduCRM</span></a></header>
+  $("#app").innerHTML = `<main class="ap pv"><header class="ap-top"><a class="goback" href="/" target="_top" title="Back to the home page" aria-label="Back to the home page">${icon("left")}</a><a class="nav-brand" href="/"><img src="/icon.svg" alt="" width="28" height="28"><span>EduCRM</span></a></header>
     <div class="pv-in"><nav aria-label="On this page">${PARTS.map(([id, h]) => `<a href="#${id}">${h}</a>`).join("")}</nav><article><h1>Privacy policy</h1><p class="pv-date">Last updated 27 December 2026</p>${PARTS.map(([id, h, body]) => `<section id="${id}"><h2>${h}</h2>${body}</section>`).join("")}</article></div></main>`;
   document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
