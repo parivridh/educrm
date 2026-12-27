@@ -17,7 +17,7 @@ export async function invitation() {
   history.replaceState(null, "", location.pathname);
   try { await ask("check", { pass: code }); put("educrm:pass", code); } catch (e) { toast(e.message, "bad"); }
 }
-export const typeCode = () => modal(`<h2>Enter your invitation</h2><p>Judges and partners get a code. It opens a demo office straight away.</p><form class="form"><label>Invitation code<input name="code" required autocomplete="off" spellcheck="false" placeholder="TAWG-XXXX-XXXX-XXXX-XXXX"></label><p class="err" role="alert"></p><button class="btn main wide">Continue</button></form>`, (d) => {
+export const typeCode = () => modal(`<h2>Enter your invitation</h2><p>Judges and partners get a code. It opens a demo office straight away.</p><form class="form"><label>Invitation code<input name="code" required autocomplete="off" spellcheck="false" placeholder="Type or paste your code"></label><p class="err" role="alert"></p><button class="btn main wide">Continue</button></form>`, (d) => {
   $("form", d).onsubmit = async (e) => { e.preventDefault(); const c = e.target.code.value.trim(); try { await ask("check", { pass: c }); put("educrm:pass", c); location.reload(); } catch (x) { $(".err", d).textContent = x.message; } };
 });
 

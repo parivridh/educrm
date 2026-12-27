@@ -14,7 +14,7 @@
   // Nobody opens an office on the public website without an approved application or an invitation. Only fingerprints of the
   // invitation and of the reviewer's key are kept here. Neither can be worked out from its fingerprint.
   "vars": {
-    "INVITE_HASH": "fee7dc842e9aa2453e5dcbe6e1ca2744731a54081fbcdb898ee36ce205f6e645",
+    "INVITE_HASH": "c42fb97a51e4e0998e092fc84ed952af7bd5c1841ff50b956213edab26065b88",
     "INVITE_UNTIL": "2027-02-01",
     "REVIEW_HASH": "f09648c08804d04289aa51c405103f7148d89d76fee6d8ae1e72109ac4997c18"
   },
