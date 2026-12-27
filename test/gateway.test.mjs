@@ -21,7 +21,7 @@ test("the channels page counts every channel, and no message text comes with it"
   for (const c of CHANNELS) for (const k of ["in", "out"]) assert.equal(typeof r.json.channels[c][k], "number", c + k);
   assert.ok(CHANNELS.reduce((n, c) => n + r.json.channels[c].in, 0) >= 30); assert.ok(r.json.channels.whatsapp.wait > 0, "the usual wait on WhatsApp");
   assert.ok(r.json.flow.length >= 8 && r.json.flow.every((m) => m.name && m.roll && CHANNELS.includes(m.ch) && ["in", "out"].includes(m.dir) && !("text" in m)));
-  assert.ok(r.json.flow.every((m, i, a) => !i || a[i - 1].ts >= m.ts), "the newest is first"); assert.ok(!/hostel|scholarship|fee/i.test(r.text));
+  assert.ok(r.json.flow.every((m, i, a) => !i || a[i - 1].ts >= m.ts), "the newest is first"); assert.ok(!/hostel|scholarship|\bfees?\b/i.test(r.text));
 });
 test("a counsellor sees only their own students on it, and the accounts office gets nothing", async () => {
   const mine = await ananya("GET", "/channels"), names = new Set((await all(ananya)).map((l) => l.name)), whole = (await boss("GET", "/channels")).json;

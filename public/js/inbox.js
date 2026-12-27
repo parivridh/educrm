@@ -105,7 +105,7 @@ function drawThread() {
   if (!l) { el.innerHTML = `<div class="ib-empty">${LETTER}<b>Pick a student on the left</b><p>You will see every call, message and visit here.</p></div>`; return; }
   // The conversation in the middle, the person on the right, the way every shared inbox lays it out.
   el.innerHTML = `<div class="ib-talk"><header class="ib-head"><button class="ib-back" id="back" aria-label="Back to the list">${icon("back")}</button>${avatar(l.name)}<div><h2 id="nm">${esc(l.name)}</h2><p class="ib-facts"><span>${esc(l.roll)}</span><span class="num">${icon("lock")}<span>${hidden(l)}</span></span></p></div>
-      <div class="ib-acts"><button class="btn line" id="call">${icon("call")}<span>Call</span></button><button class="btn line icon1" id="video" title="Video call" aria-label="Video call">${icon("video")}</button><button class="btn line icon1" id="later" title="Follow up later" aria-label="Follow up later">${icon("clock")}</button><button type="button" class="btn line icon1" id="info" title="Student details" aria-label="Student details">${icon("people")}</button><button type="button" class="btn line icon1" id="untall" title="Show the top again (Esc)" aria-label="Show the top again">${icon("down1")}</button></div></header>
+      <div class="ib-acts"><button class="btn line" id="call" aria-label="Call">${icon("call")}<span>Call</span></button><button class="btn line icon1" id="video" title="Video call" aria-label="Video call">${icon("video")}</button><button class="btn line icon1" id="later" title="Follow up later" aria-label="Follow up later">${icon("clock")}</button><button type="button" class="btn line icon1" id="info" title="Student details" aria-label="Student details">${icon("people")}</button><button type="button" class="btn line icon1" id="untall" title="Show the top again (Esc)" aria-label="Show the top again">${icon("down1")}</button></div></header>
     <div class="ib-kinds" id="kinds" role="toolbar" aria-label="Show in the chat"></div><div id="notices"></div>
     <div class="ib-chat"><div class="ib-log"><div class="events" id="events" role="region" aria-label="Conversation" tabindex="0"></div><button type="button" id="latest" class="btn line" hidden>Jump to newest</button><p id="typing" aria-live="polite"></p></div>
       <form class="ib-send" id="composer"><div id="suggest"></div>
@@ -159,7 +159,7 @@ function composer(l) {
   if (box.value) requestAnimationFrame(() => { box.style.height = Math.min(box.scrollHeight, 168) + "px"; }); // a reply that was put there for them shows whole
   $("#composer").onsubmit = (e) => {
     e.preventDefault(); if (box.classList.contains("thinking")) return;
-    const tpl = $("#composer").classList.contains("fixed") ? chosen : "", text = tpl ? template(tpl, l, app.S.me.name) : box.value.trim(), via = channel; if (!text || busy || pending) return;
+    const tpl = $("#composer").classList.contains("fixed") ? chosen : "", text = tpl ? template(tpl, l, app.S.me.name) : box.value.trim(), via = channel; if (!text) return box.focus(); if (busy || pending) return;
     if (!app.embedded && ["whatsapp", "sms"].includes(via) && lateHour()) return app.sure("It is late", `It is ${clock(Date.now())}. ${esc(first(l))}’s phone will buzz now. Send it anyway?`, "Send anyway", async () => deliver(l, via, text, tpl));
     if (app.embedded || via === "note" || via === "chat") return deliver(l, via, text, tpl);
     if (!tpl) { box.value = ""; pen.quiet(); pen.face(); drafts.delete(l.id); } $("#cerr").textContent = "";

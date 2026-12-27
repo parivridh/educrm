@@ -81,7 +81,7 @@ export function draw(app) {
   }
   const fresh = shown !== n.ts, done = n.ids.length - l.length; shown = n.ts; thanked = 0; el.hidden = false; el.className = `ndg${n.ok ? " calm" : ""}`;
   el.innerHTML = `<i class="ndg-bell">${icon("bell")}</i><p><b>${by} nudged you.</b> ${l.length === 1 ? `${esc(l[0].name)} has waited ${esc(waited(l[0].wait).toLowerCase())}` : `${many(l.length)} are waiting, the longest for ${esc(waited(l[0].wait).toLowerCase())}`}.${n.note ? ` <q>${esc(n.note)}</q>` : ""}</p>
-    <span class="ndg-who">${l.slice(0, 4).map((x) => `<button type="button" data-id="${x.id}" title="${esc(x.name)}, waiting ${esc(waited(x.wait).toLowerCase())}" aria-label="Open ${esc(x.name)}">${avatar(x.name)}</button>`).join("")}${l.length > 4 ? `<em>+${l.length - 4}</em>` : ""}</span>${done ? `<span class="ndg-n">${ring(done, n.ids.length)}${done} of ${n.ids.length}</span>` : ""}
+    <span class="ndg-who">${l.slice(0, 4).map((x) => `<button type="button" data-id="${x.id}" title="${esc(x.name)}, waiting ${esc(waited(x.wait).toLowerCase())}" >${avatar(x.name)}<i class="sr">Open ${esc(x.name)}</i></button>`).join("")}${l.length > 4 ? `<em>+${l.length - 4}</em>` : ""}</span>${done ? `<span class="ndg-n">${ring(done, n.ids.length)}${done} of ${n.ids.length}</span>` : ""}
     ${n.ok ? "" : `<button type="button" class="btn line" data-ok>On it</button>`}<button type="button" class="btn main" data-now>${l.length === 1 ? `Answer ${esc(first(l[0].name))}` : `Answer all ${l.length}`}</button>`;
   const ok = () => n.ok || A.api("POST", "/nudge/ok").catch(() => {});
   $$("[data-id]", el).forEach((b) => (b.onclick = () => { ok(); app.pick(b.dataset.id, true); }));
