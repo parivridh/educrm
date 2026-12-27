@@ -52,3 +52,13 @@ test("whoever filled in the form came from somewhere a college can name, and the
     assert.equal(e.st ?? null, e.dir !== "out" ? null : e.ch === "whatsapp" ? (heard ? 3 : 2) : e.ch === "sms" ? 2 : null, `${l.name} ${e.ch}`);
   }
 });
+test("a caller who is waiting was missed, because a call that was picked up leaves nobody waiting", () => {
+  let missed = 0;
+  for (const now of times) for (const l of makeLeads(now)) for (const [i, e] of l.events.entries()) if (e.ch === "call" && e.dir === "in") {
+    const last = i === l.events.length - 1; assert.equal(e.text === "Missed call", last, `${l.name}: ${e.text}`); missed += last;
+  }
+  assert.ok(missed);
+});
+test("every channel has been used by somebody, so none of them looks empty", () => {
+  for (const now of times) { const used = new Set(makeLeads(now).flatMap((l) => l.events.map((e) => e.ch))); for (const ch of ["whatsapp", "call", "sms", "email", "chat", "video", "walkin", "form"]) assert.ok(used.has(ch), ch); }
+});

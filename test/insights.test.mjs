@@ -57,6 +57,7 @@ test("a message to many says who gets it, who is left out and why, and what it c
   const mail = reach(list, "email", "Hello"); assert.equal(mail.go.length, 2); assert.deepEqual(mail.skipped, [["no email yet", 1], ["asked for no contact", 1]]); assert.equal(mail.cost, 0);
 });
 test("the ready message offered first fits where the student is", () => {
+  assert.equal(suited(lead({ stage: "New", wait: now, wch: "call" })).id, "missed", "somebody who rang asked nothing yet");
   assert.equal(suited(lead({ stage: "Applied" })).id, "documents"); assert.equal(suited(lead({ wait: now })).id, "answer"); assert.equal(suited(lead({ stage: "New" })).id, "answer", "nobody has answered them yet"); assert.equal(suited(lead({ stage: "Counselling" })).id, "hello");
 });
 test("reports count students by the poster, fair or link they came from, and how many joined", () => {

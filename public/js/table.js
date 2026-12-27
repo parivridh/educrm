@@ -2,7 +2,7 @@
 import { $, esc, icon, CH, ago, day, clock, until, cameBy, toast, modal } from "./ui.js";
 import * as A from "./api.js";
 import { score, isLate, waitLevel, dueToday, noNext, followUps, SAVED, fill, reach } from "./insights.js";
-import { TEMPLATES, PRICE, template, suited } from "./templates.js";
+import { TEMPLATES, PRICE, template, suited, offered } from "./templates.js";
 import { avatar, waited } from "./today.js";
 
 const keep = (k, d) => { try { return JSON.parse(localStorage.getItem("tb-" + k)) ?? d; } catch { return d; } };
@@ -153,7 +153,7 @@ async function bulk(kind, v, label, again) {
 function compose(again) {
   const list = S.leads.filter((l) => picked.has(l.id)), someone = list.find((l) => !l.stop);
   if (!someone) return toast("Everyone ticked has asked not to be contacted.", "bad");
-  let ch = "whatsapp", tpl = suited(someone).id, text = SAVED[0][1];
+  let ch = "whatsapp", tpl = suited({ ...someone, wch: "" }).id, text = SAVED[0][1];
   modal(`<h2>Message ${list.length} student${list.length === 1 ? "" : "s"}</h2><form class="form many"><div class="opts" role="group" aria-label="Send by">${["whatsapp", "sms", "email"].map((c) => `<button type="button" data-ch="${c}">${icon(c)}${CH[c]}</button>`).join("")}</div>
     <div class="body"></div><dl></dl><button class="btn main wide"></button></form>`, (dlg, close) => {
     const form = $("form", dlg), rupees = (n) => (n ? "₹" + n.toFixed(2) : "Free"), kind = () => TEMPLATES.find((t) => t.id === tpl).kind;
@@ -166,7 +166,7 @@ function compose(again) {
     };
     const draw = () => {
       for (const b of dlg.querySelectorAll("[data-ch]")) b.setAttribute("aria-pressed", b.dataset.ch === ch);
-      $(".body", form).innerHTML = ch === "whatsapp" ? `<p class="fine">WhatsApp lets a college send only these to many people at once.</p><div class="opts" role="group" aria-label="Ready message">${TEMPLATES.map((t) => `<button type="button" data-tpl="${t.id}" aria-pressed="${t.id === tpl}">${esc(t.name)}</button>`).join("")}</div><p class="eg"></p>`
+      $(".body", form).innerHTML = ch === "whatsapp" ? `<p class="fine">WhatsApp lets a college send only these to many people at once.</p><div class="opts" role="group" aria-label="Ready message">${offered({}).map((t) => `<button type="button" data-tpl="${t.id}" aria-pressed="${t.id === tpl}">${esc(t.name)}</button>`).join("")}</div><p class="eg"></p>`
         : `<label>Start from<select name="t">${SAVED.map(([k, v], i) => `<option value="${i}" ${v === text ? "selected" : ""}>${esc(k[0].toUpperCase() + k.slice(1))}</option>`).join("")}</select></label><label>Message<textarea name="m" rows="4" required maxlength="900">${esc(text)}</textarea></label><p class="eg"></p>`;
       for (const b of form.querySelectorAll("[data-tpl]")) b.onclick = () => { tpl = b.dataset.tpl; draw(); $(`[data-tpl="${tpl}"]`, form).focus(); };
       if (form.t) form.t.onchange = () => { text = form.m.value = SAVED[form.t.value][1]; count(); }; if (form.m) form.m.oninput = () => { text = form.m.value; count(); };

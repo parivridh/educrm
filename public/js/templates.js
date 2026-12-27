@@ -1,6 +1,7 @@
 // Ready messages for WhatsApp, used by the server and by the screens. When a student has not written for 24 hours, WhatsApp lets a
 // business send only a wording it has approved before. The server fills in the name, so nothing else can be slipped into one.
 export const TEMPLATES = [
+  { id: "missed", name: "Sorry we missed you", kind: "utility", text: "Hello {name}, this is {who} from the admissions office. Sorry we missed your call. When is a good time to call you back? You can also ask your question here." },
   { id: "answer", name: "Your answer is ready", kind: "utility", text: "Hello {name}, this is {who} from the admissions office. We have the answer to your question about {course}. Reply here and I will send it to you." },
   { id: "documents", name: "Documents needed", kind: "utility", text: "Hello {name}, your {course} application is waiting for your mark sheets and ID proof. Send them safely from your phone on your private page: {link} {who}, Admissions" },
   { id: "visit", name: "Visit reminder", kind: "utility", text: "Hello {name}, this is a reminder of your campus visit. Reply YES to confirm, or tell us a better day. {who}, Admissions" },
@@ -9,8 +10,11 @@ export const TEMPLATES = [
 // Rupees for one delivered message, before tax: WhatsApp's rates for India since 1 October 2026.
 export const PRICE = { utility: 0.115, marketing: 0.8631 };
 
+// Only somebody whose call was missed gets the sorry.
+const rang = (l) => !!l.wait && l.wch === "call";
+export const offered = (l) => TEMPLATES.filter((t) => t.id !== "missed" || rang(l));
 // The one to offer first: papers for someone who has applied, an answer for someone who asked, otherwise a friendly word.
-export const suited = (l) => TEMPLATES.find((t) => t.id === (l.stage === "Applied" ? "documents" : l.wait || l.stage === "New" ? "answer" : "hello"));
+export const suited = (l) => TEMPLATES.find((t) => t.id === (rang(l) ? "missed" : l.stage === "Applied" ? "documents" : l.wait || l.stage === "New" ? "answer" : "hello"));
 
 const words = (l, who, link = "(their private link)") => ({ link, name: l.name.split(" ")[0], course: !l.course || l.course === "Not decided" ? "your course" : l.course, who });
 const BLANK = /\{(\w+)\}/g;

@@ -7,7 +7,7 @@ import { gist } from "./brief.js";
 import * as A from "./api.js";
 import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, SAVED, fill, readyFor, nextUp, twinOf, pair, young, answers, hello } from "./insights.js";
 import { papersBox, bindPapers, view, kindOf } from "./paperdesk.js";
-import { TEMPLATES, PRICE, PLACES, template, suited } from "./templates.js";
+import { PRICE, PLACES, template, suited, offered } from "./templates.js";
 import { times, pickTime, picking } from "./when.js";
 import { minds, parents } from "./minds.js";
 import { outcome, visit, undoable, tally } from "./counsel.js";
@@ -241,10 +241,10 @@ function hint() {
 const rupees = (n) => "₹" + n.toFixed(2);
 function readyOnes(l, on, win) {
   const el = $("#ready"), form = $("#composer"), is = on && !l.stop; form.classList.toggle("fixed", is); el.hidden = !is; if (!is) return;
-  const t = TEMPLATES.find((x) => x.id === chosen) || suited(l), free = ["chat", "email", "sms"].filter((ch) => can(l, ch)).slice(0, 2); chosen = t.id;
+  const list = offered(l), t = list.find((x) => x.id === chosen) || suited(l), free = ["chat", "email", "sms"].filter((ch) => can(l, ch)).slice(0, 2); chosen = t.id;
   const k = [l.id, t.id, !!win, free].join(); if (el.dataset.k === k) return; el.dataset.k = k;
   el.innerHTML = `<p>${icon("clock")}<span>${win ? `${esc(first(l))} last wrote on WhatsApp over 24 hours ago` : `${esc(first(l))} has not written on WhatsApp yet`}, so it takes only these ready messages.${free.length ? " Write freely by " : ""}${free.map((ch) => `<button type="button" data-by="${ch}">${ch === "sms" ? "SMS" : CH[ch].toLowerCase()}</button>`).join(" or ")}</span></p>
-    <div class="opts" role="group" aria-label="Ready messages">${TEMPLATES.map((x) => `<button type="button" aria-pressed="${x === t}" data-tpl="${x.id}">${esc(x.name)}</button>`).join("")}</div>
+    <div class="opts" role="group" aria-label="Ready messages">${list.map((x) => `<button type="button" aria-pressed="${x === t}" data-tpl="${x.id}">${esc(x.name)}</button>`).join("")}</div>
     <blockquote>${esc(template(t.id, l, app.S.me.name))}</blockquote><footer><span>${rupees(PRICE[t.kind])} for this message, before tax</span><button class="btn main">${icon("send")}Send</button></footer>`;
   $$("[data-tpl]", el).forEach((b) => (b.onclick = () => { chosen = b.dataset.tpl; readyOnes(l, on, win); $(`[data-tpl="${chosen}"]`, el).focus(); }));
   $$("[data-by]", el).forEach((b) => (b.onclick = () => { $(`[name=ch][value="${b.dataset.by}"]`, form).click(); $("#text").focus(); }));
@@ -284,7 +284,7 @@ function drawEvents() {
     if (day(e.ts) !== d) html += `<h3>${(d = day(e.ts))}</h3>`;
     const by = esc(e.dir === "in" ? e.who.split(" ")[0] : e.who), sim = e.sim ? ", simulated" : "", foot = `${CH[e.ch]} · ${by} · ${clock(e.ts)}${e.sim ? " · simulated" : ""}`, pin = e.ch === "note" ? `<button type="button" data-pin="${l.pin === e.id ? 0 : e.id}">${l.pin === e.id ? "Unpin" : "Pin to top"}</button>` : "";
     html += e.dir === "sys" && e.ch === "system" ? `<p class="ib-sys">${esc(e.text)} · ${by} · ${clock(e.ts)}</p>`
-      : CALLS.includes(e.ch) ? `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-fact" title="${foot}">${icon(e.ch)}<p>${esc(e.text)}</p><footer>${e.ch === "file" ? "sent by " : ""}${by}, ${clock(e.ts)}${sim}</footer>${e.ch === "file" ? `<button type="button" class="link" data-look="${kindOf(e.text)}">View</button>` : ""}</article>`
+      : CALLS.includes(e.ch) ? `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-fact${e.ch === "call" && /^Missed/.test(e.text) ? " missed" : ""}" title="${foot}">${icon(e.ch)}<p>${esc(e.text)}</p><footer>${e.ch === "file" ? "sent by " : ""}${by}, ${clock(e.ts)}${sim}</footer>${e.ch === "file" ? `<button type="button" class="link" data-look="${kindOf(e.text)}">View</button>` : ""}</article>`
       : `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-ev ${e.ch === "note" ? "note" : e.dir} ${last ? "last" : ""}">${last ? avatar(e.dir === "in" ? l.name : e.who) : ""}<div class="bub"><p>${esc(e.text)}</p><footer title="${foot}">${e.ch === "note" ? `Note by ${by}` : CH[e.ch]}, ${clock(e.ts)}${sim}${tick(e)}${pin}</footer></div>${e === asks ? `<b class="late1">${/now/i.test(waited(l.wait)) ? "Waiting for a reply" : `No reply for ${waited(l.wait).toLowerCase()}`}</b>` : ""}</article>`;
   }
   el.innerHTML = html || `<p class="none">${find ? "Nobody wrote that here." : "Nothing of this kind yet."}</p>`;
