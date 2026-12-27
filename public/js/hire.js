@@ -1,7 +1,6 @@
-// The front page cost section, driven by scrolling: each slide hires more counsellors. The slider moves by itself, the office fills
-// with people, the other bills climb and ours stays at nothing. With animations off it is the plain slider.
+// The front page cost section. Move the slider to hire counsellors: the office fills with people, the other bills climb and ours
+// stays at nothing. It moves once by itself when it comes into view. With animations off it is the plain slider.
 import { $, $$, calm } from "./ui.js";
-import { deck } from "./glide.js";
 import { money, rupees, RIVALS } from "./boss.js";
 const MAX = 300, NOTE = "A year at each product’s published monthly price for each user, checked 26 December 2026. EduCRM runs on the host’s free plan up to about 300 counsellors, then about $5 a month for the whole office.";
 const INK = ["#54509f", "#1f7a74", "#b0612f", "#9c3b68", "#4a6fb5", "#3f7d55"];
@@ -18,14 +17,13 @@ export function hire(host) {
     <p class="hr-note">${NOTE}</p></div>`;
   const slide = $(".hr-slide", host), canvas = $("canvas", host), g = canvas.getContext("2d"), crowd = $(".hr-crowd", host);
   const count = $(".hr-count b", host), word = $(".hr-count span", host), bills = $$(".hr-bills li", host), save = $(".hr-stamp b", host);
-  const START = 0.04, END = 0.8; // the stretch of the scroll over which people are hired
-  let W = 0, H = 0, cols = 1, cell = 1, shown = -1, show = { redraw: () => {} };
+  let W = 0, H = 0, cols = 1, cell = 1, shown = -1, now = 1, touched = false;
   function size() {
     const d = Math.min(devicePixelRatio || 1, 2); W = crowd.clientWidth; H = crowd.clientHeight;
     canvas.width = W * d; canvas.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
     // The widest grid of people, each a little taller than wide, that still fits.
     for (cols = 10; cols < 120; cols++) { cell = W / cols; if (Math.ceil(MAX / cols) * cell * 1.3 <= H) break; }
-    shown = -1; show.redraw();
+    shown = -1; draw(now);
   }
   function people(f) {
     g.clearRect(0, 0, W, H);
@@ -39,8 +37,8 @@ export function hire(host) {
       g.beginPath(); g.ellipse(x, y + s * 0.42, s * 0.36, s * 0.46, 0, Math.PI, 0); g.fill();
     }
   }
-  function draw(p) {
-    const f = 1 + cl((p - START) / (END - START)) * (MAX - 1), n = Math.round(f);
+  function draw(f) {
+    now = f; const n = Math.round(f);
     people(f + (f >= MAX ? 6 : 0.999));
     if (n === shown) return; shown = n;
     slide.value = n; slide.style.setProperty("--at", ((n - 1) / (MAX - 1)) * 100 + "%");
@@ -50,9 +48,13 @@ export function hire(host) {
     save.textContent = rupees(n * RIVALS[1][1] * 12);
     host.classList.toggle("hot", heat > 0.12 && n < MAX); host.classList.toggle("full", n === MAX);
   }
-  const when = (n) => START + ((n - 1) / (MAX - 1)) * (END - START);
-  show = deck(host, $(".hr-pin", host), draw, [1, 10, 50, 150, MAX].map(when));
-  slide.oninput = () => show.set(when(+slide.value));
+  slide.oninput = () => { touched = true; draw(+slide.value); };
+  // Forty counsellors walk in as you arrive, so it is clear that the slider moves.
+  const eye = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return; eye.disconnect(); const from = performance.now();
+    (function step(t) { if (touched || !host.isConnected) return; const k = cl((t - from) / 2200); draw(1 + (1 - (1 - k) ** 3) * 39); if (k < 1) requestAnimationFrame(step); })(from);
+  }, { threshold: 0.45 });
+  eye.observe(host);
   new ResizeObserver(size).observe(crowd);
-  new MutationObserver(() => (shown = -1, show.redraw())).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  new MutationObserver(() => (shown = -1, draw(now))).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 }

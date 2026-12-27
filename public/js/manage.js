@@ -16,7 +16,7 @@ function sample() {
 export function bringIn(S, trouble) {
   modal(`<div id="im"><h2>Bring in your old list</h2><p>Lists can come in. They can never go out.</p>
     <label class="drop" id="drop"><input type="file" id="file" accept=".xlsx,.csv,.txt" hidden><b>Drop an Excel or CSV file here</b><span>or choose one. It needs a name and a phone column.</span></label>
-    <p class="center"><button class="link" id="try" type="button">Try it with 40 made-up students</button></p><p class="err" id="ie" role="alert"></p></div>`, (d, close) => {
+    <p class="center"><button class="link" id="try" type="button">Try it with 40 sample students</button></p><p class="err" id="ie" role="alert"></p></div>`, (d, close) => {
     const fail = (e) => ($("#ie", d).textContent = e.message), drop = $("#drop", d);
     const take = async (f) => { if (f) try { ready(await read(f)); } catch (e) { fail(e); } };
     $("#file", d).onchange = (e) => take(e.target.files[0]); $("#try", d).onclick = () => ready(sample());
