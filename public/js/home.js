@@ -30,12 +30,14 @@ export function start() {
     <div class="mi-first"><header class="home-top"><a class="nav-brand" href="/"><img src="/icon.svg" alt="" width="28" height="28"><span>EduCRM</span></a><nav class="jumps" aria-label="On this page">${jumps()}</nav></header>
     <div class="mi-bar" inert><img src="/icon.svg" alt="" width="24" height="24"><i></i><nav class="jumps" aria-label="On this page">${jumps()}</nav><button type="button" class="btn main" data-again hidden></button></div>
     <section class="mi-top mi-thief">
-      <h1><b>What a thief sees</b><em><span class="by-mouse">Move over it</span><span class="by-touch">Touch it</span> to look with staff eyes</em></h1>
-      <p>EduCRM is the admissions CRM where staff call, message and enrol every student, and never see a phone number.</p>
-      <div class="home-main"><div class="row" id="ways"></div><p class="fine" id="note"></p></div>
+      <div class="mi-hello"><h1><b>Reach every student.</b> <em>Never see a number.</em></h1>
+        <p>EduCRM is the admissions CRM that brings calls, WhatsApp, email and walk-ins to one screen, and keeps the student list locked inside the office.</p>
+        <div class="home-main"><div class="row" id="ways"></div><p class="fine" id="note"></p></div>
+        <p class="mi-tip"><i aria-hidden="true"></i><span>The dots are all a thief gets. <span class="by-mouse">Move your mouse</span><span class="by-touch">Touch them</span> to see what staff see.</span></p></div>
+      ${laptop(true)}
       <div class="mi-eyes"><div class="ht" id="ht"><span class="sr">The counsellor’s screen printed as dots. The real screen shows only under the pointer.</span></div>${caution()}</div>
     </section></div>
-    <section class="mi-dots mi-see"><h2 class="rise"><b>Reach every student</b><em>WhatsApp, calls, email and walk-ins in one app</em></h2><button type="button" class="mi-pill" id="learn">${icon("video")}Watch the half-minute film</button></section>
+    <section class="mi-dots mi-see"><h2 class="rise"><b>See it for yourself</b><em>every screen your office will use</em></h2><button type="button" class="mi-pill" id="learn">${icon("video")}Watch the half-minute film</button></section>
     ${screens()}
     <p class="mi-for rise">Built for the people in an admission office:<br><span>counsellors,</span> <span>team leads</span> and <span>managers.</span></p>
     <section class="mi-meet rise"><h2><b>Meet your</b><em>most watchful &amp; loyal</em><b>${lock("mid")}gatekeeper</b></h2><p>Eight ways in, one timeline</p><ul class="mi-ways">${ways(WAYS)}</ul></section>
