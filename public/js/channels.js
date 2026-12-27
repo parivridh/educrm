@@ -160,10 +160,14 @@ function website(el, S, first) {
 function rules(el) {
   const time = (k) => $(`[data-after=${k}]`, el);
   const save = async () => {
-    const want = Object.fromEntries(RULES.map(([k]) => [k, { on: $(`[data-rule=${k}]`, el).checked, ...(time(k) && { after: +time(k).value }) }])), r = await app.act(() => A.api("POST", "/rules", want), "Saved");
-    if (r) data.rules = r.rules;
+    const want = Object.fromEntries(RULES.map(([k]) => [k, { on: $(`[data-rule=${k}]`, el).checked, ...(time(k) && { after: +time(k).value }) }])), before = data.rules; data.rules = { ...before, ...want }; const r = await app.act(() => A.api("POST", "/rules", want), "Saved"); if (!r) data.rules = before;
+    if (r) data.rules = r.rules; else app.redraw();
   };
-  $$("[data-rule],[data-after]", el).forEach((x) => (x.onchange = save));
+  const wake = (k) => { const w = $(`[data-wf=${k}]`, el); w.classList.remove("woke"); void w.offsetWidth; w.classList.add("woke"); };
+  $$("[data-rule],[data-after]", el).forEach((x) => (x.onchange = () => {
+    const k = x.dataset.rule || x.dataset.after; if (x.dataset.rule) { $(`[data-wf=${k}]`, el).classList.toggle("on", x.checked); if (x.checked) { wake(k); sound("tick"); } } else $(`[data-wf=${k}] li:nth-child(2) em`, el).textContent = x.selectedOptions[0].textContent.replace("after ", "");
+    save();
+  }));
   // The demo does not wait for the clock: the same rule works on one sample student right away.
   $$("[data-tryrule]", el).forEach((b) => (b.onclick = async () => {
     const k = b.dataset.tryrule; b.disabled = true; const r = await app.act(() => A.api("POST", "/rules/try", { rule: k })); b.disabled = false; if (!r) return;
@@ -171,7 +175,7 @@ function rules(el) {
     const said = k === "first" ? `<b>${esc(r.name)}</b> moved from ${esc(r.from)} to ${esc(r.to)}.` : `<b>${esc(r.name)}</b> got ${k === "visit" ? "a visit reminder" : "a friendly word"} by ${CH[r.by]}${S0().real[r.by] ? "" : ", simulated"}.`;
     tried = { k, id: r.id, html: `<p class="ru-did" role="status">${icon("check")}<span>${said}</span><button type="button" class="btn line">Open the conversation</button></p>` }; app.redraw();
   }));
-  if (tried) { $(`[data-rule=${tried.k}]`, el).closest(".rule").insertAdjacentHTML("afterend", tried.html); $(".ru-did button", el).onclick = () => app.pick(tried.id); }
+  if (tried) { $(`[data-rule=${tried.k}]`, el).closest(".rule").insertAdjacentHTML("afterend", tried.html); wake(tried.k); $(".ru-did button", el).onclick = () => app.pick(tried.id); }
 }
 // Replies the team has worded once. Counsellors open them in the inbox and can still change every word.
 function saved(el, S) {
@@ -185,6 +189,8 @@ function saved(el, S) {
   $("[data-new]", host).onclick = () => edit(-1); $$("[data-reply]", host).forEach((b) => (b.onclick = () => edit(+b.dataset.reply)));
 }
 const S0 = () => app.S;
+// What a rule does, as three stops. While it is on, a light runs from the first to the last.
+const STOPS = { first: [["form", "New enquiry"], ["clock", ""], ["people", "Next counsellor"]], chase: [["chat", "Goes quiet"], ["clock", ""], ["send", "One message"]], visit: [["walkin", "Visit booked"], ["moon", "6 pm the day before"], ["send", "A reminder"]] };
 const RULES = [
   ["first", "Pass on a student nobody answers", "A new enquiry goes to another counsellor who is at their desk.", [15, 30, 60, 120], (n) => (n < 60 ? `after ${n} minutes` : `after ${n / 60} hour${n > 60 ? "s" : ""}`)],
   ["chase", "Write to a student who went quiet", "Once, by day only. By email when they gave one, which is free. Otherwise by WhatsApp, ₹0.86.", [2, 3, 5, 7], (n) => `after ${n} days`],
@@ -192,7 +198,7 @@ const RULES = [
 ];
 function messages(el, S, first) {
   const on = data?.auto, R = data?.rules || {}, did = data?.did || {}, count = { first: did.moved, chase: did.asked, visit: did.visited };
-  const row = ([k, title, text, list, say]) => `<div class="rule"><span><b>${title}</b><em>${text}${count[k] ? ` <i>Done ${count[k] === 1 ? "once" : `${count[k]} times`}.</i>` : ""}</em></span>${S.demo ? `<button type="button" class="btn line" data-tryrule="${k}">Try it</button>` : ""}
+  const row = ([k, title, text, list, say]) => `<div class="rule wf ${R[k]?.on ? "on" : ""}" data-wf="${k}"><ol class="wf1" aria-hidden="true">${STOPS[k].map(([i, t], n) => `<li>${icon(i)}<em>${t || say(R[k]?.after || list[1]).replace("after ", "")}</em></li>`).join("")}</ol><span><b>${title}</b><em>${text}${count[k] ? ` <i>Done ${count[k] === 1 ? "once" : `${count[k]} times`}.</i>` : ""}</em></span>${S.demo ? `<button type="button" class="btn line" data-tryrule="${k}">Try it</button>` : ""}
     ${list ? `<select data-after="${k}" aria-label="When: ${title}">${list.map((n) => `<option value="${n}" ${n === R[k]?.after ? "selected" : ""}>${say(n)}</option>`).join("")}</select>` : ""}<input type="checkbox" class="switch" data-rule="${k}" aria-label="${title}" ${R[k]?.on ? "checked" : ""} ${data ? "" : "disabled"}></div>`;
   el.innerHTML = `<section class="bx wide" id="ru"><header><h2>Rules</h2><span>Whatever they do is on the student’s timeline and in the activity log</span></header>${RULES.map(row).join("")}</section>
     <section class="bx"><header><h2>When nobody is at the desk</h2><label class="cn-on"><input type="checkbox" class="switch" id="auto" ${on ? "checked" : ""} ${data ? "" : "disabled"}><span>${on ? "On" : "Off"}</span></label></header>

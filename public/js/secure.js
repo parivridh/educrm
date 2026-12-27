@@ -1,4 +1,5 @@
 // The manager's security page: how the office is doing in one sentence, then people, devices, rules and the activity log on pages of their own.
+import { stamp } from "./lively.js";
 import { $, $$, esc, icon, modal, toast, ago, clock, clockS, day, calm } from "./ui.js";
 import { enter, countTo } from "./anim.js";
 import { sound } from "./sound.js";
@@ -17,7 +18,7 @@ let S, app, part = "overview", fine = 0, proof = null, whole1 = null, top = 0, w
 // The log shows the newest entries by itself. Older ones come a page at a time, for one person or one student if the manager asks.
 const blank = (x) => ({ bad: false, who: "", lead: "", ...x, older: [], next: undefined, show: 60 });
 let seek = blank();
-export const start = () => { part = "overview"; seek = blank(); proof = whole1 = null; words = kind = ""; };
+export const start = () => { part = "overview"; told = 0; seek = blank(); proof = whole1 = null; words = kind = ""; };
 export const paging = () => seek.older.length > 0;
 export const rewind = () => { if (paging()) seek = blank(seek); };
 export const open = (to, lead) => { part = to; if (lead) seek = blank({ lead }); };
@@ -47,6 +48,12 @@ export function drawSecurity(host, state, tools, first) {
 }
 
 // ---------- overview: what matters most comes first ----------
+// The dial: the office network in the middle, and round it one lit part for every protection that is on.
+let told = 0;
+function dial(list, points) {
+  const step = (Math.PI * 2) / list.length, at = (a, r) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
+  return `<div class="cr1-dial"><div class="cr1-ring"><svg viewBox="-130 -130 260 260" aria-hidden="true"><circle class="t" r="124"/>${list.map(([ok], i) => { const a = -Math.PI / 2 + i * step + 0.035, b = a + step - 0.07; return `<path data-seg="${i}" class="${ok ? "ok" : "no"}" style="animation-delay:${i * 45}ms" d="M${at(a, 109)}A109 109 0 0 1 ${at(b, 109)}"/>`; }).join("")}</svg>${radar(S)}</div><p><b>${points}</b><span class="cr1-of">${list.filter((x) => x[0]).length} of ${list.length} protections on</span></p></div>`;
+}
 function overview(box) {
   const paused = S.staff.filter((s) => s.paused), locked = S.staff.filter((s) => s.locked && !s.paused), waiting = S.devices.filter((d) => d.status === "pending");
   const many = S.alerts.find((a) => a.action === SNOOP && a.seq > fine && Date.now() - a.ts < 30 * 60e3 && !S.staff.find((s) => s.name === a.who)?.locked), who = many && S.staff.find((s) => s.name === many.who);
@@ -58,9 +65,13 @@ function overview(box) {
     : who ? ["warn", `${who.name} is opening many students`, `${many.detail}. It may be nothing, so nobody was locked out. Ask, or lock the screen while you find out.`, `<button class="btn red" id="halt">Lock ${esc(who.name.split(" ")[0])}’s screen</button><button class="btn line" id="fine">It is fine</button>`]
     : ["good", "Nothing has left the office", "Numbers and emails are hidden from everyone, including you.", ""];
   const { list, points } = safety();
-  box.innerHTML = `<section class="sc-now ${tone}" id="hero"><div><h2>${icon(tone === "good" ? "shield" : "lock")}${esc(title)}</h2><p>${esc(text)}</p><div class="row">${buttons}<button class="btn ${buttons ? "line" : "main"}" id="drill">Attack this office</button>${paused.length ? "" : `<button class="btn line" id="all">Lock every screen</button>`}</div></div>
-      <dl class="nums"><div><dd id="nb">${S.blocked}</dd><dt>attempts blocked</dt></div><div><dd id="na">${S.auditTotal}</dd><dt>actions logged</dt></div></dl>${radar(S)}</section>
-    <section class="sc-check"><header><h2>Safety check</h2><span>${list.filter((x) => x[0]).length} of ${list.length} protections are on</span><b class="${points >= 85 ? "good" : "warn"}">${points}</b></header><ul>${list.map(([ok, t, fix], i) => `<li class="${ok ? "ok" : "no"}">${icon(ok ? "check" : "close")}<span>${esc(t)}</span>${!ok && fix ? `<button class="btn line mini" data-fix="${i}">${fix[0]}</button>` : ""}</li>`).join("")}</ul></section>`;
+  box.innerHTML = `<section class="sc-now cr1 ${tone}" id="hero">${dial(list, points)}<div class="cr1-say"><h2>${icon(tone === "good" ? "shield" : "lock")}${esc(title)}</h2><p>${esc(text)}</p><div class="row">${buttons}<button class="btn ${buttons ? "line" : "main"}" id="drill">Attack this office</button>${paused.length ? "" : `<button class="btn line" id="all">Lock every screen</button>`}</div>
+        <dl class="nums"><div><dd id="nb">${S.blocked}</dd><dt>attempts blocked</dt></div><div><dd id="na">${S.auditTotal}</dd><dt>actions logged</dt></div></dl></div>
+      <aside class="cr1-feed"><header><h3>Happening now</h3><button type="button" id="alllog">Open the log</button></header><ol>${S.audit.slice(0, 6).map((a) => `<li class="${a.level}${a.seq > told && told ? " just" : ""}"><time>${clock(a.ts)}</time><span title="${esc(a.action)}">${esc(a.action)}</span><em>${esc(S.staff.some((x) => x.name === a.who) ? a.who.split(" ")[0] : a.who === "System" ? "System" : "Device")}</em></li>`).join("")}</ol></aside></section>
+    <section class="sc-check"><header><h2>Safety check</h2><span>${list.filter((x) => x[0]).length} of ${list.length} protections are on</span><b class="${points >= 85 ? "good" : "warn"}">${points}</b></header><ul>${list.map((x, i) => [...x, i]).sort((a, b) => a[0] - b[0]).map((x) => [x[0], x[1], x.length > 3 ? x[2] : null, x.at(-1)]).map(([ok, t, fix, i]) => `<li class="${ok ? "ok" : "no"}" data-seg="${i}">${icon(ok ? "check" : "close")}<span>${esc(t)}</span>${!ok && fix ? `<button class="btn line mini" data-fix="${i}">${fix[0]}</button>` : ""}</li>`).join("")}</ul></section>`;
+  told = S.auditTotal; on("alllog", () => { part = "log"; app.redraw(); });
+  // A protection and its part of the ring belong together: point at one and the other lights up.
+  $("#hero").parentElement.onpointerover = (e) => { const k = e.target.closest?.("[data-seg]")?.dataset.seg; $$("[data-seg]", box).forEach((x) => x.classList.toggle("lit", x.dataset.seg === k)); const say = $(".cr1-of", box); if (say) say.textContent = k ? list[k][1] : `${list.filter((x) => x[0]).length} of ${list.length} protections on`; };
   countTo($("#nb"), "blocked", S.blocked); countTo($("#na"), "audit", S.auditTotal);
   $$("[data-fix]", box).forEach((b) => (b.onclick = () => list[b.dataset.fix][2][1]())); on("rep", () => report(S, app));
   // The whole log is checked by itself, once each time a manager signs in.
@@ -147,5 +158,5 @@ function log(box, first) {
   const q = $("#lq2"); q.oninput = () => { words = q.value; typing = true; log(box); typing = false; const n = $("#lq2"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
   if (!first) enter($$("tbody tr", box).filter((r) => r.dataset.seq > top).slice(0, 6), { y: -12 });
   top = S.auditTotal;
-  $("#ver").onclick = async () => { const r = await app.act(() => A.api("POST", "/verify", { seen: recall() })); if (!r) return; if (!calm) { $("#log").classList.add("scan"); await new Promise((ok) => setTimeout(ok, 1100)); $("#log")?.classList.remove("scan"); } proof = { ...r, ts: Date.now() }; app.redraw(); };
+  $("#ver").onclick = async () => { const r = await app.act(() => A.api("POST", "/verify", { seen: recall() })); if (!r) return; if (!calm) { $("#log").classList.add("scan"); await new Promise((ok) => setTimeout(ok, 1100)); $("#log")?.classList.remove("scan"); } proof = { ...r, ts: Date.now() }; app.redraw(); if (r.ok) stamp($(".page"), "Verified").then(() => setTimeout(() => $(".page>.stamp1")?.remove(), 700)); };
 }

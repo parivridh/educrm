@@ -57,7 +57,7 @@ export function carry(root, { card, place, drop }) {
     };
     const end = (u) => {
       removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end); removeEventListener("keydown", esc1, true); if (!ghost) return;
-      addEventListener("click", (k) => { k.stopPropagation(); k.preventDefault(); }, { capture: true, once: true }); setTimeout(() => dispatchEvent(new Event("carried")), 0);
+      addEventListener("click", (k) => { k.stopPropagation(); k.preventDefault(); }, { capture: true, once: true });
       cancelAnimationFrame(frame); over?.classList.remove("over"); delete document.documentElement.dataset.carrying;
       const g = ghost, home = !over || u.type !== "pointerup" || over.contains(c); ghost = null;
       const leave = () => { g.remove(); c.classList.remove("away"); };
@@ -114,6 +114,9 @@ export function stamp(on, words) {
   on.animate([{ transform: "none" }, { transform: "translateY(3px) rotate(.3deg)", offset: 0.55 }, { transform: "none" }], { duration: 420, delay: 130 });
   return new Promise((ok) => setTimeout(ok, 850));
 }
+// Small drawings for a page with nothing on it: everything done, and a letter waiting for a reader.
+export const DONE = `<svg class="dr1" viewBox="0 0 96 96" aria-hidden="true"><g class="rays">${Array.from({ length: 12 }, (_, i) => `<path d="M48 9v7" transform="rotate(${i * 30} 48 48)" style="animation-delay:${0.45 + i * 0.03}s"/>`).join("")}</g><circle cx="48" cy="48" r="25" pathLength="1"/><path class="tick" d="M37 49l8 8 15-17" pathLength="1"/></svg>`;
+export const LETTER = `<svg class="dr1 let" viewBox="0 0 96 96" aria-hidden="true"><g class="sheet"><rect x="29" y="26" width="38" height="34" rx="4"/><path d="M36 35h24M36 42h17"/></g><path class="body" d="M20 46l28 18 28-18v26a5 5 0 0 1-5 5H25a5 5 0 0 1-5-5z"/></svg>`;
 // Numbers roll up to what they are the first time a page is opened. "48 min" keeps its words.
 export function roll(els) {
   if (still()) return; els.forEach((el) => { const text = el.textContent, m = text.match(/^(\D{0,2})(\d{1,6})(\D.*)?$/s); if (!m || !+m[2]) return; const to = +m[2], t0 = performance.now(); (function f(t) { const p = clamp((t - t0) / 750, 0, 1); if (!el.isConnected) return; el.textContent = p < 1 ? (m[1] || "") + Math.round(to * (1 - (1 - p) ** 4)) + (m[3] || "") : text; if (p < 1) requestAnimationFrame(f); })(t0); setTimeout(() => (el.textContent = text), 900); });

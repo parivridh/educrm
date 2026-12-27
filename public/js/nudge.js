@@ -22,12 +22,12 @@ export function bell(S, who) {
   if (n && l.length && age < 6 * HOUR) { const done = n.ids.length - l.length; return `<button type="button" class="ng on" data-nudge="${who.id}" title="Nudged ${esc(waited(n.ts).toLowerCase())}. ${age < AGAIN ? "" : "Press to nudge again"}">${ring(done, n.ids.length)}${done ? `${done} of ${n.ids.length} answered` : n.ok ? "On it" : "Nudged"}</button>`; }
   if (n && !l.length && age < FRESH) return `<span class="ng ok">${icon("check")}All answered</span>`;
   if (!w.length || Date.now() - w[0].wait < HOUR || who.locked) return "";
-  return `<button type="button" class="ng${Date.now() - w[0].wait > LONG ? " hot" : ""}" data-nudge="${who.id}" title="Remind ${esc(first(who.name))} about ${many(w.length)}">${icon("bell")}Nudge</button>`;
+  return `<button type="button" class="ng${Date.now() - w[0].wait > LONG ? " hot" : ""}" data-nudge="${who.id}" title="Remind ${esc(first(who.name))} about ${many(w.length)}">${icon("bell")}Nudge ${esc(first(who.name))}</button>`;
 }
-// The bell beside one student: one press, like a like.
+// The bell in the row of one student. It rings for the counsellor who owes them an answer, so it carries the counsellor's name.
 export function bellOne(S, l) {
-  const n = of(S, l.owner), asked = n?.ids.includes(l.id) && l.wait <= n.ts;
-  return l.wait ? `<button type="button" class="ng one ${asked ? "on" : Date.now() - l.wait > LONG ? "hot" : ""}" data-nudge1="${l.id}" ${asked ? "disabled" : ""} aria-label="${asked ? "Nudged" : "Nudge the counsellor"} about ${esc(l.name)}" title="${asked ? `Nudged ${esc(waited(n.ts).toLowerCase())}` : "Nudge the counsellor"}">${icon("bell")}</button>` : "";
+  const n = of(S, l.owner), asked = n?.ids.includes(l.id) && l.wait <= n.ts, who = S.staff.find((s) => s.id === l.owner); if (!who) return "";
+  return l.wait ? `<button type="button" class="ng ${asked ? "on" : Date.now() - l.wait > LONG ? "hot" : ""}" data-nudge1="${l.id}" ${asked ? "disabled" : ""} title="${asked ? `Nudged ${esc(waited(n.ts).toLowerCase())}` : `Remind ${esc(first(who.name))} to answer ${esc(first(l.name))}`}">${icon(asked ? "check" : "bell")}${asked ? `${esc(first(who.name))} nudged` : `Nudge ${esc(first(who.name))}`}<i class="sr"> about ${esc(l.name)}</i></button>` : "";
 }
 export function wireBells(root, app) {
   $$("[data-nudge]", root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); choose(app, waiting(app.S, b.dataset.nudge).map((l) => l.id), b); }));
@@ -36,21 +36,21 @@ export function wireBells(root, app) {
 
 function swing(el) { const i = el && $(".i", el); if (i && !still()) i.animate([0, 22, -18, 13, -9, 5, 0].map((d) => ({ transform: `rotate(${d}deg)` })), { duration: 620, easing: "ease-out" }); }
 export async function send(app, ids, note, from) {
-  const face = from?.closest("tr,li") && $(".av", from.closest("tr,li")), r = await app.act(() => A.api("POST", "/nudge", { ids, note })); if (!r) return false;
+  const face = from && ($(".hm-team [data-who='" + app.lead(ids[0])?.owner + "'] .av") || $(".ng1-who .av")), r = await app.act(() => A.api("POST", "/nudge", { ids, note })); if (!r) return false;
   sound("tick"); if (face && from.isConnected) spark(from, face, "#ff9f5a");
   const names = r.sent.map((x) => first(app.staffName(x.to))), n = r.sent.reduce((s, x) => s + x.n, 0), away = r.sent.every((x) => !app.S.staff.find((s) => s.id === x.to)?.online);
-  toast(`${names.length > 2 ? `${names.length} counsellors` : names.join(" and ")} nudged about ${many(n)}${away ? `. They are away, so it waits on their screen` : ""}`, "good"); return true;
+  toast(`${names.length > 2 ? `${names.length} counsellors` : names.join(" and ")} nudged to answer ${many(n)}${away ? `. They are away, so it waits on their screen` : ""}`, "good"); return true;
 }
 
 // Which students, and a word with it if you like. Everyone is ticked already, so two presses are enough.
 export function choose(app, ids, from) {
   const S = app.S, list = ids.map(app.lead).filter((l) => l?.wait).sort((a, b) => a.wait - b.wait); if (!list.length) return toast("Nobody is waiting any more.");
   const own = [...new Set(list.map((l) => l.owner))], one = own.length === 1 && S.staff.find((s) => s.id === own[0]), picked = new Set(list.map((l) => l.id));
-  modal(`<div class="ng1"><header><i class="ng1-bell">${icon("bell")}</i><div><h2>Nudge ${one ? esc(first(one.name)) : `${own.length} counsellors`}</h2><p>${one ? (one.online ? `${esc(first(one.name))} is online and sees it at once.` : `${esc(first(one.name))} is away. It is the first thing on their screen when they are back.`) : "Each one sees only their own students."}</p></div></header>
-      <ul>${list.map((l) => `<li><label><input type="checkbox" value="${l.id}" checked>${avatar(l.name)}<span><b>${esc(l.name)}</b><em>${one ? esc(l.course) : esc(app.staffName(l.owner))}</em></span><i class="tag ${Date.now() - l.wait > LONG ? "red" : "amber"}">${esc(waited(l.wait))}</i></label></li>`).join("")}</ul>
+  modal(`<div class="ng1"><header>${one ? `<span class="ng1-who">${avatar(one.name)}<i class="ng1-bell">${icon("bell")}</i></span>` : `<i class="ng1-bell">${icon("bell")}</i>`}<div><h2>Nudge ${one ? esc(first(one.name)) : `${own.length} counsellors`}</h2><p>${one ? (one.online ? `${esc(first(one.name))} is online and sees it at once.` : `${esc(first(one.name))} is away. It is the first thing on their screen when they are back.`) : "Each one sees only their own students."}</p></div></header>
+      <h3>${one ? `Students ${esc(first(one.name))} has to answer` : "Students they have to answer"}</h3><ul>${list.map((l) => `<li><label><input type="checkbox" value="${l.id}" checked>${avatar(l.name)}<span><b>${esc(l.name)}</b><em>${one ? esc(l.course) : esc(app.staffName(l.owner))}</em></span><i class="tag ${Date.now() - l.wait > LONG ? "red" : "amber"}">${esc(waited(l.wait))}</i></label></li>`).join("")}</ul>
       <div class="ng1-say">${["Please answer these first", "Call them if you can", "Need a hand?"].map((t) => `<button type="button" data-word="${t}" aria-pressed="false">${t}</button>`).join("")}</div>
       <button class="btn main" data-send>${icon("bell")}<span></span></button></div>`, (d, close) => {
-    d.classList.add("ngbox"); const b = $("[data-send]", d), say = () => { $("span", b).textContent = picked.size ? `Nudge about ${many(picked.size)}` : "Choose a student"; b.disabled = !picked.size; }; let note = ""; say();
+    d.classList.add("ngbox"); const b = $("[data-send]", d), say = () => { $("span", b).textContent = picked.size ? `Nudge ${one ? first(one.name) : "the counsellors"} to answer ${picked.size === 1 ? "this student" : `these ${picked.size}`}` : "Tick a student first"; b.disabled = !picked.size; }; let note = ""; say();
     $$("input", d).forEach((i) => (i.onchange = () => { i.checked ? picked.add(i.value) : picked.delete(i.value); say(); }));
     $$("[data-word]", d).forEach((x) => (x.onclick = () => { note = note === x.dataset.word ? "" : x.dataset.word; $$("[data-word]", d).forEach((y) => y.setAttribute("aria-pressed", y.dataset.word === note)); }));
     b.onclick = async () => { b.disabled = true; swing($(".ng1-bell", d)); if (await send(app, [...picked], note)) { setTimeout(close, calm ? 0 : 420); from?.focus?.(); } else say(); };

@@ -71,7 +71,7 @@ export function drawTable(host, state, tools) {
       <select data-bulk="stage" aria-label="Move to a stage">${opts(S.stages.map((s) => [s, s]), "", "Move to…")}</select>
       <select data-bulk="due" aria-label="Set a follow-up">${opts(followUps().map(([k, t]) => [String(t), k]), "", "Follow up…")}</select>
       ${boss ? `<select data-bulk="owner" aria-label="Give to">${opts(S.staff.filter((s) => s.role === "counsellor").map((s) => [s.id, `${s.name} (${held(S, s.id)})`]), "", "Give to…")}</select>` : ""}
-      ${boss && S.leads.some((l) => picked.has(l.id) && l.wait) ? `<button class="btn line" data-do="nudge">${icon("bell")}Nudge</button>` : ""}
+      ${boss && S.leads.some((l) => picked.has(l.id) && l.wait) ? `<button class="btn line" data-do="nudge">${icon("bell")}Nudge their counsellors</button>` : ""}
       <button class="btn line" data-do="none">Untick all</button></div>`
     : `<div class="tools1">${f.ids ? `<button class="btn line only1" data-do="clear" title="Show everyone again"><span>${esc(f.name)}</span>${icon("close")}</button>` : ""}<label class="field1">${icon("search")}<input type="search" data-k="q" placeholder="Filter by name, roll number, course or city" value="${esc(f.q)}" aria-label="Filter students"></label>
       <select data-k="stage" aria-label="Stage">${opts(S.stages.concat(S.lost).map((s) => [s, s]), f.stage, "Any stage")}</select>

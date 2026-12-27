@@ -1,4 +1,5 @@
 // The counsellor's side of student documents: ask for them, look at them, say whether they are right. There is no way to save one.
+import { stamp } from "./lively.js";
 import { $, $$, esc, icon, modal, toast, day, CH } from "./ui.js";
 import { PAPERS, REASONS, ASKED, SENT, RIGHT, AGAIN, papersOf, toCheck } from "./papers.js";
 import * as A from "./api.js";
@@ -51,6 +52,7 @@ export async function view(l, kind, app) {
     <div class="opts why2" hidden role="group" aria-label="What is wrong with it?">${REASONS.map((w) => `<button type="button" data-why="${esc(w)}">${esc(w)}</button>`).join("")}</div></div>`, (d, close) => {
     const c = $("canvas", d), say = async (data, done) => {
       if (!(await app.act(() => A.api("POST", `/lead/${l.id}/paper`, { kind, ...data }), done))) return;
+      if (data.ok) { $$("button", d).forEach((b) => (b.disabled = true)); await stamp($(".sheet1", d), "Verified"); }
       close(); if (!data.ok && !now().chat) return askFor(now(), app); // they have no page open with us, so the request has to be sent
       const next = papersOf(now()).find((p) => p.s === SENT && p.kind !== kind); if (next) view(now(), next.kind, app); // straight on to the next one
     };
