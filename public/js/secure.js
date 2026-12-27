@@ -13,7 +13,7 @@ import { RIGHTS, ROLES } from "./rights.js";
 import { GROUPS, ALL } from "./protect.js";
 
 export const SNOOP = "Opened many students, helped few";
-const ROLE = { counsellor: "Counsellor", lead: "Team lead", finance: "Accounts", manager: "Manager" }, PARTS = [["overview", "Overview"], ["all", "Protections"], ["people", "People"], ["devices", "Devices"], ["rules", "Rules"], ["log", "Activity log"]];
+const ROLE = { counsellor: "Counsellor", lead: "Team lead", manager: "Manager" }, PARTS = [["overview", "Overview"], ["all", "Protections"], ["changes", "Changes"], ["people", "People"], ["devices", "Devices"], ["rules", "Rules"], ["log", "Activity log"]];
 let S, app, part = "overview", fine = 0, tried = {}, trying = false, proof = null, whole1 = null, top = 0, words = "", kind = ""; // the last alert waved through, the last check of the log, and what the log is narrowed to
 
 // The log shows the newest entries by itself. Older ones come a page at a time, for one person or one student if the manager asks.
@@ -40,11 +40,11 @@ const on = (id, fn) => { const b = $("#" + id); if (b) b.onclick = fn; };
 export function drawSecurity(host, state, tools, first) {
   S = state; app = tools;
   if (part === "log" && seek.lead && found().length < 8 && !whole() && !seek.older.length) further({ lead: seek.lead });
-  const count = { people: S.staff.filter((s) => s.locked).length, devices: S.devices.filter((d) => d.status === "pending").length };
+  const count = { changes: S.edits, people: S.staff.filter((s) => s.locked).length, devices: S.devices.filter((d) => d.status === "pending").length };
   if ($(".sc", host)?.dataset.part !== part) host.innerHTML = `<div class="sc" data-part="${part}"><nav class="lt" aria-label="Security">${PARTS.map(([k, n]) => `<button data-part="${k}" aria-current="${k === part ? "page" : "false"}">${n}<em></em></button>`).join("")}</nav><div class="sc-in"></div></div>`, (first = true);
   $$(".lt button", host).forEach((b) => { b.onclick = () => { part = b.dataset.part; app.redraw(); host.scrollTop = 0; }; $("em", b).textContent = count[b.dataset.part] || ""; });
   const box = $(".sc-in", host);
-  ({ overview, all: protections, people, devices, rules, log })[part](box, first);
+  ({ overview, all: protections, changes, people, devices, rules, log })[part](box, first);
   if (first) enter($$(":scope > *", box), { y: 10, step: 40 });
 }
 
@@ -110,6 +110,15 @@ function protections(box) {
     }
     trying = false; app.redraw(); if (Object.values(tried).every(Boolean)) sound("tick");
   });
+}
+
+// ---------- names and courses that somebody changed ----------
+let edited = null, editsAt = -1;
+function changes(box) {
+  if (editsAt !== S.edits) { editsAt = S.edits; A.api("GET", "/changes").then((r) => { edited = r.rows; app.redraw(); }, app.trouble); }
+  box.innerHTML = `<section class="bx"><header><h2>Changed names and courses</h2><span>The last seven days</span></header><p>When a counsellor or a team lead changes who a student is or what they apply for, it waits here until you have looked at it.</p><ul class="rw">${(edited || []).map((r) => `<li><span class="pd warn"></span><div><b>${esc(r.roll)}</b><p>${r.field}: <s>${esc(r.was)}</s> to <strong>${esc(r.now)}</strong>. ${esc(r.who)}, ${ago(r.ts)}</p></div><button class="btn line" data-undo="${r.id}">Undo</button><button class="btn main" data-fine="${r.id}">It is right</button></li>`).join("") || `<li class="none">${edited ? "Nothing to check." : "Loading…"}</li>`}</ul></section>`;
+  const settle = (id, undo) => app.act(() => A.api("POST", "/changes", { id, undo }), undo ? "Put back as it was" : "Approved").then((r) => { if (r) { edited = edited.filter((x) => String(x.id) !== id); app.redraw(); } });
+  $$("[data-undo]", box).forEach((b) => (b.onclick = () => settle(b.dataset.undo, true))); $$("[data-fine]", box).forEach((b) => (b.onclick = () => settle(b.dataset.fine, false)));
 }
 
 // ---------- people and devices ----------

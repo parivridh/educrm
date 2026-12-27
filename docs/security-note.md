@@ -10,7 +10,7 @@
 | Only the office network | The server checks the network address on every request. Only IT can change the list of networks. |
 | Contacts masked | Fully: not one digit or letter of a number or email is sent to a staff screen. Staff know a student by name and roll number. Calls and messages go through the gateway. |
 | Bulk export blocked | There is no export. Trying it, printing or saving the page locks the person out, empties the screen and alerts the manager. Signing in again does not help. |
-| Roles | A counsellor sees their own students. The accounts office sees only students who have applied, and only what a fee needs. Anything else is refused by the server and logged. |
+| Roles | A counsellor sees their own students. A team lead shares out work but cannot add staff or record a fee. Anything else is refused by the server and logged. |
 | Every view logged | Messages can only be read by opening a student, and opening writes the log. Each entry is sealed (SHA-256) with the one before it, so a check names the entry that was changed or deleted. |
 
 ## Controls like the big CRMs sell as extras

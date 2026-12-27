@@ -71,12 +71,11 @@ test("access given until a date ends by itself after that day", async () => {
   assert.equal((await login(o.id, o.dev, "ananya")).status, 200, "and the manager can give it back");
 });
 test("\"that was not me\" locks the account at once and tells the manager", async () => {
-  const o = await setup(), boss = await o.who("vikram"), thief = await o.who("ananya"), ananya = await o.who("ananya"), meera = await o.who("meera");
+  const o = await setup(), boss = await o.who("vikram"), thief = await o.who("ananya"), ananya = await o.who("ananya");
   assert.equal((await ananya("POST", "/notme", {})).status, 200);
   assert.ok([401, 423].includes((await thief("GET", "/state")).status), "the other login is dead too");
   const s = (await boss("GET", "/state")).json; assert.match(s.staff.find((x) => x.name.startsWith("Ananya")).lock_reason, /not them/);
   assert.equal(s.alerts[0].action, "Reported a sign-in that was not theirs"); assert.equal(s.alerts[0].level, "high");
-  assert.equal((await meera("POST", "/notme", {})).status, 200, "the accounts office can say so as well");
 });
 test("one press signs everybody else out, and the manager notes that the list of people was checked", async () => {
   const o = await setup(), boss = await o.who("vikram"), ananya = await o.who("ananya"), farah = await o.who("farah");

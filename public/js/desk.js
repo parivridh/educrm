@@ -14,6 +14,7 @@ import { sign, unsign, remember, forged } from "./watch.js";
 import { help, palette } from "./counsel.js";
 import { isLate, dueToday, nextDay } from "./insights.js";
 import { turn, glideTo } from "./lively.js";
+import * as tools from "./tools.js";
 import * as nudges from "./nudge.js";
 import * as queueing from "./queue.js";
 import { trail } from "./trail.js";
@@ -35,29 +36,30 @@ import * as secure from "./secure.js";
 import * as B from "./boss.js";
 sashes();
 
-const ROLE = { counsellor: "Counsellor", lead: "Team lead", finance: "Accounts", manager: "Manager" };
+const ROLE = { counsellor: "Counsellor", lead: "Team lead", manager: "Manager" };
 // Name, picture, and one plain sentence under the title of the page.
 const PAGES = {
   home: ["Home", "home", ""], inbox: ["Inbox", "inbox", "Everyone you talk to, the longest wait first."], students: ["Students", "people", "Every student in one list. Press a name to open it."],
   calendar: ["Calendar", "calendar", "The follow-ups you promised, day by day."], pipeline: ["Pipeline", "pipeline", "How close each student is to joining. Drag a card to move it."],
   channels: ["Channels", "hub", "Every call, message and visit, through one gateway into one timeline."],
   fees: ["Fees", "file", "Students who have applied or joined, and whether their fee has come in."],
+  tools: ["Tools", "check", "Your to-do list, who to call, notices, targets and fee plans."],
   reports: ["Reports", "chart", "How admissions are going."], security: ["Security", "shield", "Who can get in, and everything anyone has done."],
 };
-const MENU = { counsellor: ["home", "inbox", "students", "calendar", "pipeline"], lead: ["home", "inbox", "students", "calendar", "pipeline", "channels", "reports"], finance: ["fees"], manager: ["home", "inbox", "students", "calendar", "pipeline", "channels", "reports", "security"] };
+const MENU = { counsellor: ["home", "inbox", "students", "calendar", "pipeline", "tools"], lead: ["home", "inbox", "students", "calendar", "pipeline", "tools", "channels", "reports"], manager: ["home", "inbox", "students", "calendar", "pipeline", "tools", "fees", "channels", "reports", "security"] };
 let S, tab, line, leave, controller, rawLeave, greeted, drawing;
-const accounts = () => S.me.role === "finance", manager = () => S.me.role === "manager", embedded = window.top !== window; // the guided tour shows this page in a frame
+const manager = () => S.me.role === "manager", embedded = window.top !== window; // the guided tour shows this page in a frame
 const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.staff.find((s) => s.id === id)?.name || "Nobody";
 
 // What every page may use.
 const app = {
   get S() { return S; }, been: () => { been(); beside(); }, tab: () => tab, open: () => lead(inbox.current()), line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
-  go, title, sure, moveTo, tomorrow: (id) => act(() => A.api("POST", `/lead/${id}/due`, { due: nextDay(new Date().setHours(11, 0, 0, 0)) }), "Follow-up set for tomorrow, 11 am"), takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus, order) => inbox.pick(id, focus, order), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
+  go, title, sure, moveTo, tomorrow: (id) => act(() => A.api("POST", `/lead/${id}/due`, { due: nextDay(new Date().setHours(11, 0, 0, 0)) }), "Follow-up set for tomorrow, 11 am"), takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.freeFor), via: inbox.freeFor, sent: (id) => inbox.answered(id), pick: (id, focus, order) => inbox.pick(id, focus, order), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
 };
 inbox.setup(app); desk.setup(app); queueing.setup(app);
 
 export async function start(onLeave) {
-  B.forget(); secure.start(); freshReports(); channels.forget(); inbox.forget(); nudges.forget(); pipelineOf({});
+  B.forget(); secure.start(); tools.forget(); freshReports(); channels.forget(); inbox.forget(); nudges.forget(); pipelineOf({});
   $("#app").innerHTML = `<div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div>`;
   rawLeave = onLeave;
   leave = () => { inbox.forget(); line?.stop(); line = null; controller?.abort(); unsign(); dropCall(); alarmOff(); onLeave(); };
@@ -103,6 +105,8 @@ const merge = (l) => { const i = S.leads.findIndex((x) => x.id === l.id); if (i 
 const ON = {
   state(m) { const was = lead(inbox.current())?.touched; S = m.s; secure.rewind(); seals(); soon(); inbox.heard(m, greeted ? NaN : was); greeted = true; },
   lead(m) { const old = lead(m.lead.id); merge(m.lead); channels.heard(m); soon(); inbox.heard(m, old); },
+  edits(m) { S.edits = m.n; if (m.by) toast(`${m.by.split(" ")[0]} changed a student’s ${m.what}`, "look", ["Check it", () => go("security", { part: "changes" })]); soon(); },
+  notice(m) { sound("arrive"); toast(`${m.by.split(" ")[0]}: ${m.text}`, "look", ["Open the board", () => go("tools", { part: "board" })]); tools.stale(); },
   nudge(m) { nudges.heard(app, m.n); },
   seats(m) { S.seats = m.seats; S.left = m.left; soon(); },
   replies(m) { S.saved = m.saved; soon(); },
@@ -141,9 +145,9 @@ function frame() {
   const item = (id, pic, text, tip = text) => `<button class="nav-item" ${id} title="${tip}">${icon(pic)}<span>${text}</span><em></em></button>`;
   $("#app").innerHTML = `<div class="app"><aside class="nav" aria-label="Menu"><a class="nav-brand" href="/" target="_top" title="Back to the home page"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></a>
       <nav aria-label="Pages">${side(S.me.role, MENU[S.me.role], (k) => item(`data-tab="${k}"`, PAGES[k][1], PAGES[k][0]))}</nav>
-      <div class="nav-more">${S.demo && !accounts() ? `<h2>Try the demo</h2>${S.me.role === "counsellor" ? item('id="sim"', "hub", "Test", "Test channels") : ""}${item('id="five"', "play", "Guide", "Five things to try")}` : ""}</div>
+      <div class="nav-more">${S.demo ? `<h2>Try the demo</h2>${S.me.role === "counsellor" ? item('id="sim"', "hub", "Test", "Test channels") : ""}${item('id="five"', "play", "Guide", "Five things to try")}` : ""}</div>
       <div class="nav-foot"><button class="me" id="who" title="Your settings">${avatar(S.me.name)}<span><b>${esc(S.me.name)}</b><em><i id="net" title="Live connection"></i>${ROLE[S.me.role]}</em></span></button></div></aside>${sash("nav")}
-    <div class="page"><header class="top">${embedded ? "" : `<span class="top-go"><button type="button" id="goback" title="Back" aria-label="Back" disabled>${icon("left")}</button><button type="button" id="goon" title="Forward" aria-label="Forward" hidden>${icon("arrow")}</button></span>`}<button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><button type="button" class="ws" id="ws" title="Your settings"><img src="/icon.svg" alt="" width="20" height="20"><b>Admissions</b>${icon("down1")}</button><div class="top-t"><h1 id="ttl"></h1><p id="sub"></p></div><div class="al1" id="al1" hidden></div><button class="top-find" id="seek" aria-label="Find a student, Ctrl K">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" || accounts() ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button><button type="button" class="top-me" id="who2" title="${esc(S.me.name)}, ${ROLE[S.me.role]}. Your settings">${avatar(S.me.name)}<span class="sr">Your settings</span></button></header>
+    <div class="page"><header class="top">${embedded ? "" : `<span class="top-go"><button type="button" id="goback" title="Back" aria-label="Back" disabled>${icon("left")}</button><button type="button" id="goon" title="Forward" aria-label="Forward" hidden>${icon("arrow")}</button></span>`}<button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><button type="button" class="wkb" id="ws" title="Your settings"><img src="/icon.svg" alt="" width="20" height="20"><b>Admissions</b>${icon("down1")}</button><div class="top-t"><h1 id="ttl"></h1><p id="sub"></p></div><div class="al1" id="al1" hidden></div><button class="top-find" id="seek" aria-label="Find a student, Ctrl K">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button><button type="button" class="top-me" id="who2" title="${esc(S.me.name)}, ${ROLE[S.me.role]}. Your settings">${avatar(S.me.name)}<span class="sr">Your settings</span></button></header>
       <p class="offl" id="offl" role="status" hidden>${icon("alert")}<span><b>No connection.</b> Keep typing, your words stay here. This screen reconnects by itself.</span></p>
       <section class="ndg" id="ndg" aria-live="polite" hidden></section>
       <main id="view" tabindex="0"></main></div></div>`;
@@ -159,10 +163,12 @@ function frame() {
 // Opens a page. The second part says what to show on it, such as { view: "Overdue" } or { part: "log" }.
 function go(to, how = {}) {
   if (to === "students") tableShows(how);
-  if (to === "pipeline") pipelineOf(how);
+  if (to === "pipeline") pipelineOf(how.part ? { pick: how.part } : how);
   if (to === "reports" && how.part) reportOn(how.part);
   if (to === "security" && how.part) secure.open(how.part, how.lead);
   if (to === "channels") channels.open(how.part || "live");
+  if (to === "tools") tools.open(how.part);
+  if (to === "inbox" && how.part) inbox.shelve(how.part);
   quiet++; tab = to; view(); quiet--; been(how); try { sessionStorage.setItem(PLACE(), to); } catch {}
 }
 // ---------- back and forward ----------
@@ -199,7 +205,7 @@ function view() {
   v.className = "pg-" + tab; v.onclick = null; v.innerHTML = ""; v.scrollTop = 0;
   if (tab !== "home") title(PAGES[tab][0], PAGES[tab][2]);
   // One filled button to a page: on Home and in the Inbox that is Reply or Send.
-  const add = $("#walk"), old = $("#imp"); add.hidden = accounts() || ["reports", "security"].includes(tab); add.classList.toggle("line", ["home", "inbox", "channels"].includes(tab)); add.classList.toggle("main", !add.classList.contains("line")); if (old) old.hidden = tab !== "students";
+  const add = $("#walk"), old = $("#imp"); add.hidden = ["fees", "reports", "security", "tools"].includes(tab); add.classList.toggle("line", ["home", "inbox", "channels"].includes(tab)); add.classList.toggle("main", !add.classList.contains("line")); if (old) old.hidden = tab !== "students";
   paint(true); scene(app, tab);
   if (old1) { const way = Math.sign(all.findIndex((b) => b.dataset.tab === tab) - all.indexOf(old1)); if (way) turn(v, way); glideTo($(".nav nav"), old1); }
 }
@@ -207,14 +213,14 @@ const beside = () => S && drawSide(app, tab, tab === "inbox" ? inbox.current() :
 function paint(first = false) {
   const v = $("#view"); if (!S || !v) return;
   counts(); nudges.draw(app);
-  ({ fees: () => drawFees(v, S, app), channels: () => channels.drawChannels(v, S, app, first), home: () => drawHome(v, S, app, first), inbox: () => inbox.drawInbox(v, first), students: () => drawTable(v, S, app), calendar: () => drawCalendar(v, S, app), pipeline: () => drawPipeline(v, S, app, first), reports: () => drawReports(v, S, app, first), security: () => secure.drawSecurity(v, S, app, first) })[tab]();
+  ({ tools: () => tools.drawTools(v, S, app, first), fees: () => drawFees(v, S, app), channels: () => channels.drawChannels(v, S, app, first), home: () => drawHome(v, S, app, first), inbox: () => inbox.drawInbox(v, first), students: () => drawTable(v, S, app), calendar: () => drawCalendar(v, S, app), pipeline: () => drawPipeline(v, S, app, first), reports: () => drawReports(v, S, app, first), security: () => secure.drawSecurity(v, S, app, first) })[tab]();
   if (tab !== "inbox" && inbox.card()) inbox.drawInbox(); // the card lying over the page
   beside();
 }
 // The numbers beside the menu: who is waiting, what is due, and who is at the door.
 function counts() {
   const live = S.leads.filter((l) => l.stage !== "Enrolled" && l.stage !== S.lost), n = { inbox: live.filter((l) => l.wait).length, calendar: live.filter((l) => !l.stop && (isLate(l) || dueToday(l))).length };
-  document.title = `${n.inbox && !accounts() ? `(${n.inbox}) ` : ""}EduCRM, ${S.me.name}`; // the number shows on the browser tab too
+  document.title = `${n.inbox ? `(${n.inbox}) ` : ""}EduCRM, ${S.me.name}`; // the number shows on the browser tab too
   alert1(live);
   if (manager()) n.security = S.devices.filter((d) => d.status === "pending").length + S.staff.filter((s) => s.locked).length;
   $$("[data-tab]").forEach((b) => { const e = $("em", b), k = b.dataset.tab; e.textContent = n[k] || ""; e.className = k === "security" ? "alert" : ""; });
@@ -224,7 +230,7 @@ function counts() {
 let shushed = 0;
 function alert1(live) {
   const el = $("#al1"); if (!el) return;
-  const late = accounts() ? [] : live.filter((l) => l.wait && Date.now() - l.wait > 36e5), n = late.length, k = n + tab; if (n < shushed) shushed = n;
+  const late = live.filter((l) => l.wait && Date.now() - l.wait > 36e5), n = late.length, k = n + tab; if (n < shushed) shushed = n;
   el.hidden = !n || n <= shushed || tab === "home"; if (el.hidden || el.dataset.k === k) return; el.dataset.k = k;
   const mine = S.me.role === "counsellor";
   el.innerHTML = `${icon("alert")}<span><b>${n} waiting</b> over an hour</span><button type="button" data-a="see">${mine ? "Reply now" : "See them"}</button>${mine ? "" : `<button type="button" data-a="nudge">Nudge</button>`}<button type="button" data-a="x" aria-label="Hide this">${icon("close")}</button>`;
@@ -244,12 +250,12 @@ function why(id) {
   modal(`<h2>Why is ${esc(lead(id).name.split(" ")[0])} not joining?</h2><p>They leave your list. If they write again, they come straight back.</p><div class="stack">${S.reasons.map((r) => `<button class="btn line wide" data-why="${esc(r)}">${esc(r)}</button>`).join("")}</div>`, (d, close) => $$("[data-why]", d).forEach((b) => (b.onclick = () => { close(); moveTo(id, S.lost, b.dataset.why); })));
 }
 function profile() {
-  const root = document.documentElement, light = root.dataset.theme === "quartz";
-  modal(`<h2>${esc(S.me.name)}</h2><p>${ROLE[S.me.role]}, on ${esc(S.me.device)}</p><div class="set"><h3>Look</h3><div class="stack2"><button class="btn line" id="look">${light ? "Dark mode" : "Light mode"}</button><button class="btn line" id="big">${root.hasAttribute("data-big") ? "Normal text" : "Bigger text"}</button><button class="btn line" id="still">${root.hasAttribute("data-still") ? "Animations on" : "Animations off"}</button><button class="btn line" id="snd">${muted() ? "Sound on" : "Sound off"}</button></div>
-    <h3>Help</h3><div class="stack2">${accounts() ? "" : `<button class="btn line" id="around">Show me around</button>`}<button class="btn line" id="keys">Keyboard shortcuts</button>${S.demo && S.me.role === "manager" ? `<a class="btn line" href="/stage/${A.office}">See two screens at once</a>` : ""}</div><h3>Signing in</h3><div class="stack2"><button class="btn line" id="mypin">Change my PIN</button><button class="btn line" id="myapp" ${S.me.app ? "disabled" : ""}>${S.me.app ? "Authenticator app linked" : "Link an authenticator app"}</button></div>${S.me.before ? `<p class="fine">Your last sign-in before this one: ${day(S.me.before.ts)}, ${clock(S.me.before.ts)}, on ${esc(S.me.before.where)}.</p><button class="btn line wide" id="notme">That was not me</button>` : `<p class="fine">This is your first sign-in. Next time you see here when and where the last one was.</p>`}${S.demo && !accounts() ? `<div class="on-phone"><h3>Try the demo</h3><div class="stack2"><button class="btn line" id="sim2">Test channels</button><button class="btn line" id="five2">Five things to try</button></div></div>` : ""}</div><button class="btn line wide" id="bye">Sign out</button><p class="fine">Your name, this computer and the time are printed faintly over every screen, so a photo can be traced.</p>`, (d, close) => {
+  const root = document.documentElement, look = root.dataset.theme;
+  modal(`<h2>${esc(S.me.name)}</h2><p>${ROLE[S.me.role]}, on ${esc(S.me.device)}</p><div class="set"><h3>Look</h3><div class="stack2"><div class="opts looks" role="group" aria-label="Look">${[["quartz", "Light"], ["night", "Dark"], ["blossom", "Blossom"]].map(([k, n]) => `<button type="button" data-look="${k}" aria-pressed="${k === look}"><i></i>${n}</button>`).join("")}</div><button class="btn line" id="big">${root.hasAttribute("data-big") ? "Normal text" : "Bigger text"}</button><button class="btn line" id="still">${root.hasAttribute("data-still") ? "Animations on" : "Animations off"}</button><button class="btn line" id="snd">${muted() ? "Sound on" : "Sound off"}</button></div>
+    <h3>Help</h3><div class="stack2"><button class="btn line" id="around">Show me around</button><button class="btn line" id="keys">Keyboard shortcuts</button>${S.demo && S.me.role === "manager" ? `<a class="btn line" href="/stage/${A.office}">See two screens at once</a>` : ""}</div><h3>Signing in</h3><div class="stack2"><button class="btn line" id="mypin">Change my PIN</button><button class="btn line" id="myapp" ${S.me.app ? "disabled" : ""}>${S.me.app ? "Authenticator app linked" : "Link an authenticator app"}</button></div>${S.me.before ? `<p class="fine">Your last sign-in before this one: ${day(S.me.before.ts)}, ${clock(S.me.before.ts)}, on ${esc(S.me.before.where)}.</p><button class="btn line wide" id="notme">That was not me</button>` : `<p class="fine">This is your first sign-in. Next time you see here when and where the last one was.</p>`}${S.demo ? `<div class="on-phone"><h3>Try the demo</h3><div class="stack2"><button class="btn line" id="sim2">Test channels</button><button class="btn line" id="five2">Five things to try</button></div></div>` : ""}</div><button class="btn line wide" id="bye">Sign out</button><p class="fine">Your name, this computer and the time are printed faintly over every screen, so a photo can be traced.</p>`, (d, close) => {
     const set = (k, attr, off, yes) => (e) => { const now = !root.hasAttribute(attr); try { localStorage.setItem(k, now ? "1" : "0"); } catch {} dispatchEvent(new Event("comfort")); e.target.textContent = now ? yes : off; };
     if ($("#notme", d)) $("#notme", d).onclick = () => { close(); sure("Was that sign-in somebody else?", S.me.role === "manager" ? "Every other login on your name ends now. Then you choose a new PIN." : "Your account locks at once, on every computer, and your manager is told. They give you a new PIN.", "Yes, that was not me", () => A.api("POST", "/notme", {}).then((r) => r.pin && myPin())); };
-    $("#look", d).onclick = () => { dispatchEvent(new CustomEvent("theme:pick", { detail: root.dataset.theme === "quartz" ? "night" : "quartz" })); close(); };
+    $$("[data-look]", d).forEach((b) => (b.onclick = () => { dispatchEvent(new CustomEvent("theme:pick", { detail: b.dataset.look })); $$("[data-look]", d).forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
     $("#big", d).onclick = set("big", "data-big", "Bigger text", "Normal text"); $("#still", d).onclick = set("still", "data-still", "Animations off", "Animations on");
     if ($("#around", d)) $("#around", d).onclick = () => { close(); go("home"); tour(); }; $("#keys", d).onclick = () => { close(); help(); }; if ($("#sim2", d)) { $("#sim2", d).onclick = () => { close(); go("channels"); }; $("#five2", d).onclick = () => { close(); again(); go("home"); }; } $("#mypin", d).onclick = () => { close(); myPin(); }; $("#myapp", d).onclick = () => { close(); linkApp(S); };
     $("#snd", d).onclick = (e) => { mute(!muted()); e.target.textContent = muted() ? "Sound on" : "Sound off"; }; $("#bye", d).onclick = async () => { close(); await bye(); };
@@ -258,8 +264,8 @@ function profile() {
 
 // ---------- jump to anything, hide everything ----------
 function jump() {
-  const actions = [...(accounts() ? [] : [["Add a student", desk.addStudent]]), ...S.files.map((f) => [f.name, () => act(() => A.api("GET", "/file/" + f.id))]), ["Keyboard shortcuts", help], ["Hide the screen", hide], ["My settings and sign out", profile], ...MENU[S.me.role].map((k) => [`Go to ${PAGES[k][0]}`, () => go(k)])];
-  palette([...S.leads.map((l) => ({ name: l.name, note: `${l.roll}, ${l.course}, ${l.stage}`, find: `${l.name} ${l.roll} ${l.course} ${l.city || ""} ${l.stage}`, run: () => (accounts() ? go("fees") : inbox.pick(l.id)) })), ...actions.map(([n, run]) => ({ name: n, note: "Action", find: n, run }))], (q) => { const a = ask(q, S); return a && { ...a, run: () => go("students", { ids: a.ids, name: a.said }) }; });
+  const actions = [["Add a student", desk.addStudent], ...S.files.map((f) => [f.name, () => act(() => A.api("GET", "/file/" + f.id))]), ["Keyboard shortcuts", help], ["Hide the screen", hide], ["My settings and sign out", profile], ...MENU[S.me.role].map((k) => [`Go to ${PAGES[k][0]}`, () => go(k)])];
+  palette([...S.leads.map((l) => ({ name: l.name, note: `${l.roll}, ${l.course}, ${l.stage}`, find: `${l.name} ${l.roll} ${l.course} ${l.city || ""} ${l.stage}`, run: () => inbox.pick(l.id) })), ...actions.map(([n, run]) => ({ name: n, note: "Action", find: n, run }))], (q) => { const a = ask(q, S); return a && { ...a, run: () => go("students", { ids: a.ids, name: a.said }) }; });
 }
 // A visitor at the desk: everything goes out of sight until the owner presses the button.
 function hide() {

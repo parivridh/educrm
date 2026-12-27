@@ -10,6 +10,7 @@ import { lean, carry, settle, spark, menuAt, still } from "./lively.js";
 
 const CARDS = 40, view = { course: "", who: "", pick: "" };
 const folded = new Set(JSON.parse(localStorage.getItem("shut-stages") || "[]")), was = new Map(), moved = new Map(); // closed columns, where each student was last seen, and when they last moved
+export const picking = () => view.pick;
 export const only = (change) => Object.assign(view, { course: "", who: "", pick: "" }, change);
 const fits = (l) => (!view.course || l.course === view.course) && (!view.who || l.owner === view.who);
 

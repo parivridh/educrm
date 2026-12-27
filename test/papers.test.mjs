@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { setup, BASE, raw, post, line } from "./client.mjs";
 
-const o = await setup(), vikram = await o.who("vikram"), kavita = await o.who("kavita"), meera = await o.who("meera"), HOUR = 36e5;
+const o = await setup(), vikram = await o.who("vikram"), kavita = await o.who("kavita"), HOUR = 36e5;
 let n = 0;
 const enquire = async (name = "Paper Student " + ++n, more = {}) => {
   const { portal } = (await post(`/api/${o.id}/enquire`, { name, phone: "18888" + String(10000 + ++n), course: "BBA", question: "What do you need from me?", consent: true, ...more })).json, l = (await vikram("GET", "/state")).json.leads.find((x) => x.name === name);
@@ -22,7 +22,7 @@ test("a photo of a mark sheet arrives, loses its hidden location, and opens only
   assert.ok(back.includes("the picture itself")); assert.ok(back.subarray(0, 2).equals(Buffer.from([0xff, 0xd8])));
   for (const gone of ["GPS", "Exif", "Comment"]) assert.ok(!back.includes(gone), gone + " is taken out");
   const other = await o.who(["ananya", "rohan", "farah", "joseph"].find((x) => x !== s.l.owner));
-  assert.equal((await view(other, s.l.id, "twelve")).status, 403); assert.equal((await view(meera, s.l.id, "twelve")).status, 403);
+  assert.equal((await view(other, s.l.id, "twelve")).status, 403);
   for (const boss of [kavita, vikram]) assert.equal((await view(boss, s.l.id, "twelve")).status, 200);
   assert.equal((await view(s.own, s.l.id, "id")).status, 404, "nothing was sent for that one");
 });

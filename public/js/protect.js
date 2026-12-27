@@ -36,7 +36,7 @@ export const GROUPS = [
   ["What staff can see", [
     ["No phone numbers or emails", "Not one digit, not even for the manager.", "", (S) => !readable({ ...S, files: [], mail: "" })],
     ["Counsellors see their own students", "A colleague’s student stays closed.", "people"],
-    ["Accounts sees fees and nothing else", "No chats, no notes, no towns.", "people"],
+    ["Only the manager records a fee", "A counsellor or a team lead who tries is refused.", "people"],
     ["Initials, never photos", "A face is personal data too.", ""],
     ["Your name across your screen", "A photo of the screen shows who took it.", "", () => !!document.getElementById("mark")],
     ["The page blurs when you look elsewhere", "It clears when you come back.", ""],

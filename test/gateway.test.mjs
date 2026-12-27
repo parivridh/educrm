@@ -7,7 +7,7 @@ import { stopWord, startWord } from "../src/gateway.js";
 import { template, TEMPLATES, BLANKS } from "../public/js/templates.js";
 
 const CHANNELS = ["call", "whatsapp", "sms", "email", "chat", "video", "walkin", "form"];
-const o = await setup(), boss = await o.who("vikram"), lead = await o.who("kavita"), ananya = await o.who("ananya"), money = await o.who("meera");
+const o = await setup(), boss = await o.who("vikram"), lead = await o.who("kavita"), ananya = await o.who("ananya");
 const all = async (who = boss) => (await who("GET", "/state")).json.leads, one = async (id, who = boss) => (await all(who)).find((l) => l.id === id);
 const events = async (id, who = boss) => (await who("GET", "/lead/" + id)).json.events, says = (list) => list.filter((e) => e.who === "EduCRM" && e.dir === "out");
 const usable = (await all()).filter((l) => l.phone && l.email && l.stage !== "Enrolled" && !l.lost); let used = 0;
@@ -23,10 +23,9 @@ test("the channels page counts every channel, and no message text comes with it"
   assert.ok(r.json.flow.length >= 8 && r.json.flow.every((m) => m.name && m.roll && CHANNELS.includes(m.ch) && ["in", "out"].includes(m.dir) && !("text" in m)));
   assert.ok(r.json.flow.every((m, i, a) => !i || a[i - 1].ts >= m.ts), "the newest is first"); assert.ok(!/hostel|scholarship|\bfees?\b/i.test(r.text));
 });
-test("a counsellor sees only their own students on it, and the accounts office gets nothing", async () => {
+test("a counsellor sees only their own students on it", async () => {
   const mine = await ananya("GET", "/channels"), names = new Set((await all(ananya)).map((l) => l.name)), whole = (await boss("GET", "/channels")).json;
   assert.ok(mine.json.flow.length && mine.json.flow.every((m) => names.has(m.name))); assert.ok(mine.json.channels.whatsapp.in < whole.channels.whatsapp.in);
-  assert.equal((await money("GET", "/channels")).status, 403);
 });
 test("every open screen sees a message pass through as it happens, and a forged one being refused", async () => {
   const desk = await line(o, boss), id = next(), before = (await boss("GET", "/channels")).json;
@@ -101,7 +100,6 @@ test("two records of one student become one, with everything they ever said", as
   await enquire(o, { name: "Twin Nair", phone: "1888800022", email: "twin@example.com", question: "Is there a pool?" });
   const b = (await all()).find((l) => l.name === "Twin Nair" && l.id !== a).id, roll = (await one(a)).roll;
   assert.equal((await boss("POST", "/join", { keep: a, other: usable[0].id })).status, 400, "two different names are not one student");
-  assert.equal((await money("POST", "/join", { keep: a, other: b })).status, 403);
   const r = await boss("POST", "/join", { keep: a, other: b }); assert.equal(r.status, 200, r.text);
   const l = await one(a), said = (await events(a)).map((e) => e.text).join("\n"); assert.equal(l.roll, roll); assert.ok(l.phone && l.email, "the number and the email came along"); assert.match(said, /sports/); assert.match(said, /pool/);
   assert.equal(await one(b), undefined); assert.ok((await boss("POST", "/log", { lead: a })).json.rows.some((x) => x.action === "Joined two records of one student"));

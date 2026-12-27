@@ -1,8 +1,9 @@
 // The all-students table: views, filters, columns and bulk actions. No export, on purpose.
 import { choose } from "./nudge.js";
+import { drawWaiting } from "./waiting.js";
 import { $, esc, icon, CH, ago, day, clock, until, cameBy, toast, modal } from "./ui.js";
 import * as A from "./api.js";
-import { score, isLate, waitLevel, dueToday, noNext, followUps, savedOf, fill, reach, held } from "./insights.js";
+import { score, isCold, isLate, waitLevel, dueToday, noNext, followUps, savedOf, fill, reach, held } from "./insights.js";
 import { TEMPLATES, PRICE, template, suited, offered } from "./templates.js";
 import { avatar, waited, stars } from "./today.js";
 
@@ -11,7 +12,7 @@ const save = (k, v) => { try { localStorage.setItem("tb-" + k, JSON.stringify(v)
 const blank = () => ({ q: "", stage: "", course: "", source: "", owner: "", rules: [], any: false, view: "All students" });
 let S, app, f = blank(), sort = ["touched", -1], page = 0, picked = new Set(), shown = [], panel = "";
 // Another page asks for a view or a stage, such as { view: "Overdue" } or { stage: "Applied" }.
-export const show = (how) => { if (how.view || how.stage || how.ids) f = { ...blank(), ...how }; page = 0; panel = ""; };
+export const show = (how) => { if (how.view || how.stage || how.ids || how.owner) f = { ...blank(), ...how }; page = 0; panel = ""; };
 
 // How many students are on each ready-made list, and which list is open now.
 export const tally = (state) => { S = state; return Object.fromEntries(Object.entries(VIEWS).map(([k, is]) => [k, S.leads.filter(is).length])); };
@@ -35,7 +36,10 @@ let cols = keep("cols", ["stage", "score", "course", "source", "owner", "touched
 let per = keep("per", 25);
 const FIELDS = [["name", "Name", (l) => l.name], ["roll", "Roll number", (l) => l.roll], ["stage", "Stage", (l) => l.stage], ["course", "Course", (l) => l.course], ["source", "Came by", (l) => cameBy(l.source)], ["city", "City", (l) => l.city || ""], ["lang", "Language", (l) => l.lang], ["owner", "Counsellor", owner], ["heat", "Hot, warm or cold", (l) => score(l, S.stages).label]];
 const live = (l) => l.stage !== "Enrolled" && l.stage !== S.lost;
-const VIEWS = { "All students": () => true, Waiting: (l) => live(l) && !!l.wait, Overdue: (l) => live(l) && isLate(l), "Due today": (l) => live(l) && dueToday(l), Hot: (l) => live(l) && score(l, S.stages).label === "Hot", "Not contacted yet": (l) => l.stage === "New", "No next step": (l) => noNext(l, S.lost) };
+// The tabs over the table. The other lists stand in the menu on the left, and get a tab while they are open.
+const TABS = ["All students", "Waiting", "Overdue", "Due today", "Hot", "Not contacted yet", "No next step"];
+const VIEWS = { "All students": () => true, Waiting: (l) => live(l) && !!l.wait, Overdue: (l) => live(l) && isLate(l), "Due today": (l) => live(l) && dueToday(l), Hot: (l) => live(l) && score(l, S.stages).label === "Hot", "Not contacted yet": (l) => l.stage === "New", "No next step": (l) => noNext(l, S.lost),
+  "Gone quiet": (l) => isCold(l, S.lost), "New this week": (l) => Date.now() - l.created < 6048e5, "Fee due": (l) => ["Applied", "Enrolled"].includes(l.stage) && !l.fee, "Papers to check": (l) => Object.values(l.docs || {}).some((d) => d.s === 1) };
 
 const test = (l, [field, op, val]) => {
   if (!val) return true;
@@ -60,6 +64,7 @@ const uniq = (get) => [...new Set(S.leads.map(get).filter(Boolean))].sort().map(
 
 export function drawTable(host, state, tools) {
   S = state; app = tools;
+  if (f.view === "Waiting" && !f.ids && !f.stage && !keep("waitlist", false)) return drawWaiting(host, S, app, { views: Object.entries(VIEWS).filter(([k]) => TABS.includes(k)).map(([k, is]) => [k, S.leads.filter(is).length]), asList: () => { save("waitlist", true); drawTable(host, S, app); } });
   if (!$(".tbl", host)) { host.innerHTML = `<div class="tbl"></div>`; page = 0; }
   const boss = S.me.role !== "counsellor", mine = keep("views", {});
   const all = rows(), pages = Math.max(1, Math.ceil(all.length / per)); page = Math.min(page, pages - 1);
@@ -70,8 +75,8 @@ export function drawTable(host, state, tools) {
   const pager = () => `<span class="tb-p"><button type="button" data-do="prev" aria-label="The page before" ${page ? "" : "disabled"}>${icon("back")}</button><b>${all.length ? page * per + 1 : 0}-${Math.min(all.length, (page + 1) * per)}</b> of ${all.length}<button type="button" data-do="next" aria-label="The next page" ${page < pages - 1 ? "" : "disabled"}>${icon("back")}</button></span>${mine[f.view] ? `<button class="link" data-do="drop">Delete this view</button>` : ""}`;
   const at = document.activeElement?.dataset?.k, caret = at ? document.activeElement.selectionStart : null;
   $(".tbl", host).innerHTML = `
-    <div class="tb-h"><div><h2>${f.ids ? esc(f.name || "Picked students") : esc(f.view)}</h2><p class="tb-say">Every star is a student. The closer to the middle, the closer to joining. Press one to open it.</p></div><button type="button" class="tb-r" data-do="clear" title="Show everyone again" aria-label="Show everyone again">${icon("undo")}</button><div class="tb-sw" role="group" aria-label="Show as">${S.me.role === "counsellor" ? "" : `<button type="button" data-do="charts" title="As a chart" aria-label="As a chart">${icon("chart")}</button><button type="button" aria-pressed="true" title="As a list" aria-label="As a list">${icon("list")}</button>`}</div></div>
-    <nav class="lt" aria-label="Views">${[...Object.keys(VIEWS), ...Object.keys(mine)].map((v) => `<button data-view="${esc(v)}" aria-pressed="${v === f.view && !f.ids}">${esc(v)}<em>${VIEWS[v] ? S.leads.filter(VIEWS[v]).length : ""}</em></button>`).join("")}</nav>
+    <div class="tb-h"><div><h2>${f.ids ? esc(f.name || "Picked students") : esc(f.view)}</h2><p class="tb-say">Every star is a student. The closer to the middle, the closer to joining. Press one to open it.</p></div><button type="button" class="tb-r" data-do="clear" title="Show everyone again" aria-label="Show everyone again">${icon("undo")}</button>${f.view === "Waiting" && !f.ids ? `<button type="button" class="btn tb-one" data-do="focus">${icon("people")}One at a time</button>` : ""}<div class="tb-sw" role="group" aria-label="Show as">${S.me.role === "counsellor" ? "" : `<button type="button" data-do="charts" title="As a chart" aria-label="As a chart">${icon("chart")}</button><button type="button" aria-pressed="true" title="As a list" aria-label="As a list">${icon("list")}</button>`}</div></div>
+    <nav class="lt" aria-label="Views">${[...new Set([...TABS, f.ids ? TABS[0] : f.view, ...Object.keys(mine)])].map((v) => `<button data-view="${esc(v)}" aria-pressed="${v === f.view && !f.ids}">${esc(v)}<em>${VIEWS[v] ? S.leads.filter(VIEWS[v]).length : ""}</em></button>`).join("")}</nav>
     ${picked.size ? `<div class="tools1 tb-bulk"><b>${picked.size} ticked</b>
       <button class="btn main" data-do="send">Send a message</button>
       <select data-bulk="stage" aria-label="Move to a stage">${opts(S.stages.map((s) => [s, s]), "", "Move to…")}</select>
@@ -127,6 +132,7 @@ function wire(host) {
     else if (d.do === "filters" || d.do === "cols") { panel = panel === d.do ? "" : d.do; if (panel === "filters" && !f.rules.length) f.rules.push(["stage", "is", ""]); }
     else if (d.do === "add") f.rules.push(["course", "is", ""]);
     else if (d.do === "clear") f = blank();
+    else if (d.do === "focus") save("waitlist", false);
     else if (d.do === "prev") page--;
     else if (d.do === "next") page++;
     else if (d.do === "nudge") return choose(app, S.leads.filter((l) => picked.has(l.id) && l.wait).map((l) => l.id));

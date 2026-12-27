@@ -7,9 +7,14 @@ export const STAFF = [
   { id: "farah", name: "Farah Khan", role: "counsellor", langs: ["Hindi", "Urdu", "English"], focus: ["MBA", "BBA"] },
   { id: "joseph", name: "Joseph Mathew", role: "counsellor", langs: ["Malayalam", "Tamil", "English"], focus: ["B.Tech", "B.Sc"] },
   { id: "kavita", name: "Kavita Iyer", role: "lead", langs: ["Tamil", "English"], focus: [] },
-  { id: "meera", name: "Meera Joshi", role: "finance", langs: ["Hindi", "English"], focus: [] },
   { id: "vikram", name: "Vikram Sethi", role: "manager", langs: ["Hindi", "English"], focus: [] },
 ];
+// What the sample office has on its notice board, what each counsellor aims for, and what they have written down for themselves.
+export const BOARD = (now, uid) => ({
+  notices: [["Kavita Iyer", 3, "Open day on Saturday at 10. Please be at the front desk by 9:30."], ["Vikram Sethi", 26, "BBA has few seats left. Call everybody who has applied before you call anybody new."], ["Vikram Sethi", 50, "The hostel list for girls is final. Send it to every parent who asked."]].map(([by, h, text]) => ({ id: uid(), ts: now - h * 36e5, by, text })),
+  targets: { ananya: 6, rohan: 4, farah: 6, joseph: 5 },
+  todo: Object.fromEntries([["ananya", ["Send the hostel list to three parents", "Ask Kavita about the sports quota", "Prepare for the campus visit"]], ["vikram", ["Approve the new office laptop", "Set January targets", "Read the monthly report"]], ["kavita", ["Share out the new enquiries", "Plan the open day desk"]]].map(([who, list]) => [who, list.map((text, i) => ({ id: uid(), text, ts: now - (i + 1) * 36e5, ...(i === 2 && { done: true }) }))])),
+});
 export const DEMO_PIN = "246810";
 export const COURSES = ["BBA", "B.Com", "B.Tech", "BCA", "MBA", "B.Sc"];
 export const LANGS = ["English", "Hindi", "Kannada", "Tamil", "Malayalam", "Urdu"];

@@ -5,7 +5,7 @@ import { sound } from "./sound.js";
 import { tiles } from "./tiles.js";
 import * as A from "./api.js";
 const as = new URLSearchParams(location.search).get("as");
-const ROLE = { counsellor: "Counsellor", lead: "Team lead", finance: "Accounts", manager: "Manager" };
+const ROLE = { counsellor: "Counsellor", lead: "Team lead", manager: "Manager" };
 let wall;
 
 export async function start() {

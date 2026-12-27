@@ -25,6 +25,7 @@ const SHELVES = [["all", "All", () => true], ["waiting", "Waiting", (l) => !!l.w
 
 export const setup = (tools) => { app = tools; queueing.reads(() => thread); };
 export const current = () => open;
+export const shelve = (k) => { shelf = SHELVES.some((x) => x[0] === k) ? k : "all"; };
 export function forget() { shut(); past = {}; pending?.now(); drafts.clear(); peeks = {}; open = null; thread = []; shelf = only = "all"; find = ""; seeking = false; pane = "chat"; ai = {}; }
 export const drop = () => { pending?.drop(); pending = null; };
 
@@ -86,6 +87,8 @@ const hidden = (l) => (l.phone && l.email ? "contacts hidden" : l.phone ? "numbe
 const can = (l, ch) => (ch === "note" ? true : ch === "chat" ? l.chat : l.stop || young(l) ? false : !!(ch === "email" ? l.email : l.phone));
 // Answer where the student is: their open page first, then the channel they last wrote on.
 export const channelFor = (l) => (l.online || l.stop ? ["chat"] : [l.wch === "chat" ? "" : l.wch, "whatsapp", "email", "chat"]).find((ch) => ["whatsapp", "sms", "email", "chat"].includes(ch) && can(l, ch)) || "note";
+// Where a free answer can go right now: WhatsApp takes one only for a day after the student wrote there.
+export const freeFor = (l) => { const ch = channelFor(l), fresh = l.wch === "whatsapp" && l.wait && Date.now() - l.wait < 864e5; return ch !== "whatsapp" || fresh ? ch : ["email", "sms", "chat"].find((x) => can(l, x)) || ch; };
 // The student card slides in from the right over any other page, so nobody loses their place in a list. A phone and the guided tour open the inbox.
 let sheet = null, order = null, wise = false, past = {}, wide = false;
 export const card = () => (sheet ? open : null);
@@ -436,11 +439,13 @@ function drawSide() {
 function edit(l) {
   const S = app.S, sel = (n, o, v) => `<select name="${n}">${[...new Set([v, ...o])].map((x) => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
   modal(`<h2>${esc(l.name)}</h2><form class="form"><label>Name<input name="name" required minlength="2" maxlength="60" value="${esc(l.name)}" autocomplete="off"></label><div class="two"><label>Course${sel("course", S.courses, l.course)}</label><label>Language${sel("lang", S.langs, l.lang)}</label></div><label>City<input name="city" maxlength="40" value="${esc(l.city)}" autocomplete="off"></label>
-    ${l.stop ? "" : `<p class="nonum">${icon("lock")}<span>Only ${esc(first(l))} can type a phone number or an email. <button type="button" class="link" id="askn">Show the code for their phone</button></span></p>`}<button class="btn main wide">Save</button><p class="err" role="alert"></p></form>`, (d, close) => {
+    ${l.stop ? "" : `<p class="nonum">${icon("lock")}<span>Only ${esc(first(l))} can type a phone number or an email. ${l.phone || l.email ? "Is something wrong? Send them a private link, and they correct it themselves from home." : "Nothing is on file yet."}</span></p>${l.phone || l.email ? `<div class="opts lnk" role="group" aria-label="Send them a link">${["whatsapp", "sms", "email"].filter((c) => (c === "email" ? l.email : l.phone)).map((c) => `<button type="button" data-link="${c}">${icon(c)}Send a link by ${CH[c]}</button>`).join("")}</div>` : `<button type="button" class="btn line wide" id="askn">Let them type it now</button>`}`}<button class="btn main wide">Save</button><p class="err" role="alert"></p></form>`, (d, close) => {
     const ask = $("#askn", d); if (ask) ask.onclick = () => { close(); app.askNumber(l); };
+    $$("[data-link]", d).forEach((b) => (b.onclick = async () => { b.disabled = true; try { const r = await A.api("POST", `/lead/${l.id}/link`, { channel: b.dataset.link }); close(); r.link ? sentLink(l, r.link, b.dataset.link) : toast(`${first(l)} has the link`, "good"); } catch (x) { b.disabled = false; x.gate ? (close(), app.trouble(x)) : ($(".err", d).textContent = x.message); } }));
     $("form", d).onsubmit = async (e) => { e.preventDefault(); try { await A.api("POST", `/lead/${l.id}/edit`, Object.fromEntries(new FormData(e.target))); close(); toast("Saved"); } catch (x) { x.gate ? (close(), app.trouble(x)) : ($(".err", d).textContent = x.message); } };
   });
 }
+const sentLink = (l, link, by) => modal(`<h2>${esc(first(l))} has a private link</h2><p>They open it at home and type the right number or email. It works once, until this time tomorrow, and nobody here ever sees the link or the number.</p><p>${CH[by]} is simulated in this demo, so you can open it yourself and be ${esc(first(l))}.</p><a class="btn main wide" href="${esc(link)}" target="_blank" rel="noopener" data-x>Open the student’s page</a>`);
 export const ring = (ch = "call") => { const l = lead(); if (!l || $("#call")?.disabled) return; if (!l.phone && !l.online) return app.askNumber(l); startCall({ lead: l, channel: ch, talk: talkAbout(l), line: app.line(), relay: () => A.api("GET", "/ice").then((r) => r.ice, () => []), fail: (t) => toast(t, "bad"), finish: async (r, done) => {
   if (!(await app.act(() => A.api("POST", `/lead/${l.id}/call`, r), done))) return;
   count("calls", l.id);
@@ -457,7 +462,7 @@ function talkAbout(l) {
   return `<section class="cb-talk">${queued.length ? `<h3>You queued these</h3><ul>${queued.map((x) => `<li><b>${esc(queueing.called(l, x.k))}</b></li>`).join("")}</ul>` : ""}<h3>${open1.length ? "Answer these" : "Nothing is unanswered"}</h3>${open1.length ? `<ul>${open1.map((m) => `<li><b>${m.topic}</b>${esc(readyFor(m.topic, l))}</li>`).join("")}</ul>` : ""}${done.length ? `<p>Already answered: ${esc(done.join(", "))}</p>` : ""}${parents(thread) ? "<p>Their parents are part of this. Offer to speak to them too.</p>" : ""}</section>`;
 }
 // Another page has a message ready for a student.
-export function write(id, text) { drafts.set(id, text); return pick(id, true); }
+export async function write(id, text) { drafts.set(id, text); await pick(id, true); if (open === id && channel === "whatsapp" && !whatsappWindow(thread)?.open) $("#ready [data-by]")?.click(); }
 
 // The keys that work on this page.
 export function key(k) {

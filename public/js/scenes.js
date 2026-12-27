@@ -3,10 +3,11 @@
 // student card is open or the picture is out of sight.
 //   Home       ribbons of silk that bend to the pointer        Pipeline   a river that gets narrower where students are lost
 //   Students   a galaxy, and every star is a real student      Channels   a globe with messages landing on it
-//   Inbox      letters, chats and planes on their way in       Reports    a flight over a city of bars
+//   Inbox      a cherry bough, and petals drifting past         Reports    a flight over a city of bars
 //   Security   a shield, and what it stops                     (the Calendar has its own sky)
 import { $ } from "./ui.js";
 import { still, clamp } from "./lively.js";
+import { blossom, dusk } from "./blossom.js";
 
 const TAU = Math.PI * 2, HUE = ["167,139,250", "56,189,248", "255,163,82", "248,132,191", "74,222,128"], WAYS = ["63,207,127", "179,155,255", "255,143,163", "71,213,230", "127,176,255"];
 const seeded = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
@@ -58,22 +59,12 @@ const SCENES = {
     draw.press = (x, y) => { const it = near(hits, x, y, 22); if (it) app.pick(it.id); }; return draw;
   } },
   inbox: { full: true, make() {
-    const list = Array.from({ length: 22 }, (_, i) => ({ k: i % 4, c: WAYS[i % 5], y: seeded(i + 3), v: 0.028 + seeded(i + 60) * 0.034, z: 0.62 + seeded(i + 21) * 0.95, p: seeded(i + 44), bend: (seeded(i + 80) - 0.5) * 2 })).sort((a, b) => a.z - b.z);
-    const DRAW = [
-      (g) => { g.beginPath(); g.moveTo(15, 0); g.lineTo(-13, -11); g.lineTo(-6, 0); g.closePath(); g.fill(); g.globalAlpha *= 0.62; g.beginPath(); g.moveTo(15, 0); g.lineTo(-6, 0); g.lineTo(-13, 11); g.closePath(); g.fill(); },
-      (g) => { g.beginPath(); g.roundRect(-14, -10, 28, 18, 7); g.fill(); g.beginPath(); g.moveTo(-8, 6); g.lineTo(-10, 14); g.lineTo(0, 7); g.fill(); g.fillStyle = "#fffd"; for (const x of [-6, 0, 6]) dot(g, x, -1, 1.7); },
-      (g) => { g.beginPath(); g.roundRect(-14, -9, 28, 19, 3); g.fill(); g.strokeStyle = "#fffd"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-13, -7); g.lineTo(0, 3); g.lineTo(13, -7); g.stroke(); },
-      (g) => { g.lineWidth = 6; g.lineCap = "round"; g.strokeStyle = g.fillStyle; g.beginPath(); g.arc(0, -4, 11, 0.45, Math.PI - 0.45); g.stroke(); dot(g, -10, 0, 4.4); dot(g, 10, 0, 4.4); },
-    ];
-    return ({ g, w, h, t, m, dark, base }) => {
-      g.fillStyle = base; g.fillRect(0, 0, w, h); const a = dark ? 0.34 : 0.3;
-      [[0.3, 0.2, "124,92,255"], [0.85, 0.3, "255,112,170"], [0.55, 0.9, "56,189,248"], [0.12, 0.85, "63,207,127"]].forEach(([x, y, c], i) => glow(g, w * (x + 0.07 * Math.sin(t * 0.17 + i * 2)), h * (y + 0.12 * Math.cos(t * 0.13 + i)), h * 0.72, c, a));
-      for (const o of list) {
-        const path = (f) => [(-0.08 + f * 1.16) * w, h * (0.08 + 0.84 * o.y) + Math.sin(f * 5.2 + o.p * 9) * h * 0.15 * o.bend + Math.sin(f * 13 + o.p * 4) * 12], f = (o.p + t * o.v) % 1, [x, y] = path(f), [x0, y0] = path(f - 0.01), way = Math.atan2(y - y0, x - x0), push = Math.exp(-((x - m.x) ** 2 + (y - m.y) ** 2) / 14000) * 34 * m.on;
-        g.strokeStyle = `rgba(${o.c},${(dark ? 0.55 : 0.8) * Math.min(1, o.z)})`; g.lineWidth = 1.5 * o.z; g.setLineDash([2, 7]); g.lineDashOffset = -t * 6; g.beginPath(); for (let k = 0; k <= 16; k++) { const [px, py] = path(f - k * 0.0085 - 0.012); k ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); g.setLineDash([]);
-        g.save(); g.translate(x, y + (y > m.y ? push : -push)); g.rotate(o.k ? Math.sin(t * 0.7 + o.p * 9) * 0.16 : way); g.scale(o.z, o.z); g.globalAlpha = 0.5 + 0.42 * Math.min(1, o.z - 0.4); g.fillStyle = `rgb(${dark ? o.c : o.c.split(",").map((v) => Math.round(v * 0.86)).join(",")})`; DRAW[o.k](g); g.restore();
-      }
+    const tree = blossom({ size: 1, count: 40 });
+    const draw = (o) => {
+      const { g, w, h, t, dark, base } = o; g.fillStyle = base; g.fillRect(0, 0, w, h);
+      [[0.82, 0.12, "255,150,195", 0.34], [0.2, 0.95, "150,110,255", 0.24], [0.5, 0.45, "255,190,214", 0.14]].forEach(([x, y, c, a], i) => glow(g, w * (x + 0.03 * Math.sin(t * 0.15 + i * 2)), h * y, h * 0.8, c, dark ? a : a * 1.15)); tree(o);
     };
+    draw.gust = tree.gust; return draw;
   } },
   pipeline: { full: true, make(app) {
     const drops = Array.from({ length: 210 }, (_, i) => ({ u: seeded(i), p: seeded(i + 300), v: 0.035 + seeded(i + 100) * 0.05, w: 1 + seeded(i + 500) * 2.2, luck: seeded(i + 700) }));
@@ -144,13 +135,18 @@ const SCENES = {
     return draw;
   } },
 };
-SCENES.fees = { ...SCENES.home, to: "#none" };
+SCENES.tools = SCENES.fees = { ...SCENES.home, to: "#none" };
+// In the Blossom look, Home, Students and Reports show an evening under a cherry tree. Scrolling makes wind.
+const evening = (kind) => ({ ...kind, make(app) {
+  const tree = blossom({ size: 1.05, count: 46 }), own = kind === SCENES.students && kind.make(app), draw = (o) => { const back = own ? own(o) : ""; if (!own) dusk(o.g, o.w, o.h, o.t, { moon: o.w > 700 }); tree({ ...o, dark: true }); if (!own) { const f = o.g.createLinearGradient(0, 0, o.w * 0.6, 0); f.addColorStop(0, "rgba(24,8,52,.88)"); f.addColorStop(0.6, "rgba(24,8,52,.6)"); f.addColorStop(1, "rgba(24,8,52,0)"); o.g.fillStyle = f; o.g.fillRect(0, 0, o.w * 0.6, o.h); } return back; };
+  draw.gust = tree.gust; if (own) { draw.press = own.press; Object.defineProperty(own, "at", { get: () => draw.at }); } return draw;
+} });
 
 // ---------- the one canvas ----------
 let live = null;
 // Puts the scene of this page behind it. Called every time a page is opened.
 export function scene(app, name, page = $(".page")) {
-  if (live) live.stop(); live = null; const view = $("#view"), kind = SCENES[name]; if (!page || !view) return; if (!kind) { $("#scene", page)?.remove(); delete page.dataset.scene; return; } let cv = $("#scene", page);
+  if (live) live.stop(); live = null; const view = $("#view"), pink = document.documentElement.dataset.theme === "blossom", kind = SCENES[name] && (pink && ["home", "students", "reports"].includes(name) ? evening(SCENES[name]) : SCENES[name]); if (!page || !view) return; if (!kind) { $("#scene", page)?.remove(); delete page.dataset.scene; return; } let cv = $("#scene", page);
   if (!cv) { cv = document.createElement("canvas"); cv.id = "scene"; cv.setAttribute("aria-hidden", "true"); page.prepend(cv); }
   const g = cv.getContext("2d", { alpha: false }), draw = kind.make(app), m = { x: 0, y: 0, on: 0, want: 0, sky: false }, stop = new AbortController(), on = (el, k, f) => el.addEventListener(k, f, { signal: stop.signal, passive: true });
   let w = 0, h = 0, z = 1, top = 0, id = 0, last = 0, clock = 8, q = 1, sharp = Math.min(1.5, devicePixelRatio || 1), slow = 0, seen = 0, was = "", tone = "", base = "#000", dark = true, dead = false;
@@ -168,7 +164,7 @@ export function scene(app, name, page = $(".page")) {
     if (dead) return; id = 0; if (!cv.isConnected) return end(); const rest = still() || app.embedded, dt = rest ? 0 : Math.min(0.05, (now - last) / 1000 || 0); last = now;
     if (!$(".dw:not(.bye)") && place()) {
       const look = document.documentElement.dataset.theme; if (look !== tone) { tone = look; dark = look !== "quartz"; base = getComputedStyle(page).getPropertyValue("--bg").trim() || "#14131f"; }
-      clock += dt; m.on += (m.want - m.on) * Math.min(1, dt * 5); const a = performance.now(); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; const hand = draw({ g, w, h, t: clock, dt, m, dark, base, q, page, z }) || ""; if (view.style.cursor !== hand) view.style.cursor = hand; cv.style.opacity = 1;
+      clock += dt; m.on += (m.want - m.on) * Math.min(1, dt * 5); const a = performance.now(); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; const hand = draw({ g, w, h, t: clock, dt, m, dark, base, q, page, z, sharp }) || ""; if (view.style.cursor !== hand) view.style.cursor = hand; cv.style.opacity = 1;
       // On a slow computer the picture gets simpler, so that the page itself never has to wait for it.
       slow += performance.now() - a; if (++seen === 40) { if (slow / seen > 9) { if (sharp > 1) sharp = 1; else q = 0.55; } slow = seen = 0; }
     } else if (!$(".dw")) cv.style.opacity = kind.full ? 1 : 0;
@@ -176,8 +172,8 @@ export function scene(app, name, page = $(".page")) {
   }
   const wake = () => { if (!id && !dead) { last = performance.now(); id = requestAnimationFrame(frame); } }, end = () => { dead = true; cancelAnimationFrame(id); stop.abort(); watch.disconnect(); view.style.cursor = ""; if (live?.stop === end) live = null; };
   on(page, "pointermove", (e) => { if (e.pointerType !== "mouse") return; const r = rect(cv); m.x = (e.clientX - r.left) * z; m.y = (e.clientY - r.top) * z; m.want = m.y < h ? 1 : 0; m.sky = !!e.target.closest?.(kind.to || "#view") && !e.target.closest("button,a,input,select"); }); on(page, "pointerleave", () => (m.want = 0));
-  on(view, "click", (e) => { if (!draw.press || !e.target.closest(kind.to) || e.target.closest("button,a,input,select")) return; const r = rect(cv); draw.press((e.clientX - r.left) * z, (e.clientY - r.top) * z); }); on(view, "scroll", wake);
+  on(view, "click", (e) => { if (!draw.press || !e.target.closest(kind.to) || e.target.closest("button,a,input,select")) return; const r = rect(cv); draw.press((e.clientX - r.left) * z, (e.clientY - r.top) * z); }); on(view, "scroll", wake); let felt = 0; if (draw.gust) view.addEventListener("scroll", (e) => { const y = e.target.scrollTop || 0; draw.gust((y - felt) * 0.012); felt = y; }, { signal: stop.signal, capture: true, passive: true });
   // The table needs the room once somebody reads down it: the band folds up, and it opens again at the top of the list.
-  delete view.dataset.low; view.addEventListener("scroll", (e) => { const b = e.target; if (!b.matches?.(".tbl .scroll")) return; if (!b.scrollTop) delete view.dataset.low; else if (b.scrollTop > 30 && b.scrollHeight - b.clientHeight > 260) view.dataset.low = ""; }, { signal: stop.signal, capture: true, passive: true }); on(window, "theme:pick", () => setTimeout(wake, 60));
+  delete view.dataset.low; view.addEventListener("scroll", (e) => { const b = e.target; if (!b.matches?.(".tbl .scroll")) return; if (!b.scrollTop) delete view.dataset.low; else if (b.scrollTop > 30 && b.scrollHeight - b.clientHeight > 260) view.dataset.low = ""; }, { signal: stop.signal, capture: true, passive: true }); on(window, "theme:pick", () => setTimeout(wake, 60)); on(window, "themed", () => { if (pink !== (document.documentElement.dataset.theme === "blossom")) scene(app, name, page); });
   const watch = new ResizeObserver(wake); watch.observe(view); cv.style.opacity = 0; page.dataset.scene = name; live = { stop: end }; wake(); if (still() || app.embedded) setTimeout(wake, 500);
 }

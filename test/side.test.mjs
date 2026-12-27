@@ -9,7 +9,7 @@ const all = (role) => ["students", "channels", "reports", "security"].flatMap((t
 test("a menu offers a role only the pages it may open", () => {
   assert.ok(all("manager").includes("reports:cost")); assert.ok(all("manager").includes("security:log"));
   assert.ok(!all("lead").some((x) => x.startsWith("security:") || x === "reports:cost")); assert.ok(all("lead").includes("reports:team"));
-  assert.ok(all("counsellor").every((x) => x.startsWith("students:"))); assert.deepEqual(all("finance"), []);
+  assert.ok(all("counsellor").every((x) => x.startsWith("students:")));
 });
 test("the last three students opened are kept, newest first and nobody twice", () => {
   let r = []; for (const id of ["a", "b", "a", "c", "d"]) r = recent(r, id);
