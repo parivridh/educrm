@@ -383,7 +383,7 @@ async function readIt() {
     const id = open, at = thread.length;
     const r = await app.act(() => A.api("POST", `/lead/${id}/brief`));
     if (r?.summary) ai = { id, at, ...r };
-    else if (r) { if (r.off === "none") S.ai = false; toast(r.off === "used" ? "Today’s free AI is used up. This summary follows plain rules." : "The AI did not answer. This summary follows plain rules."); }
+    else if (r) { if (r.off === "none") app.S.ai = false; toast(r.off === "used" ? "Today’s free AI is used up. This summary follows plain rules." : "The AI did not answer. This summary follows plain rules."); }
     if (open === id && $("#brief")) { $("#brief").dataset.k = ""; drawBrief(); drawSuggest(); }
 }
 
