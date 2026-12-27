@@ -92,7 +92,7 @@ function drawThread() {
   el.parentElement.classList.toggle("reading", !!l);
   if (!l) { el.innerHTML = `<div class="ib-empty">${icon("inbox")}<b>Pick a student on the left</b><p>You will see every call, message and visit here.</p></div>`; return; }
   el.innerHTML = `<header class="ib-head"><button class="ib-back" id="back" aria-label="Back to the list">${icon("back")}</button>${avatar(l.name)}<div><h2 id="nm">${esc(l.name)}</h2><p class="ib-facts"><span>${esc(l.roll)}</span><span class="num">${icon("lock")}<span>${hidden(l)}</span></span><span>${esc(l.course)}</span>${l.city ? `<span>${esc(l.city)}</span>` : ""}${l.lang === "English" ? "" : `<span title="Prefers ${esc(l.lang)}">${esc(l.lang)}</span>`}</p></div>
-      <div class="ib-acts"><button class="btn line" id="call">${icon("call")}<span>Call</span></button><button class="btn line icon1" id="video" title="Video call" aria-label="Video call">${icon("video")}</button><button class="btn line" id="later">${icon("clock")}<span>Follow up</span></button></div></header>
+      <div class="ib-acts"><button class="btn line" id="call">${icon("call")}<span>Call</span></button><button class="btn line icon1" id="video" title="Video call" aria-label="Video call">${icon("video")}</button><button class="btn line" id="later">${icon("clock")}<span>Follow up</span></button><button type="button" class="btn line icon1" id="untall" title="Show the top again (Esc)" aria-label="Show the top again">${icon("down1")}</button></div></header>
     <nav class="ib-path" id="path" aria-label="Stage"></nav>
     <div class="ib-tabs"><div class="lt">${[["chat", "Conversation"], ["details", "Details"]].map(([k, n]) => `<button type="button" data-pane="${k}">${n}</button>`).join("")}</div><select id="only" aria-label="What to show">${[["all", "Show everything"], ["msg", "Messages only"], ["calls", "Calls and visits"], ["notes", "Notes only"]].map(([k, n]) => `<option value="${k}" ${k === only ? "selected" : ""}>${n}</option>`).join("")}</select></div>
     <div id="notices"></div>
@@ -114,6 +114,14 @@ function drawThread() {
   latest.onclick = () => (ev.scrollTop = ev.scrollHeight);
   ev.onclick = (e) => { const b = e.target.closest("[data-pin]"); if (b) app.act(() => A.api("POST", `/lead/${l.id}/pin`, { event: +b.dataset.pin }), +b.dataset.pin ? "Pinned" : "Unpinned"); };
   composer(l); drawEvents(); drawSide(); letters();
+  // Clicking into the conversation gives it the whole height. The button beside Follow up, or Esc, brings the rest back.
+  const talk = $(".ib-chat", el); talk.addEventListener("focusin", () => tall(true)); talk.addEventListener("pointerdown", () => tall(true)); ev.addEventListener("wheel", () => tall(true), { passive: true });
+  $("#untall").onclick = () => tall(false);
+}
+export function tall(yes) {
+  const a = $(".app"), top = $(".top"); if (!a || a.classList.contains("inchat") === yes) return;
+  if (yes) a.style.setProperty("--top", top.offsetHeight + "px");
+  a.classList.toggle("inchat", yes); top.inert = yes; for (const x of $$("#path,.ib-tabs")) x.inert = yes;
 }
 
 // ---------- writing ----------
@@ -127,7 +135,7 @@ function composer(l) {
   };
   box.onkeydown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const pickd = box.value.startsWith("/") && $("#suggest button"); pickd ? pickd.click() : $("#composer").requestSubmit(); }
-    if (e.key === "Escape") box.blur();
+    if (e.key === "Escape") { box.blur(); tall(false); }
   };
   if (box.value) requestAnimationFrame(() => { box.style.height = Math.min(box.scrollHeight, 120) + "px"; }); // a reply that was put there for them shows whole
   $("#composer").onsubmit = (e) => {

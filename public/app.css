@@ -423,3 +423,10 @@
 #typing{background:var(--box)}
 @media(max-width:880px){.ib-chat{margin:8px}.ib-send{padding:9px 10px}}
 .app .ib-box .btn.send{height:40px}.app .ib-box textarea{border-radius:10px}.app .ib-box .btn.send{border-radius:10px}
+
+/* ---------- in a chat, the chat gets the height ---------- */
+.page{overflow:hidden}.top{transition:margin-top .26s cubic-bezier(.23,1,.32,1),opacity .18s}.ib-path,.ib-tabs{max-height:60px;transition:max-height .26s cubic-bezier(.23,1,.32,1),padding .26s cubic-bezier(.23,1,.32,1),opacity .18s}
+.inchat .top{margin-top:calc(-1*var(--top,64px));opacity:0;pointer-events:none}.inchat :is(.ib-path,.ib-tabs){max-height:0;padding-block:0;border-width:0;overflow:hidden;opacity:0;pointer-events:none}.inchat .ib-chat{margin-top:4px}
+#untall{display:none}.inchat #untall{display:inline-flex;padding:0 9px}#untall .i{width:19px;height:19px}
+.ib-chat{margin-bottom:10px}.ib-send{padding-top:10px;padding-bottom:8px}.ib-by{margin-top:6px}
+:root[data-still] :is(.top,.ib-path,.ib-tabs){transition:none}@media(prefers-reduced-motion:reduce){.top,.ib-path,.ib-tabs{transition:none}}
