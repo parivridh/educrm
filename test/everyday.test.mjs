@@ -130,3 +130,21 @@ test("a missed call does not count as having talked", async () => {
   const other = leads.find((x) => x.phone && !x.wait && x.stage === "Contacted"), had = other.n.call || 0;
   await v("POST", `/lead/${other.id}/call`, { channel: "call", seconds: 0 }); const n = (await v("GET", "/state")).json.leads.find((x) => x.id === other.id).n.call || 0; assert.equal(n, had);
 });
+test("a manager can nudge a counsellor about the students who are waiting, and sees them being answered", async () => {
+  const o = await setup(), v = await o.who("vikram"), a = await o.who("ananya"), state = async (who) => (await who("GET", "/state")).json, screen = await line(o, a);
+  const mine = (await state(v)).leads.filter((l) => l.owner === "ananya"), wait = mine.filter((l) => l.wait), calm = mine.find((l) => !l.wait), other = (await state(v)).leads.find((l) => l.wait && l.owner !== "ananya");
+  assert.ok(wait.length && calm && other);
+  assert.equal((await a("POST", "/nudge", { ids: [wait[0].id] })).status, 403); // only a team lead or a manager
+  assert.equal((await v("POST", "/nudge", { ids: [calm.id] })).status, 400); // nobody is waiting there
+  const r = await v("POST", "/nudge", { ids: [...wait.map((l) => l.id), calm.id], note: "Before lunch please. Call 9876543210" });
+  assert.deepEqual(r.json.sent, [{ to: "ananya", n: wait.length }]);
+  const got = (await screen.until((m) => m.t === "nudge")).n;
+  assert.equal(got.by, "Vikram Sethi"); assert.deepEqual([...got.ids].sort(), wait.map((l) => l.id).sort()); assert.ok(!got.note.includes("9876543210"));
+  assert.equal((await v("POST", "/nudge", { ids: [wait[0].id] })).status, 429); // once is enough for a while
+  assert.equal((await v("POST", "/nudge", { ids: [other.id] })).json.sent[0].to, other.owner); // somebody else is not held back by it
+  assert.deepEqual((await state(a)).nudges.map((n) => n.to), ["ananya"]); // a counsellor sees only their own, also after signing in later
+  assert.equal((await state(v)).nudges.length, 2);
+  assert.equal((await a("POST", "/nudge/ok")).status, 200); assert.ok((await state(v)).nudges.find((n) => n.to === "ananya").ok);
+  assert.ok((await state(v)).audit.some((x) => x.action === "Nudged a counsellor" && x.target === "Ananya Rao"));
+  screen.close();
+});

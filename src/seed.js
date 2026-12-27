@@ -54,7 +54,7 @@ const MIN = 6e4, HOUR = 60 * MIN, DAY = 24 * HOUR, IST = 5.5 * HOUR; // the samp
 const hour = (t) => ((t + IST) % DAY) / HOUR, midnight = (t) => Math.floor((t + IST) / DAY) * DAY - IST;
 export const atWork = (t) => hour(t) >= 9.5 && hour(t) <= 19;
 // How long each waiting student has waited, in minutes, by their place in the list. The first eight are new enquiries.
-const WAITS = { 0: 128, 7: 12, 8: 47, 15: 4, 16: 74, 23: 26, 24: 185, 3: 96, 12: 34, 21: 18 };
+const WAITS = { 0: 128, 7: 12, 8: 47, 15: 4, 16: 74, 23: 26, 24: 185, 3: 400, 12: 34, 21: 18 };
 const PUT = ["fair", "site", "social", "poster", "school"]; // where those who filled in the form had found the college
 const TWIN = 1, AGAIN = "Which documents do I need for admission?"; // the student who is there twice, and what they asked the second time
 const CHATTED = [10, 16, 30]; // who began in the web chat on the college's own site

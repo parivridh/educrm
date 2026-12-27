@@ -14,6 +14,7 @@ import { sign, unsign, remember, forged } from "./watch.js";
 import { help, palette } from "./counsel.js";
 import { isLate, dueToday, nextDay } from "./insights.js";
 import { turn, glideTo } from "./lively.js";
+import * as nudges from "./nudge.js";
 import { avatar, drawHome } from "./today.js";
 import { drawTable, show as tableShows } from "./table.js";
 import { drawCalendar } from "./calendar.js";
@@ -52,7 +53,7 @@ const app = {
 inbox.setup(app); desk.setup(app);
 
 export async function start(onLeave) {
-  B.forget(); secure.start(); freshReports(); channels.forget(); inbox.forget(); pipelineOf({});
+  B.forget(); secure.start(); freshReports(); channels.forget(); inbox.forget(); nudges.forget(); pipelineOf({});
   $("#app").innerHTML = `<div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div>`;
   rawLeave = onLeave;
   leave = () => { inbox.forget(); line?.stop(); line = null; controller?.abort(); unsign(); dropCall(); alarmOff(); onLeave(); };
@@ -98,6 +99,7 @@ const merge = (l) => { const i = S.leads.findIndex((x) => x.id === l.id); if (i 
 const ON = {
   state(m) { const was = lead(inbox.current())?.touched; S = m.s; secure.rewind(); seals(); soon(); inbox.heard(m, greeted ? NaN : was); greeted = true; },
   lead(m) { const old = lead(m.lead.id); merge(m.lead); channels.heard(m); soon(); inbox.heard(m, old); },
+  nudge(m) { nudges.heard(app, m.n); },
   seats(m) { S.seats = m.seats; S.left = m.left; soon(); },
   replies(m) { S.saved = m.saved; soon(); },
   refused(m) { channels.heard(m); if (tab === "channels") soon(); },
@@ -139,6 +141,7 @@ function frame() {
       <div class="nav-foot"><button class="me" id="who" title="Your settings">${avatar(S.me.name)}<span><b>${esc(S.me.name)}</b><em><i id="net" title="Live connection"></i>${ROLE[S.me.role]}</em></span></button></div></aside>${sash("nav")}
     <div class="page"><header class="top"><button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><div><h1 id="ttl"></h1><p id="sub"></p></div><button class="top-find" id="seek">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" || accounts() ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button></header>
       <p class="offl" id="offl" role="status" hidden>${icon("alert")}<span><b>No connection.</b> Keep typing, your words stay here. This screen reconnects by itself.</span></p>
+      <section class="ndg" id="ndg" aria-live="polite" hidden></section>
       <main id="view" tabindex="0"></main></div></div>`;
   helpers($("#view"));
   // Asked for on the front page: show this person around, once.
@@ -172,7 +175,7 @@ function view() {
 }
 function paint(first = false) {
   const v = $("#view"); if (!S || !v) return;
-  counts();
+  counts(); nudges.draw(app);
   ({ fees: () => drawFees(v, S, app), channels: () => channels.drawChannels(v, S, app, first), home: () => drawHome(v, S, app, first), inbox: () => inbox.drawInbox(v, first), students: () => drawTable(v, S, app), calendar: () => drawCalendar(v, S, app), pipeline: () => drawPipeline(v, S, app, first), reports: () => drawReports(v, S, app, first), security: () => secure.drawSecurity(v, S, app, first) })[tab]();
 }
 // The numbers beside the menu: who is waiting, what is due, and who is at the door.

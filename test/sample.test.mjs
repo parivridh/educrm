@@ -20,7 +20,7 @@ test("about a third of the open students are waiting, none of them since yesterd
   for (const now of times) {
     const all = makeLeads(now), wait = all.filter(waits);
     assert.ok(wait.length >= 7 && wait.length <= 11, `${wait.length} waiting`);
-    for (const l of wait) assert.ok(now - l.events.at(-1).ts < 5 * HOUR, `${l.name} waits too long`);
+    for (const l of wait) assert.ok(now - l.events.at(-1).ts < 7 * HOUR, `${l.name} waits too long`);
   }
 });
 test("a conversation is in order, never in the future, and staff do not write at night", () => {

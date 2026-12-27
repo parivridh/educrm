@@ -1,4 +1,5 @@
 // The pipeline: a coloured column for each stage. A card shows the chance of joining and how long the student has been there.
+import { send as nudge } from "./nudge.js";
 import { $, $$, esc, icon } from "./ui.js";
 import { flip } from "./anim.js";
 import { score, isLate, isOpen, likely, moves, stay } from "./insights.js";
@@ -70,5 +71,5 @@ let hand, landing = null; const shown = new Set();
 function more(id, x, y) {
   const { app, S, step, chance } = hand, l = app.lead(id); if (!l) return; const at = S.stages.indexOf(l.stage), next = S.stages[at + 1], n = l.name.split(" ")[0];
   menuAt(x, y, [["inbox", "Open the conversation", () => app.pick(id)], ...(canWrite(l) ? [["spark", "Read an AI draft", () => app.approve([l])]] : []), ...(isOpen(l, S.lost) && l.phone && !l.stop ? [["call", `Call ${n}`, () => app.pick(id, true).then(() => app.ring())]] : []), ...(isOpen(l, S.lost) && !l.stop ? [["clock", "Follow up tomorrow", () => app.tomorrow(id)]] : []),
-    null, ...(next ? [["arrow", `Move to ${next}`, () => step(id, next)]] : []), ...(at > 0 ? [["back", `Back to ${S.stages[at - 1]}`, () => step(id, S.stages[at - 1])]] : []), ...(isOpen(l, S.lost) ? [["close", "Not joining", () => app.moveTo(id, S.lost), "bad"]] : [])], `${l.name}, ${isOpen(l, S.lost) ? `${chance.get(id).points}% likely to join` : "joined"}`);
+    ...(l.wait && S.me.role !== "counsellor" ? [["bell", `Nudge ${app.staffName(l.owner).split(" ")[0]}`, () => nudge(app, [id])]] : []), null, ...(next ? [["arrow", `Move to ${next}`, () => step(id, next)]] : []), ...(at > 0 ? [["back", `Back to ${S.stages[at - 1]}`, () => step(id, S.stages[at - 1])]] : []), ...(isOpen(l, S.lost) ? [["close", "Not joining", () => app.moveTo(id, S.lost), "bad"]] : [])], `${l.name}, ${isOpen(l, S.lost) ? `${chance.get(id).points}% likely to join` : "joined"}`);
 }

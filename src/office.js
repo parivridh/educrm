@@ -23,7 +23,7 @@ const FEE_STAGES = ["Applied", "Enrolled"], sees = (role, user, l) => (role === 
 const FINANCE = /^(GET \/(state|file\/[\w-]+)|POST \/(ticket|logout|incident|pin|export|lead\/[a-f0-9]{12}\/fee))$/;
 const HISTORY = "CREATE TABLE IF NOT EXISTS history(lead TEXT, ts INT, id INT, who TEXT, field TEXT, was TEXT, now TEXT, PRIMARY KEY(lead, ts, id)) WITHOUT ROWID";
 // One-time codes. With one, a student types their own number, on their own phone. Staff never do.
-const DESK = "CREATE TABLE IF NOT EXISTS desk(hash TEXT PRIMARY KEY, lead TEXT, who TEXT, exp INT) WITHOUT ROWID", DESK_LIFE = 30 * MIN;
+const DESK = "CREATE TABLE IF NOT EXISTS desk(hash TEXT PRIMARY KEY, lead TEXT, who TEXT, exp INT) WITHOUT ROWID", DESK_LIFE = 30 * MIN, NUDGE_AGAIN = 5 * MIN;
 // WhatsApp's own number for each message sent, to match its reports. And the scrambled second number or email of a student whose two
 // records were joined, so that they are recognised when they write from it.
 const SENT = "CREATE TABLE IF NOT EXISTS sent(mid TEXT PRIMARY KEY, lead TEXT, ts INT, id INT) WITHOUT ROWID", ALSO = "CREATE TABLE IF NOT EXISTS also(ix TEXT PRIMARY KEY, lead TEXT) WITHOUT ROWID";
@@ -792,13 +792,15 @@ export class Office extends DurableObject {
   studentOnline(id, pid) { return this.ctx.getWebSockets("s:" + id).some((w) => w !== this.closing && w.deserializeAttachment()?.pid === pid); }
 
   // Everything a screen needs to start. After this, only changes are sent.
+  // Reminders are kept for a day, the newest one for each counsellor. Whether a student has been answered since is read from the student.
+  nudges() { const now = Date.now(); return JSON.parse(this.meta("nudges") || "[]").filter((n) => now - n.ts < DAY && this.user(n.to)); }
   state(u, device) {
     const c = u.role === "counsellor", boss = u.role === "manager";
     const fin = u.role === "finance", leads = (c ? this.all("SELECT * FROM leads WHERE owner=? AND erased=0", u.id) : this.all("SELECT * FROM leads WHERE erased=0")).filter((l) => sees(u.role, u.id, l)).sort((a, b) => b.touched - a.touched);
     return {
       me: { id: u.id, name: u.name, role: u.role, device, before: this.guard.before(u.id), app: this.guard.linked(u.id) }, leads: leads.map((l) => (fin ? this.feeRow(l) : this.safe(l, l.owner === u.id))),
       staff: this.staff().map((x) => (c || fin ? { id: x.id, name: x.name, role: x.role } : this.staffRow(x))),
-      stages: STAGES, lost: LOST, reasons: REASONS, courses: COURSES, seats: this.seats, left: this.left(), saved: JSON.parse(this.meta("replies") || "null") || undefined, langs: LANGS, now: Date.now(), demo: this.demo, real: this.real, mail: fin ? "" : providers.mailbox(this.env, this.meta("id")), ai: this.ai,
+      ...(!fin && { nudges: this.nudges().filter((n) => !c || n.to === u.id) }), stages: STAGES, lost: LOST, reasons: REASONS, courses: COURSES, seats: this.seats, left: this.left(), saved: JSON.parse(this.meta("replies") || "null") || undefined, langs: LANGS, now: Date.now(), demo: this.demo, real: this.real, mail: fin ? "" : providers.mailbox(this.env, this.meta("id")), ai: this.ai,
       files: c ? [{ id: this.meta("bait"), name: "Student numbers backup", note: "Full list, 2026" }] : [],
       ...(boss && {
         ...this.recentLog(), auditTotal: this.tail?.seq || this.one("SELECT MAX(seq) n FROM audit").n,
@@ -1129,6 +1131,26 @@ export class Office extends DurableObject {
       return;
     }
 
+    // A lead or a manager reminds counsellors about students who are waiting. Each counsellor gets one reminder with only their own students on it.
+    if (method === "POST" && path === "/nudge") {
+      this.need(me, "lead", "manager");
+      const ids = [...new Set(Array.isArray(b.ids) ? b.ids.slice(0, 200).map(String) : [])], note = redact(str(b.note, 140)), by = new Map(), kept = this.nudges();
+      for (const id of ids) { const l = this.myLead(me, id); if (l.wait && l.owner) by.set(l.owner, [...(by.get(l.owner) || []), l.id]); }
+      if (!by.size) throw new Refuse(400, "None of these students is waiting any more.");
+      const ready = [...by].filter(([to]) => !kept.some((n) => n.to === to && now - n.ts < NUDGE_AGAIN));
+      if (!ready.length) throw new Refuse(429, `${this.user([...by.keys()][0]).name.split(" ")[0]} was nudged a moment ago. Give them five minutes.`);
+      const news = ready.map(([to, list]) => ({ to, by: me.name, ts: now, ids: list, note }));
+      this.meta("nudges", JSON.stringify([...kept.filter((n) => !by.has(n.to) || !ready.some(([to]) => to === n.to)), ...news]));
+      for (const n of news) {
+        this.log(me, "Nudged a counsellor", this.user(n.to).name, `${n.ids.length} ${n.ids.length === 1 ? "student" : "students"} waiting`);
+        this.push((a) => a.user === n.to || this.bosses(a), { t: "nudge", n });
+      }
+      return { sent: news.map((n) => ({ to: n.to, n: n.ids.length })) };
+    }
+    if (method === "POST" && path === "/nudge/ok") {
+      const list = this.nudges(), n = list.find((x) => x.to === me.id); if (!n || n.ok) return;
+      n.ok = now; this.meta("nudges", JSON.stringify(list)); this.push((a) => a.user === n.to || this.bosses(a), { t: "nudge", n }); return;
+    }
     if (method === "POST" && path === "/import") {
       // The way in. There is no way out: numbers are encrypted and masked as they arrive.
       this.need(me, "lead", "manager");

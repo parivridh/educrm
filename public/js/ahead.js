@@ -4,7 +4,7 @@
   const FILES = {
     "": "home ui api apply needs insights templates sound halftone show caution iso hire boss pins learn",
     "w": "door ui insights templates sound tiles api",
-    "desk": "desk learn caution sash anim call road drill manage sheet shield channels today minds counsel writer guide boss qrcode.mjs watch table calendar sky lively pipeline ask reports custom yearly pins lost whatif inbox brief paperdesk papers when frontdesk fees secure rights",
+    "desk": "desk learn caution sash anim call road drill manage sheet shield channels today minds counsel writer guide boss qrcode.mjs watch table calendar sky lively nudge pipeline ask reports custom yearly pins lost whatif inbox brief paperdesk papers when frontdesk fees secure rights",
     "e": "student ui api call sound words insights templates mypapers papers",
     "site": "site ui templates api qrcode.mjs",
     "stage": "stage ui sound",
