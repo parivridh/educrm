@@ -5,6 +5,7 @@ import { pass, applied, invitation, typeCode } from "./apply.js";
 const createOffice = (name) => makeOffice(name, pass() || undefined);
 import { halftone } from "./halftone.js";
 import { show, screens, roles, helper, lock, shot, loop, PICS } from "./show.js";
+import { laptop, phone } from "./iso.js";
 import { hire } from "./hire.js";
 import { thousand } from "./boss.js";
 import { caution } from "./caution.js";
@@ -47,8 +48,12 @@ export function start() {
     <section class="mi-big rise"><h2><b>One admission desk</b><em>for the whole college</em></h2></section>
     ${APPS.map(([k, h, p, a, b, c, d, pic, alt]) => `<section class="mi-app rise"><div>${icon(k)}<h2><em>${h}</em></h2><p>${p}</p><ul>${[a, b, c, d].map(([i, t]) => `<li>${icon(i)}${t}</li>`).join("")}</ul></div><div class="mi-paint">${pic === "towns" ? `<div class="mi-map" id="towns"></div>` : shot(pic, alt)}${caution()}</div></section>`).join("")}
     <section class="mi-say"><blockquote class="rise"><p>“Can the manager see the numbers?”</p><p>No. Nobody can. They are scrambled where they are stored, and no screen ever receives them.</p></blockquote></section>
-    <section class="mi-code" id="lock"><span class="mi-tag">Security</span><h2>Reach for the list<br>and the screen locks</h2><p>Export is a trap. This is what the manager sees one second later.</p><figure>${shot("alert", "The manager’s screen: Ananya Rao is blocked after trying to export the student list")}${caution("manager")}</figure>
-      <div id="break" hidden><h3>Try to break it</h3><ol>${DARE.map((t) => `<li>${t}</li>`).join("")}</ol></div><button type="button" class="btn" data-again hidden></button></section>
+    <section class="mi-guard" id="lock">
+      <article class="g-lock rise"><div class="g-say"><h2><b>Reach for the list</b><em>and the screen locks</em></h2><p>Export is a trap. Nothing is downloaded, and the manager knows before the hand leaves the mouse.</p>
+        <ol><li><b>0 s</b>Ananya presses Export</li><li><b>0.12 s</b>The manager’s alarm goes off</li><li><b>After</b>Her screen stays shut until the manager opens it</li></ol></div>${laptop()}${caution("manager")}</article>
+      <article class="g-door rise">${phone()}<div class="g-say"><h2><b>A stolen password</b><em>opens nothing</em></h2><p>Every sign-in is checked in five places. Miss one and the door stays shut.</p>
+        <ul><li>A registered office computer</li><li>The office network</li><li>A PIN only that person knows</li><li>The manager’s yes</li><li>A fresh code on the phone</li></ul></div></article>
+      <div id="break" hidden><h3>Try to break it</h3><ol>${DARE.map((t) => `<li>${t}</li>`).join("")}</ol></div><button type="button" class="btn main big" data-again hidden></button></section>
     <section class="mi-sec"><header class="mi-head rise"><h2><em>Built for a real office</em></h2><p>Not only a website. It keeps working the way a college does.</p></header>
       <div class="mi-bento rise">
         <article class="w7"><h3>One PC is enough</h3><p>The whole app can run on a computer inside the college, with no cloud at all.</p><div class="b-pc" aria-hidden="true"><span>${icon("people")}Counsellor</span><span>${icon("people")}Team lead</span><span>${icon("shield")}Manager</span><b>${icon("home")}Office PC</b></div></article>
