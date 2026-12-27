@@ -25,7 +25,7 @@ export const waitLevel = (wait, now = Date.now()) => (!wait ? "" : now - wait > 
 export const isCold = (l, lost, now = Date.now()) => isOpen(l, lost) && !l.wait && days(l.touched ?? now, now) >= 3;
 export const noNext = (l, lost) => isOpen(l, lost) && !l.stop && !l.wait && !l.due;
 export const isLate = (l, now = Date.now()) => !!(!l.wait && l.due && l.due < now);
-export const dueToday = (l, now = Date.now()) => !!(l.due && new Date(l.due).toDateString() === new Date(now).toDateString());
+export const dueToday = (l, now = Date.now()) => !!(!l.wait && l.due && new Date(l.due).toDateString() === new Date(now).toDateString());
 
 const TOPICS = [["Fees", /fee|pay|instal|two parts|cost/i], ["Hostel", /hostel|room|stay/i], ["Scholarship", /scholar|marks|90%/i], ["Visit", /visit|campus|tour/i], ["Placements", /placement|job|salary|package/i], ["Dates", /last date|deadline|apply|admission open/i], ["Documents", /document|marksheet|certificate/i], ["Exam", /exam|entrance|test/i]];
 export const topics = (text) => TOPICS.filter(([, r]) => r.test(text || "")).map(([k]) => k);
@@ -44,16 +44,25 @@ export function whatsappWindow(thread, now = Date.now()) {
   const last = [...thread].reverse().find((e) => e.ch === "whatsapp" && e.dir === "in");
   if (!last) return null;
   const left = last.ts + DAY - now;
-  return left <= 0 ? { open: false, text: "Templates only after 24 h" } : { open: true, text: `WhatsApp window closes in ${left > HOUR ? `${Math.floor(left / HOUR)} h ` : ""}${Math.floor((left % HOUR) / 6e4)} min.` };
+  return left <= 0 ? { open: false, text: "It is over 24 hours since they wrote, so WhatsApp takes only a ready template." } : { open: true, text: `You can write freely for another ${left > HOUR ? `${Math.floor(left / HOUR)} h ` : ""}${Math.floor((left % HOUR) / 6e4)} min.` };
 }
 
 export const lateHour = (now = Date.now()) => { const h = new Date(now).getHours(); return h >= 21 || h < 8; };
 
-// Ready follow-up times, always in the future.
+// The office plans follow-ups on the half hour, between these hours on the clock of this computer.
+const FROM = 9.5, TO = 19, onDay = (t, h) => new Date(t).setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0);
+export const halfHours = (day, now = Date.now()) => Array.from({ length: (TO - FROM) * 2 + 1 }, (_, i) => onDay(day, FROM + i / 2)).filter((t) => t > now);
+// The same time of day, a day later. Nobody is ever moved to three in the morning.
+export function nextDay(due, now = Date.now()) {
+  const d = new Date(Math.max(due, now)), at = new Date(due), h = at.getHours() + at.getMinutes() / 60; d.setDate(d.getDate() + 1);
+  return onDay(d, h >= 9 && h <= 20 ? h : 10);
+}
+// Ready follow-up times, always in the future and never at night.
 export function followUps(now = Date.now()) {
   const at = (add, hour) => { const d = new Date(now); d.setDate(d.getDate() + add); d.setHours(hour, 0, 0, 0); return d.getTime(); };
-  const toMonday = ((8 - new Date(now).getDay()) % 7) || 7;
-  return [["In 1 hour", now + HOUR], ...(at(0, 18) > now + HOUR ? [["Tonight 6 pm", at(0, 18)]] : []), ["Tomorrow 10 am", at(1, 10)], ["Monday", at(toMonday, 10)], ["In 3 days", now + 3 * DAY]];
+  const toMonday = ((8 - new Date(now).getDay()) % 7) || 7, soon = now + HOUR, h = new Date(soon).getHours();
+  const list = [...(h >= 9 && h < 20 ? [["In 1 hour", soon]] : []), ...(at(0, 18) > soon ? [["Today 6 pm", at(0, 18)]] : []), ["Tomorrow 10 am", at(1, 10)], ["Monday 10 am", at(toMonday, 10)], ["In 3 days", at(3, 10)]];
+  return list.filter(([, t], i) => list.findIndex((x) => x[1] === t) === i);
 }
 
 export const SAVED = [

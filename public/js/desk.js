@@ -119,7 +119,6 @@ const hear = (m) => S && Object.hasOwn(ON, m.t) && ON[m.t](m);
 
 // ---------- the menu, the title and the page ----------
 function frame() {
-  document.title = `EduCRM, ${S.me.name}`;
   const item = (id, pic, text) => `<button class="nav-item" ${id} title="${text}">${icon(pic)}<span>${text}</span><em></em></button>`;
   $("#app").innerHTML = `<div class="app"><aside class="nav" aria-label="Menu"><a class="nav-brand" href="/" target="_top" title="Back to the home page"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></a>
       <nav aria-label="Pages">${MENU[S.me.role].map((k) => item(`data-tab="${k}"`, PAGES[k][1], PAGES[k][0])).join("")}</nav>
@@ -161,6 +160,7 @@ function paint(first = false) {
 // The numbers beside the menu: who is waiting, what is due, and who is at the door.
 function counts() {
   const live = S.leads.filter((l) => l.stage !== "Enrolled" && l.stage !== S.lost), n = { inbox: live.filter((l) => l.wait).length, calendar: live.filter((l) => !l.stop && (isLate(l) || dueToday(l))).length };
+  document.title = `${n.inbox && !accounts() ? `(${n.inbox}) ` : ""}EduCRM, ${S.me.name}`; // the number shows on the browser tab too
   if (manager()) n.security = S.devices.filter((d) => d.status === "pending").length + S.staff.filter((s) => s.locked).length;
   $$("[data-tab]").forEach((b) => { const e = $("em", b), k = b.dataset.tab; e.textContent = n[k] || ""; e.className = k === "security" ? "alert" : ""; });
 }
@@ -183,11 +183,11 @@ function simulator() {
 function profile() {
   const root = document.documentElement, day = root.dataset.theme === "quartz";
   modal(`<h2>${esc(S.me.name)}</h2><p>${ROLE[S.me.role]}, on ${esc(S.me.device)}</p><div class="set"><h3>Look</h3><div class="stack2"><button class="btn line" id="look">${day ? "Dark mode" : "Light mode"}</button><button class="btn line" id="big">${root.hasAttribute("data-big") ? "Normal text" : "Bigger text"}</button><button class="btn line" id="still">${root.hasAttribute("data-still") ? "Animations on" : "Animations off"}</button><button class="btn line" id="snd">${muted() ? "Sound on" : "Sound off"}</button></div>
-    <h3>Help</h3><div class="stack2">${accounts() ? "" : `<button class="btn line" id="around">Show me around</button>`}<button class="btn line" id="keys">Keyboard shortcuts</button>${S.demo && S.me.role === "manager" ? `<a class="btn line" href="/stage/${A.office}">See two screens at once</a>` : ""}<button class="btn line" id="mypin">Change my PIN</button></div></div><button class="btn line wide" id="bye">Sign out</button><p class="fine">Your name, this computer and the time are printed faintly over every screen, so a photo can be traced.</p>`, (d, close) => {
+    <h3>Help</h3><div class="stack2">${accounts() ? "" : `<button class="btn line" id="around">Show me around</button>`}<button class="btn line" id="keys">Keyboard shortcuts</button>${S.demo && S.me.role === "manager" ? `<a class="btn line" href="/stage/${A.office}">See two screens at once</a>` : ""}<button class="btn line" id="mypin">Change my PIN</button></div>${S.demo && !accounts() ? `<div class="on-phone"><h3>Try the demo</h3><div class="stack2"><button class="btn line" id="sim2">Test channels</button><button class="btn line" id="five2">Five things to try</button></div></div>` : ""}</div><button class="btn line wide" id="bye">Sign out</button><p class="fine">Your name, this computer and the time are printed faintly over every screen, so a photo can be traced.</p>`, (d, close) => {
     const set = (k, attr, off, yes) => (e) => { const now = !root.hasAttribute(attr); try { localStorage.setItem(k, now ? "1" : "0"); } catch {} dispatchEvent(new Event("comfort")); e.target.textContent = now ? yes : off; };
     $("#look", d).onclick = () => { dispatchEvent(new CustomEvent("theme:pick", { detail: root.dataset.theme === "quartz" ? "night" : "quartz" })); close(); };
     $("#big", d).onclick = set("big", "data-big", "Bigger text", "Normal text"); $("#still", d).onclick = set("still", "data-still", "Animations off", "Animations on");
-    if ($("#around", d)) $("#around", d).onclick = () => { close(); go("home"); tour(); }; $("#keys", d).onclick = () => { close(); help(); }; $("#mypin", d).onclick = () => { close(); myPin(); };
+    if ($("#around", d)) $("#around", d).onclick = () => { close(); go("home"); tour(); }; $("#keys", d).onclick = () => { close(); help(); }; if ($("#sim2", d)) { $("#sim2", d).onclick = () => { close(); simulator(); }; $("#five2", d).onclick = () => { close(); again(); go("home"); }; } $("#mypin", d).onclick = () => { close(); myPin(); };
     $("#snd", d).onclick = (e) => { mute(!muted()); e.target.textContent = muted() ? "Sound on" : "Sound off"; }; $("#bye", d).onclick = async () => { close(); await bye(); };
   });
 }

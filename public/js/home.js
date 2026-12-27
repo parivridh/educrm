@@ -66,27 +66,31 @@ export function start() {
   const bar = $(".mi-bar"); new IntersectionObserver(([e]) => { bar.classList.toggle("on", !e.isIntersecting); bar.inert = e.isIntersecting; }).observe($(".home-top"));
   hire($("#cost")); thousand($("#thou")); halftone($("#ht"), "/shots/hero.jpg"); show($(".mi"));
   new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); pins($("#towns"), TOWNS, []); } }, { threshold: 0.2 }).observe($("#towns")); // drawn on arrival, so its lines are seen being drawn
-  let open;
-  invitation().then(() => fetch("/api/about")).then((r) => r.json()).then((a) => {
-    if (a.gate && !pass()) return stranger();
-    if (!a.demo) return real();
-    inside(a); welcome(startTour);
-  }).catch(() => stranger());
+  // The buttons are there at once, from what this browser knows, and are put right when the server has answered.
+  let open, drawn, checking = /^#invite=[\w-]{10,40}$/.test(location.hash), last = { gate: true, demo: true, days: 14 };
+  try { last = JSON.parse(localStorage.getItem("educrm:about")) || last; } catch { /* private window */ }
+  const face = (a) => { const k = a.gate && !pass() && !checking ? "stranger" : a.demo ? "inside" : "real"; if (k !== drawn) { drawn = k; k === "stranger" ? stranger() : k === "real" ? real() : inside(a); } return k; };
+  const ready = invitation().then(() => (checking = false));
   // With an invitation, or on a college's own PC: a demo office opens at once.
   const inside = (a) => {
-    $("#break").hidden = false;
+    $("#break").hidden = $("#learn").hidden = false;
     $("#ways").innerHTML = `<button class="btn main big" id="tour">${icon("play")}Watch it stop a data thief</button><button class="btn line big" id="go">Open a demo office</button>`;
-    $("#note").innerHTML = `${a.gate ? "<b>Your invitation works, so there is no waiting.</b> " : ""}You get your own private office with sample student data. This browser becomes its first registered device and your current network becomes the office network. ${a.box ? "Everything stays on one PC in this building." : a.days ? `It deletes itself after ${a.days} days.` : ""}`;
+    $("#note").textContent = `Your own private office, with sample data. ${a.box ? "Everything stays on one PC in this building." : a.days ? `It deletes itself after ${a.days} days.` : ""}`;
     again(); open("#go", (id) => (location.href = "/w/" + id));
     // Stays on the same page, so the browser still allows sound.
     open("#tour", async (id) => { const m = await import("./stage.js"); history.pushState(null, "", `/stage/${id}?tour`); addEventListener("popstate", () => location.reload()); m.start(id, true); });
   };
   open = (id, then) => ($(id).onclick = async (e) => {
     const b = e.currentTarget, was = b.innerHTML; b.disabled = true; b.textContent = "Preparing your office…";
-    try { await then((await createOffice()).id); } catch (err) { toast(err.message, "bad"); b.disabled = false; b.innerHTML = was; }
+    try { await ready; await then((await createOffice()).id); } catch (err) { toast(err.message, "bad"); b.disabled = false; b.innerHTML = was; }
   });
   const startTour = async () => { location.href = `/w/${(await createOffice()).id}?as=ananya&learn=1`; };
   $("#learn").onclick = () => welcome(startTour, true);
+  face(last);
+  ready.then(() => fetch("/api/about")).then((r) => r.json()).then((a) => {
+    try { localStorage.setItem("educrm:about", JSON.stringify(a)); } catch { /* private window */ }
+    if (face(a) === "inside") welcome(startTour);
+  }).catch(() => face(last));
 }
 // Everyone else asks first. Nobody is let in, and nobody is told how to break in, before a person has checked who they are.
 function stranger() {

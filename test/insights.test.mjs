@@ -1,7 +1,7 @@
 // The rules behind the score, the badges and the small counters.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { score, waitLevel, isCold, noNext, topics, initials, smsParts, whatsappWindow, lateHour, followUps, fill, stay, perThousand } from "../public/js/insights.js";
+import { score, waitLevel, isCold, noNext, topics, initials, smsParts, whatsappWindow, lateHour, followUps, fill, stay, perThousand, halfHours, nextDay, dueToday } from "../public/js/insights.js";
 const STAGES = ["New", "Contacted", "Counselling", "Applied", "Enrolled"], now = Date.now(), HOUR = 36e5;
 const lead = (x) => ({ name: "Aarav Das", course: "BCA", stage: "New", touched: now, n: {}, ...x });
 
@@ -30,6 +30,18 @@ test("follow-up times are all ahead of us, and saved replies are filled in", () 
   assert.ok(lateHour(new Date().setHours(23)) && !lateHour(new Date().setHours(11)));
   assert.equal(fill("Hi {name}, about {course}", lead({ course: "Not decided" })), "Hi Aarav, about your course");
   assert.equal(fill("Hi {name}", lead({ guest: 1 })), "Hi there");
+});
+
+test("no ready time to call is at night, and moving a follow-up keeps its time of day", () => {
+  const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime(), hour = (t) => new Date(t).getHours() + new Date(t).getMinutes() / 60;
+  for (let h = 0; h < 24; h++) for (const [name, t] of followUps(at(28, h, 40))) assert.ok(hour(t) >= 9 && hour(t) <= 20, `${name} at ${h}:40 is ${hour(t)}`);
+  assert.equal(nextDay(at(28, 15), at(28, 11)), at(29, 15)); assert.equal(nextDay(at(20, 15), at(28, 11)), at(29, 15), "a late one goes to tomorrow, not to the day after it was due");
+  assert.equal(nextDay(at(28, 3), at(28, 11)), at(29, 10), "and never to three in the morning");
+});
+test("the times offered for a day are the half hours the office is open, and none that has passed", () => {
+  const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime(), text = (l) => l.map((t) => new Date(t).toTimeString().slice(0, 5));
+  const all = text(halfHours(at(29, 0), at(28, 12))); assert.equal(all[0], "09:30"); assert.equal(all.at(-1), "19:00"); assert.equal(all.length, 20);
+  assert.equal(text(halfHours(at(28, 0), at(28, 16, 10)))[0], "16:30"); assert.deepEqual(halfHours(at(28, 0), at(28, 21)), []);
 });
 
 // ---------- what a student worries about, and why students are lost ----------
@@ -121,4 +133,7 @@ test("the cost of a thousand applicants adds up from what each message costs", (
   assert.equal(r.rows.find((x) => x[0] === "WhatsApp replies")[2], 1035); // the first 1,000 replies are free
   assert.equal(r.total, 1535); assert.equal(r.each, 1.54);
   assert.equal(perThousand({ wa: 1, sms: 0 }).total, 0);
+});
+test("a student who is waiting for a reply is counted as waiting, not as a follow-up for today too", () => {
+  assert.equal(dueToday(lead({ due: now }), now), true); assert.equal(dueToday(lead({ due: now, wait: now - HOUR }), now), false);
 });

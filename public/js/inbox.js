@@ -5,21 +5,22 @@ import { flip, enter, shutter, wipe } from "./anim.js";
 import { startCall } from "./call.js";
 import { gist } from "./brief.js";
 import * as A from "./api.js";
-import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, followUps, SAVED, fill, readyFor } from "./insights.js";
+import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, SAVED, fill, readyFor } from "./insights.js";
+import { times, pickTime, picking } from "./when.js";
 import { minds, parents } from "./minds.js";
 import { outcome, visit, undoable, tally } from "./counsel.js";
 import { avatar, waited } from "./today.js";
 import { ready, hello, writer } from "./writer.js";
 
 const SHOWN = 120; // rows on screen at once
-let app, open = null, thread = [], shelf = "all", only = "all", pane = "chat", pending = null, peeks = {}, channel = "whatsapp", busy = false, loadSeq = 0, seen = new Set(), typer, told = 0, ai = {}, pen = null;
+let app, open = null, thread = [], shelf = "all", only = "all", find = "", pane = "chat", seeking = false, pending = null, peeks = {}, channel = "whatsapp", busy = false, loadSeq = 0, seen = new Set(), typer, told = 0, ai = {}, pen = null;
 const drafts = new Map(); // half-typed replies
 const over = (l) => l.stage === "Enrolled" || l.stage === app.S.lost, first = (l) => l.name.split(" ")[0], lead = () => app.lead(open);
 const SHELVES = [["all", "All", () => true], ["waiting", "Waiting", (l) => !!l.wait], ["today", "Today", (l) => !over(l) && dueToday(l)], ["late", "Overdue", (l) => !over(l) && isLate(l)]];
 
 export const setup = (tools) => { app = tools; };
 export const current = () => open;
-export function forget() { pending?.now(); drafts.clear(); peeks = {}; open = null; thread = []; shelf = only = "all"; pane = "chat"; ai = {}; }
+export function forget() { pending?.now(); drafts.clear(); peeks = {}; open = null; thread = []; shelf = only = "all"; find = ""; seeking = false; pane = "chat"; ai = {}; }
 export const drop = () => { pending?.drop(); pending = null; };
 
 // ---------- what the server says while the page is open ----------
@@ -54,9 +55,12 @@ export function drawInbox(host, isFirst) {
   }
   paint(isFirst);
 }
+// Who is waiting, on which channel, and for a lead or a manager also for whom. What was said is sent only to the student's own counsellor.
+const WAY = { whatsapp: "Wrote on WhatsApp", sms: "Sent an SMS", email: "Sent an email", chat: "Wrote in the web chat", form: "Filled in the enquiry form", walkin: "Came to the office", call: "Tried to call", video: "Tried to video call" };
 const row = (l) => {
-  const said = l.wait ? l.ask || (l.wch === "walkin" ? "Came to the office" : l.wch === "call" || l.wch === "video" ? "Tried to call" : "Waiting for an answer") : l.stop ? "Asked for no contact" : l.due && !over(l) ? `Follow-up ${until(l.due).replace(" late", " overdue")}` : l.lost || (l.stage === "Enrolled" ? "Enrolled" : "Nothing planned");
-  return `<button title="${esc(l.name)}" class="ib-row ${l.id === open ? "on" : ""} ${l.wait ? "wait" : ""}" data-id="${l.id}">${avatar(l.name)}<b>${esc(l.name)}</b><time class="${l.wait ? waitLevel(l.wait) : ""}">${here(l) ? "Online" : l.wait ? waited(l.wait) : l.touched ? ago(l.touched).replace(" ago", "") : ""}</time><span class="${!l.wait && isLate(l) && !over(l) ? "bad" : ""}">${esc(said)}</span><small>${esc(l.roll)}<i class="st1">${esc(l.stage)}</i></small></button>`;
+  const said = l.wait ? l.ask || WAY[l.wch] || "Waiting for an answer" : l.stop ? "Asked for no contact" : l.due && !over(l) ? `Follow-up ${until(l.due).replace(" late", " overdue")}` : l.lost || (l.stage === "Enrolled" ? "Enrolled" : "Nothing planned"), late = !l.wait && isLate(l) && !over(l);
+  const pic = l.wait ? l.wch : l.stop || over(l) ? "" : l.due ? "clock" : "", who = app.S.me.role === "counsellor" ? "" : app.staffName(l.owner).split(" ")[0];
+  return `<button title="${esc(l.name)}" class="ib-row ${l.id === open ? "on" : ""} ${l.wait ? "wait" : ""}" data-id="${l.id}">${avatar(l.name)}<b>${esc(l.name)}</b><time class="${l.wait ? waitLevel(l.wait) : ""}">${here(l) ? "Online" : l.wait ? waited(l.wait) : l.touched ? ago(l.touched).replace(" ago", "") : ""}</time><span class="${late ? "bad" : ""}" ${l.wait ? `data-ch="${l.wch}"` : ""}>${pic ? icon(pic) : ""}<span>${esc(said)}</span></span><small>${esc(l.roll)}${who ? `, ${esc(who)}` : ""}<i class="st1">${esc(l.stage)}</i></small></button>`;
 };
 function paint(isFirst) {
   const rows = queue(), mine = app.S.leads.filter((l) => l.stage !== app.S.lost); if (!$("#rows")) return;
@@ -74,7 +78,7 @@ const can = (l, ch) => (ch === "note" ? true : ch === "chat" ? l.chat : l.stop ?
 export const channelFor = (l) => (l.online || l.stop ? ["chat"] : [l.wch === "chat" ? "" : l.wch, "whatsapp", "email", "chat"]).find((ch) => ["whatsapp", "sms", "email", "chat"].includes(ch) && can(l, ch)) || "note";
 export async function pick(id, focus) {
   if (!id || !app.lead(id)) return;
-  if (id !== open) { pending?.now(); only = "all"; pane = "chat"; }
+  if (id !== open) { pending?.now(); only = "all"; find = ""; seeking = false; pane = "chat"; }
   open = id; thread = []; seen = new Set(); channel = channelFor(lead());
   if (app.tab() !== "inbox") app.go("inbox"); else { paint(); drawThread(); }
   if (await load(id)) { shutter($(".ib-facts .num")); if (focus) $("#text")?.focus({ preventScroll: true }); }
@@ -95,19 +99,18 @@ function drawThread() {
   // The conversation in the middle, the person on the right, the way every shared inbox lays it out.
   el.innerHTML = `<div class="ib-talk"><header class="ib-head"><button class="ib-back" id="back" aria-label="Back to the list">${icon("back")}</button>${avatar(l.name)}<div><h2 id="nm">${esc(l.name)}</h2><p class="ib-facts"><span>${esc(l.roll)}</span><span class="num">${icon("lock")}<span>${hidden(l)}</span></span></p></div>
       <div class="ib-acts"><button class="btn line" id="call">${icon("call")}<span>Call</span></button><button class="btn line icon1" id="video" title="Video call" aria-label="Video call">${icon("video")}</button><button class="btn line icon1" id="later" title="Follow up later" aria-label="Follow up later">${icon("clock")}</button><button type="button" class="btn line icon1" id="info" title="Student details" aria-label="Student details">${icon("people")}</button><button type="button" class="btn line icon1" id="untall" title="Show the top again (Esc)" aria-label="Show the top again">${icon("down1")}</button></div></header>
-    <div id="notices"></div>
+    <div class="ib-kinds" id="kinds" role="toolbar" aria-label="Show in the chat"></div><div id="notices"></div>
     <div class="ib-chat"><div class="ib-log"><div class="events" id="events" role="region" aria-label="Conversation" tabindex="0"></div><button type="button" id="latest" class="btn line" hidden>Jump to newest</button><p id="typing" aria-live="polite"></p></div>
       <form class="ib-send" id="composer"><div id="suggest"></div>
         <div class="ib-by" role="radiogroup" aria-label="Send by">${["whatsapp", "sms", "email", "chat", "note"].map((c) => `<label title="${CH[c]}"><input type="radio" name="ch" value="${c}" ${c === channel ? "checked" : ""}><span>${CH[c]}</span></label>`).join("")}</div>
-        <div class="byline" id="byline" aria-live="polite"></div>
+        <p class="ib-rule" id="rule" hidden></p><div class="byline" id="byline" aria-live="polite"></div>
         <div class="ib-box"><textarea id="text" rows="1" maxlength="1000" aria-label="Message"></textarea><div class="ib-bar"><button type="button" class="aiw" id="aiw"></button><p id="hint"></p><span id="count"></span><button class="btn main send" aria-label="Send">${icon("send")}<span>Send</span></button></div></div>
         <p class="err" id="cerr" role="alert"></p><div id="after"></div></form></div></div>
-    <aside class="ib-info" aria-label="Student details"><button type="button" class="btn line" id="chatback">${icon("back")}Back to the chat</button><nav id="path" aria-label="Stage"></nav><div id="brief"></div><div class="ib-details" id="side"></div><label class="ib-only">Show in the chat<select id="only">${[["all", "Everything"], ["msg", "Messages only"], ["calls", "Calls and visits"], ["notes", "Notes only"]].map(([k, n]) => `<option value="${k}" ${k === only ? "selected" : ""}>${n}</option>`).join("")}</select></label></aside>`;
+    <aside class="ib-info" aria-label="Student details"><button type="button" class="btn line" id="chatback">${icon("back")}Back to the chat</button><nav id="path" aria-label="Stage"></nav><div id="brief"></div><div class="ib-details" id="side"></div></aside>`;
   const show = (k) => { pane = k; el.dataset.pane = k; };
   show(pane); $("#info").onclick = () => show("details"); $("#chatback").onclick = () => show("chat");
   $("#back").onclick = () => { open = null; drawThread(); paint(); };
   $("#call").onclick = () => ring("call"); $("#video").onclick = () => ring("video"); $("#later").onclick = () => later(lead());
-  $("#only").onchange = (e) => { only = e.target.value; show("chat"); drawEvents(); };
   $$("[name=ch]", el).forEach((r) => (r.onchange = () => { channel = r.value; hint(); }));
   const ev = $("#events"), latest = $("#latest"), away = () => ev.scrollHeight - ev.scrollTop - ev.clientHeight;
   let stick = true;
@@ -140,6 +143,8 @@ function composer(l) {
     if (channel === "chat" && lead()?.online && Date.now() - told > 2500) { told = Date.now(); app.line()?.send({ t: "type", id: open }); }
   };
   box.onkeydown = (e) => {
+    // Ctrl and Enter: send, and open whoever is next in line.
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && box.value.trim() && !box.value.startsWith("/")) { e.preventDefault(); const n = queue().find((x) => x.wait && x.id !== l.id); $("#composer").requestSubmit(); return n && !$("dialog") && pick(n.id, true); }
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const pickd = box.value.startsWith("/") && $("#suggest button"); pickd ? pickd.click() : $("#composer").requestSubmit(); }
     if (e.key === "Escape") { box.blur(); tall(false); }
   };
@@ -214,7 +219,7 @@ const COST = { whatsapp: "About ₹0.12 a reply, after 1,000 free each month.", 
 function hint() {
   const el = $("#hint"), l = lead(), form = $("#composer"); if (!el || !l) return;
   // A student who asked for no contact is left alone until they write again.
-  const was = form.classList.contains("quiet"), box = $("#text"), say = (t, warn) => { el.textContent = el.title = t; el.classList.toggle("warn", !!warn); };
+  const was = form.classList.contains("quiet"), box = $("#text"), rule = $("#rule"), say = (t, warn) => { el.textContent = el.title = warn ? "" : t; rule.hidden = !warn; rule.innerHTML = warn ? icon("alert") + `<span>${esc(t)}</span>` : ""; };
   form.classList.toggle("quiet", !!l.stop); $$("[name=ch]", form).forEach((r) => (r.disabled = !can(l, r.value)));
   for (const b of $$("#call,#video")) b.disabled = !!l.stop && !(l.chat && l.online);
   $("#later").disabled = !!l.stop;
@@ -232,10 +237,23 @@ function typing(yes) {
 }
 
 // ---------- the conversation ----------
-const CALLS = ["call", "video", "walkin"];
+const CALLS = ["call", "video", "walkin"], kind = (ch) => (["call", "video"].includes(ch) ? "call" : ch === "form" ? "chat" : ch);
+// Everything a student ever sent is on one timeline. These chips narrow it to one channel, and the glass looks for a word.
+const KINDS = [["whatsapp", "WhatsApp"], ["sms", "SMS"], ["email", "Email"], ["chat", "Website"], ["call", "Calls"], ["walkin", "Visits"], ["note", "Notes"]];
+function drawKinds() {
+  const el = $("#kinds"); if (!el) return;
+  const has = KINDS.map(([k, n]) => [k, n, thread.filter((e) => e.ch !== "system" && kind(e.ch) === k).length]).filter(([, , n]) => n), k = JSON.stringify([has, only, seeking, open]); if (el.dataset.k === k) return;
+  el.dataset.k = k; el.hidden = has.length < 2 && !seeking;
+  el.innerHTML = seeking ? `<label>${icon("search")}<input type="search" id="look1" placeholder="Find a word in this conversation" aria-label="Find a word in this conversation" value="${esc(find)}"></label><button type="button" data-seek title="Close" aria-label="Close the search">${icon("close")}</button>`
+    : `<button type="button" data-kind="all" aria-pressed="${only === "all"}">Everything</button>${has.map(([id, name, n]) => `<button type="button" data-kind="${id}" data-ch="${id}" aria-pressed="${only === id}">${icon(id)}${name}<em>${n}</em></button>`).join("")}<button type="button" data-seek title="Find a word in this conversation" aria-label="Find a word in this conversation">${icon("search")}</button>`;
+  $$("[data-kind]", el).forEach((b) => (b.onclick = () => { only = b.dataset.kind; seen.clear(); drawEvents(); }));
+  $("[data-seek]", el).onclick = () => { seeking = !seeking; find = ""; drawEvents(); $("#look1")?.focus(); };
+  const box = $("#look1", el); if (box) { box.oninput = () => { find = box.value.trim().toLowerCase(); drawEvents(); }; box.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); $("[data-seek]", el).click(); } }; }
+}
 function drawEvents() {
   const el = $("#events"), l = lead(); if (!el || !l) return;
-  const fits = (e) => only === "all" || (only === "msg" ? ![...CALLS, "system", "note"].includes(e.ch) : only === "calls" ? CALLS.includes(e.ch) : e.ch === "note"), asks = l.wait && [...thread].reverse().find((e) => e.dir === "in");
+  drawKinds();
+  const fits = (e) => (only === "all" || kind(e.ch) === only) && (!find || e.text.toLowerCase().includes(find)), asks = l.wait && [...thread].reverse().find((e) => e.dir === "in");
   let d = "", html = "";
   const list = thread.filter(fits), said = (e) => e && e.ch !== "system" && !CALLS.includes(e.ch);
   for (const [i, e] of list.entries()) {
@@ -246,7 +264,7 @@ function drawEvents() {
       : CALLS.includes(e.ch) ? `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-fact" title="${foot}">${icon(e.ch)}<p>${esc(e.text)}</p><footer>${by}, ${clock(e.ts)}${sim}</footer></article>`
       : `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-ev ${e.ch === "note" ? "note" : e.dir} ${last ? "last" : ""}">${last ? avatar(e.dir === "in" ? l.name : e.who) : ""}<div class="bub"><p>${esc(e.text)}</p><footer title="${foot}">${e.ch === "note" ? `Note by ${by}` : CH[e.ch]}, ${clock(e.ts)}${sim}${pin}</footer></div>${e === asks ? `<b class="late1">${/now/i.test(waited(l.wait)) ? "Waiting for a reply" : `No reply for ${waited(l.wait).toLowerCase()}`}</b>` : ""}</article>`;
   }
-  el.innerHTML = html || `<p class="none">Nothing of this kind yet.</p>`;
+  el.innerHTML = html || `<p class="none">${find ? "Nobody wrote that here." : "Nothing of this kind yet."}</p>`;
   drawBrief(); drawSuggest(); drawNotices(); hint(); el.scrollTop = el.scrollHeight;
   const news = $$("[data-ev]", el).filter((x) => !seen.has(x.dataset.ev));
   enter(news.slice(-6), { y: 12, step: 35 });
@@ -288,15 +306,13 @@ function drawPath() {
   $$("[data-to]", el).forEach((b) => (b.onclick = () => app.moveTo(l.id, b.dataset.to)));
 }
 const setDue = (l, t, ok = "Follow-up set") => app.act(() => A.api("POST", `/lead/${l.id}/due`, { due: t }), ok);
-// Only the buttons inside `root`: the details panel redraws while the small window is open, and must not take over its buttons.
-const slots = (root, l, close) => { $$("[data-due]", root).forEach((b) => (b.onclick = () => { close?.(); setDue(l, +b.dataset.due); })); const w = $("#when", root); if (w) w.onchange = () => { const t = new Date(w.value).getTime(); if (t > Date.now()) { w.blur(); close?.(); setDue(l, t); } }; };
-const times = () => `<div class="pickt">${followUps().map(([k, t]) => `<button type="button" class="btn line" data-due="${t}">${k}</button>`).join("")}</div><label class="when1">Or pick a time<input type="datetime-local" id="when"></label>`;
-function later(l) { modal(`<h2>When will you get back to ${esc(first(l))}?</h2><p>They come back to the top of your Home page at that time.</p>${times()}`, (d, close) => slots(d, l, close)); }
+function later(l) { modal(`<h2>When will you get back to ${esc(first(l))}?</h2><p>They come back to the top of your Home page at that time.</p>${times()}`, (d, close) => pickTime(d, (t) => { close(); setDue(l, t); })); }
 const date = (t) => new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 function drawSide() {
   drawPath(); hint();
   const el = $("#side"), l = open && lead(), S = app.S, boss = S.me.role === "manager"; if (!el || !l) return;
-  if (el.contains(document.activeElement) && document.activeElement.matches("select,input")) return;
+  if ((el.contains(document.activeElement) && document.activeElement.matches("select,input")) || (el.dataset.of === l.id && picking(el))) return; // do not redraw under their hands
+  el.dataset.of = l.id;
   const h = score(l, S.stages), asked = topics(thread.filter((e) => e.dir === "in").map((e) => e.text).join(" "));
   el.innerHTML = `<section><h3>Next follow-up</h3>${l.stop ? `<p>None. They asked for no contact.</p>` : `<p class="lead1 ${isLate(l) ? "bad" : ""}">${l.due ? `${day(l.due) === "Today" ? "Today" : new Date(l.due).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, ${clock(l.due)}` : "Not planned"}</p>${times()}${over(l) ? "" : `<button class="btn line" id="visit">${icon("walkin")}Book a campus visit</button>`}`}</section>
     <section><h3>Student</h3><dl><dt>Course</dt><dd>${esc(l.course)}</dd><dt>Language</dt><dd>${esc(l.lang)}</dd>${l.city ? `<dt>City</dt><dd>${esc(l.city)}</dd>` : ""}<dt>Came by</dt><dd>${esc(cameBy(l.source))}</dd>${asked.length ? `<dt>Asked about</dt><dd>${esc(asked.join(", "))}</dd>` : ""}
@@ -304,7 +320,7 @@ function drawSide() {
       <dt>Agreed to contact</dt><dd>${l.stop ? `<span class="bad">Withdrawn on ${date(l.stop)}</span>` : l.consent?.when ? `${date(l.consent.when)}<small>${esc(l.consent.how)}</small>` : "Not recorded"}</dd></dl><button class="btn line" id="edit">Edit details</button></section>
     ${over(l) ? "" : `<section><h3>Chance of joining</h3><p class="lead1"><span class="heat1 ${h.label.toLowerCase()}">${h.label}</span>${h.points} out of 100</p><ul class="why1">${h.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>`}
     <section><h3>More</h3><div class="links">${over(l) ? "" : `<button id="nojoin">Mark as not joining</button>`}<button id="past">See every change</button>${boss ? `<button id="looked">See who opened this student</button>` : ""}${l.stop ? "" : `<button id="nocall">They asked for no contact</button>`}${boss ? `<button id="wipe" class="bad">Erase this student</button>` : ""}</div></section>`;
-  slots(el, l);
+  pickTime(el, (t) => { el.dataset.of = ""; setDue(l, t); });
   const on = (id, fn) => { const b = $("#" + id, el); if (b) b.onclick = fn; };
   on("visit", () => { const via = channelFor(l) === "note" ? "whatsapp" : channelFor(l); visit(first(l), via, async (text, at) => { await deliver(l, via, text); await setDue(l, at, "Visit booked"); }); });
   on("looked", () => app.go("security", { part: "log", lead: l.id })); on("edit", () => edit(l)); on("nojoin", () => app.moveTo(l.id, S.lost));

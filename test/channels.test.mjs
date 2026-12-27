@@ -74,7 +74,7 @@ test("the Gmail script and the server understand each other, both ways", async (
   assert.equal((await fetch(url, { method: "POST", headers: { "x-signature": "0".repeat(64) }, body: o.payload })).status, 401);
   const l = await find("Mail Student"); assert.equal((await boss("GET", `/lead/${l.id}`)).json.events.filter((e) => e.dir === "in").length, 1);
   const n = (await sent()).length; assert.equal((await boss("POST", `/lead/${l.id}/send`, { channel: "email", text: "Two lakh a year." })).status, 200);
-  const e = { postData: { contents: (await sent())[n].body } }; 
+  const e = { postData: { contents: (await sent()).slice(n).find((x) => x.body.includes(MAIL)).body } }; // other tests use the same stand-in at the same time
   assert.equal(g.doPost(e), "sent"); assert.equal(g.doPost(e), "refused"); assert.equal(mails.length, 1); assert.equal(mails[0][0], MAIL); assert.ok(mails[0][2].startsWith("Two lakh a year."));
   assert.equal(g.doPost({ postData: { contents: JSON.stringify({ mail: JSON.stringify({ to: "x@y.z", ts: Date.now() }), sig: "bad" }) } }), "refused");
 });
