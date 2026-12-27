@@ -1093,3 +1093,21 @@ dialog.ngbox{width:min(440px,calc(100vw - 24px))}.ng1{display:grid;gap:14px}.ng1
 @media(prefers-reduced-motion:reduce){#scene{transition:none}}:root[data-still] #scene{transition:none}
 @media print{#scene{display:none}}
 .page[data-scene=inbox] #view .events h3{align-self:center;width:max-content;margin-inline:auto;padding:2px 10px;border-radius:10px;background:var(--box)}.page[data-scene=inbox] #view :is(.ib-sys,.ib-fact){padding:2px 10px;border-radius:10px;background:var(--box)}
+
+/* the menu's smaller pages, live lists and last students (side.js); a slim menu and small screens show the pages alone */
+.nav-g{display:contents}.app :is(.nav-x,.nav-s,.nav-r){display:none}
+@media(min-width:1000px){
+  :root:not([data-thin-nav]) .app>.nav{padding:0 8px 8px;scrollbar-width:thin;scrollbar-color:var(--rule2) transparent}:root:not([data-thin-nav]) .nav-brand{position:sticky;top:0;z-index:2;height:52px;background:var(--side)}
+  :root:not([data-thin-nav]) .nav nav .nav-item{height:33px;font-size:13.5px}:root:not([data-thin-nav]) .nav-g{position:relative;display:block}
+  :root:not([data-thin-nav]) .nav-g>.nav-item{padding-right:34px}
+  :root:not([data-thin-nav]) .nav-x{position:absolute;top:4px;right:5px;display:grid;place-items:center;width:25px;height:25px;border-radius:7px;color:var(--faint)}.nav-x:hover{background:var(--hover);color:var(--text)}.nav-x .i{width:14px;height:14px;transition:transform .2s var(--out)}.nav-x[aria-expanded=false] .i{transform:rotate(-90deg)}
+  :root:not([data-thin-nav]) .nav-s:not([hidden]){display:grid;gap:1px;margin:2px 0 6px 19px;padding-left:10px;border-left:1px solid var(--rule2)}
+  .nav-s button{display:flex;align-items:center;gap:8px;width:100%;height:27px;padding:0 9px;border-radius:7px;color:var(--dim);font-size:12.8px;text-align:left;white-space:nowrap}.nav-s button:hover{background:var(--hover);color:var(--text)}.nav-s button[aria-current=true]{background:var(--pick);color:var(--act);font-weight:600}
+  .nav-s i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--c)}.nav-s span,.nav-r span:not(.av){overflow:hidden;text-overflow:ellipsis}.nav-s b{margin-left:auto;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+  :root:not([data-thin-nav]) .nav-r:not([hidden]){display:grid;gap:1px;margin-top:8px;padding-top:9px;border-top:1px solid var(--rule)}.nav-r h2{margin:0 9px 4px;color:var(--faint);font-size:11.5px;font-weight:600}
+  .nav-r button{display:flex;align-items:center;gap:9px;width:100%;height:30px;padding:0 9px;border-radius:7px;color:var(--dim);font-size:12.8px;text-align:left;white-space:nowrap}.nav-r button:hover{background:var(--hover);color:var(--text)}.app .nav-r .av{width:21px;height:21px;font-size:8.5px}
+  :root:not([data-thin-nav]) .app .nav-more{padding:8px 0 4px}
+  :root:not([data-thin-nav]) .ws{display:none}
+}
+@media(prefers-reduced-motion:reduce){.nav-x .i{transition:none}}
+@media(min-width:1000px) and (max-width:1500px){:root:not([data-thin-nav]) .app .top-find{width:auto;min-width:0}:root:not([data-thin-nav]) .app .top:has(#imp:not([hidden])) .top-find :is(span,kbd){display:none}:root:not([data-thin-nav]) .app .top h1{white-space:nowrap}.app .top .btn{flex:none}}

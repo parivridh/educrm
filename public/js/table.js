@@ -13,6 +13,10 @@ let S, app, f = blank(), sort = ["touched", -1], page = 0, picked = new Set(), s
 // Another page asks for a view or a stage, such as { view: "Overdue" } or { stage: "Applied" }.
 export const show = (how) => { if (how.view || how.stage || how.ids) f = { ...blank(), ...how }; page = 0; panel = ""; };
 
+// How many students are on each ready-made list, and which list is open now.
+export const tally = (state) => { S = state; return Object.fromEntries(Object.entries(VIEWS).map(([k, is]) => [k, S.leads.filter(is).length])); };
+export const viewing = () => (f.ids || f.stage ? "" : f.view);
+
 const owner = (l) => S.staff.find((s) => s.id === l.owner)?.name || "Nobody";
 const pts = (l) => score(l, S.stages).points;
 const COLS = [

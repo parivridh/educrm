@@ -20,6 +20,6 @@ test("a saved width that is not a number is ignored", () => {
   assert.equal(fit("nav", "260"), 260);
 });
 test("on a computer the menu starts as a slim strip, until the person sizes it", () => {
-  assert.equal(first("nav", null, 1024), PANELS.nav.thin); assert.equal(first("nav", null, 1270), PANELS.nav.thin);
+  assert.equal(first("nav", null, 1024), PANELS.nav.thin); assert.equal(first("nav", null, 1270), PANELS.nav.usual, "room for the whole menu");
   assert.equal(first("nav", "216", 1024), 216); assert.equal(first("ib", null, 1024), PANELS.ib.usual); assert.equal(first("nav", null, 390), PANELS.nav.usual, "a phone has its own menu");
 });

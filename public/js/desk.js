@@ -29,6 +29,7 @@ import * as desk from "./frontdesk.js";
 import { drawFees } from "./fees.js";
 import { again } from "./guide.js";
 import * as channels from "./channels.js";
+import { side, wire, drawSide } from "./side.js";
 import { scene } from "./scenes.js";
 import * as secure from "./secure.js";
 import * as B from "./boss.js";
@@ -50,7 +51,7 @@ const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.sta
 
 // What every page may use.
 const app = {
-  get S() { return S; }, been: () => been(), tab: () => tab, open: () => lead(inbox.current()), line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
+  get S() { return S; }, been: () => { been(); beside(); }, tab: () => tab, open: () => lead(inbox.current()), line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
   go, title, sure, moveTo, tomorrow: (id) => act(() => A.api("POST", `/lead/${id}/due`, { due: nextDay(new Date().setHours(11, 0, 0, 0)) }), "Follow-up set for tomorrow, 11 am"), takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus, order) => inbox.pick(id, focus, order), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
 };
 inbox.setup(app); desk.setup(app); queueing.setup(app);
@@ -139,7 +140,7 @@ const hear = (m) => S && Object.hasOwn(ON, m.t) && ON[m.t](m);
 function frame() {
   const item = (id, pic, text, tip = text) => `<button class="nav-item" ${id} title="${tip}">${icon(pic)}<span>${text}</span><em></em></button>`;
   $("#app").innerHTML = `<div class="app"><aside class="nav" aria-label="Menu"><a class="nav-brand" href="/" target="_top" title="Back to the home page"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></a>
-      <nav aria-label="Pages">${MENU[S.me.role].map((k) => item(`data-tab="${k}"`, PAGES[k][1], PAGES[k][0])).join("")}</nav>
+      <nav aria-label="Pages">${side(S.me.role, MENU[S.me.role], (k) => item(`data-tab="${k}"`, PAGES[k][1], PAGES[k][0]))}</nav>
       <div class="nav-more">${S.demo && !accounts() ? `<h2>Try the demo</h2>${S.me.role === "counsellor" ? item('id="sim"', "hub", "Test", "Test channels") : ""}${item('id="five"', "play", "Guide", "Five things to try")}` : ""}</div>
       <div class="nav-foot"><button class="me" id="who" title="Your settings">${avatar(S.me.name)}<span><b>${esc(S.me.name)}</b><em><i id="net" title="Live connection"></i>${ROLE[S.me.role]}</em></span></button></div></aside>${sash("nav")}
     <div class="page"><header class="top">${embedded ? "" : `<span class="top-go"><button type="button" id="goback" title="Back" aria-label="Back" disabled>${icon("left")}</button><button type="button" id="goon" title="Forward" aria-label="Forward" hidden>${icon("arrow")}</button></span>`}<button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><button type="button" class="ws" id="ws" title="Your settings"><img src="/icon.svg" alt="" width="20" height="20"><b>Admissions</b>${icon("down1")}</button><div class="top-t"><h1 id="ttl"></h1><p id="sub"></p></div><div class="al1" id="al1" hidden></div><button class="top-find" id="seek" aria-label="Find a student, Ctrl K">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" || accounts() ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button><button type="button" class="top-me" id="who2" title="${esc(S.me.name)}, ${ROLE[S.me.role]}. Your settings">${avatar(S.me.name)}<span class="sr">Your settings</span></button></header>
@@ -150,7 +151,7 @@ function frame() {
   // Asked for on the front page: show this person around, once.
   const q = new URLSearchParams(location.search);
   if (q.has("learn")) { q.delete("learn"); history.replaceState(null, "", location.pathname + (q.size ? "?" + q : "")); setTimeout(tour, 900); }
-  $$("[data-tab]").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+  $$("[data-tab]").forEach((b) => (b.onclick = () => go(b.dataset.tab, b.dataset.tab === "students" ? { view: "All students" } : {}))); wire(app, A.office);
   const on = (id, fn) => { const b = $("#" + id); if (b) b.onclick = fn; };
   on("imp", () => bringIn(S, trouble)); on("walk", desk.addStudent); on("sim", () => go("channels")); on("five", () => { again(); go("home"); }); on("who", profile); on("who2", profile); on("ws", profile); on("seek", jump);
   view();
@@ -178,7 +179,7 @@ function reopen(p) {
   // Only the student card came or went: the page under it stays as it is.
   if (p.tab === tab && tab !== "inbox" && (p.card || inbox.card())) { p.card && lead(p.card) ? inbox.pick(p.card) : inbox.shut(); quiet--; return arrows(); }
   if (!MENU[S.me.role].includes(p.tab)) go(MENU[S.me.role][0]);
-  else if (p.tab === "inbox" && lead(p.lead)) inbox.pick(p.lead);
+  else if (p.tab === "inbox" && lead(p.lead)) { if (tab !== "inbox") go("inbox"); inbox.pick(p.lead); }
   else if (p.tab === "inbox") { go("inbox"); if (!p.lead) inbox.list(); }
   else { go(p.tab, { ...p.how, ...(p.part && { part: p.part }) }); if (p.card && lead(p.card)) inbox.pick(p.card); }
   quiet--; arrows();
@@ -202,11 +203,13 @@ function view() {
   paint(true); scene(app, tab);
   if (old1) { const way = Math.sign(all.findIndex((b) => b.dataset.tab === tab) - all.indexOf(old1)); if (way) turn(v, way); glideTo($(".nav nav"), old1); }
 }
+const beside = () => S && drawSide(app, tab, tab === "inbox" ? inbox.current() : inbox.card());
 function paint(first = false) {
   const v = $("#view"); if (!S || !v) return;
   counts(); nudges.draw(app);
   ({ fees: () => drawFees(v, S, app), channels: () => channels.drawChannels(v, S, app, first), home: () => drawHome(v, S, app, first), inbox: () => inbox.drawInbox(v, first), students: () => drawTable(v, S, app), calendar: () => drawCalendar(v, S, app), pipeline: () => drawPipeline(v, S, app, first), reports: () => drawReports(v, S, app, first), security: () => secure.drawSecurity(v, S, app, first) })[tab]();
   if (tab !== "inbox" && inbox.card()) inbox.drawInbox(); // the card lying over the page
+  beside();
 }
 // The numbers beside the menu: who is waiting, what is due, and who is at the door.
 function counts() {
