@@ -58,7 +58,7 @@ const WAITS = { 0: 128, 7: 12, 8: 47, 15: 4, 16: 74, 23: 26, 24: 185, 3: 96, 12:
 const PUT = ["fair", "site", "social", "poster", "school"]; // where those who filled in the form had found the college
 const TWIN = 1, AGAIN = "Which documents do I need for admission?"; // the student who is there twice, and what they asked the second time
 const CHATTED = [10, 16, 30]; // who began in the web chat on the college's own site
-const RANG = 24; // who called while nobody was at the desk
+const RANG = 24; // who came by three channels within the hour, the last of them a call that nobody took
 const LOST_FOR = { 4: 0, 13: 1, 20: 0, 31: 1 }; // who left, and which of the reasons they gave
 // When the office gets back to whoever is not waiting: 0 is later today, 1 is tomorrow, and -1 was yesterday and is late.
 const PLAN = [1, 0, -1, 1, 2, 0, 3, 1, -1, 0, 2, 4, -1, 1, 2, 0, 5, 3];
@@ -74,10 +74,11 @@ export function makeLeads(now) {
   const later = () => { const t = Math.ceil((now + IST + (0.5 + rnd() * 3) * HOUR) / (30 * MIN)) * 30 * MIN - IST; return midnight(t) === midnight(now) && hour(t) >= 9.5 && hour(t) <= 19 ? t : hour(now) < 9.5 ? slot(0) : slot(1); };
   const leads = FIRST.map((first, i) => {
     const last = LAST[(i * 5) % LAST.length], stage = STAGES[[0, 1, 1, 2, 2, 3, 4, 0][i % 8]], gone = i in LOST_FOR, wait = !gone && WAITS[i], news = stage === "New" && !gone;
-    const way = pick(["form", "whatsapp", "call", "walkin", "email", "sms"]), source = CHATTED.includes(i) ? "chat" : i === RANG ? "call" : way, course = COURSES[(i * 3 + (i >> 2) * 4) % COURSES.length], events = [];
+    const way = pick(["form", "whatsapp", "call", "walkin", "email", "sms"]), source = CHATTED.includes(i) ? "chat" : i === RANG ? "form" : way, course = COURSES[(i * 3 + (i >> 2) * 4) % COURSES.length], events = [];
     const add = (ts, ch, dir, text) => events.push({ ts: Math.round(ts), ch, dir, text });
     const hello = (ts, q) => add(ts, source, "in", source === "form" ? "Filled in the enquiry form" : source === "call" ? (news ? "Missed call" : "Incoming call, 2 min 14 sec") : source === "walkin" ? "Visited the front desk" : TALKS[q][0]);
-    if (news) hello(now - wait * MIN, i % TALKS.length);
+    if (i === RANG) { hello(now - (wait + 38) * MIN); add(now - (wait + 21) * MIN, "whatsapp", "in", TALKS[3][0]); add(now - wait * MIN, "call", "in", "Missed call"); }
+    else if (news) hello(now - wait * MIN, i % TALKS.length);
     else {
       let t = now - (2 + rnd() * 9) * DAY; t = midnight(t) + (8.5 + rnd() * 12) * HOUR;
       const turns = gone ? 1 : 1 + Math.floor(rnd() * 3), gap = Math.max(0, now - t - DAY) / turns, end = now - ((wait || 20) + 15) * MIN;

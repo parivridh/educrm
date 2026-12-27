@@ -195,8 +195,9 @@ function letters() {
   el.textContent = !v || v.startsWith("/") ? "" : channel === "sms" ? `${v.length} letters, ${smsParts(v)} SMS` : v.length > 700 ? `${v.length} of 1000` : "";
 }
 function suggestions() {
-  const l = lead(), last = l?.wait && l.wch !== "file" && [...thread].reverse().find((e) => e.dir === "in");
-  const hit = last ? answers(last.text, l, app.S.left) : [];
+  const l = lead(), came = l?.wait && l.wch !== "file" ? thread.filter((e) => e.dir === "in").reverse() : [], rang = came[0]?.text === "Missed call", last = came.find((e) => e.text !== "Missed call") || came[0];
+  // After a missed call, the answer to what they had written before it, with a sorry in front.
+  const hit = !last ? [] : last === came[0] || !rang ? answers(last.text, l, app.S.left) : answers(last.text, l, app.S.left).map((t) => `Sorry we missed your call, ${first(l)}. ${t}`);
   return last && !hit.length && !thread.some((e) => e.dir === "out") ? [hello(l)] : hit.slice(0, 2);
 }
 // What the AI wrote is used only while the conversation is still the one it read.

@@ -182,7 +182,7 @@ const ANSWERS = [
   [/hostel/i, "Hostel is optional and billed separately from tuition. Shall I send you the room options?"],
   [/last date|deadline|apply/i, "I can check the last date for {course} and help you apply today. Shall we start?"],
   [/two parts|instal|pay|fee/i, "I can explain the fees and the payment options. Would you like a quick call?"],
-  [/scholar|90%|marks/i, "Your marks may qualify for a scholarship. Can you share your Class 12 percentage?"],
+  [/scholar|90%|marks/i, "Your marks may qualify for a scholarship. Shall I send you the conditions and the amounts?"],
   [/visit|campus|tour/i, "You are welcome to visit. Does a morning or an afternoon suit you better?"],
   [/placement|job/i, "Happy to talk about placements, and your parents can join too. When is a good time to call?"],
   [/document|need for/i, "Usually we need your marksheets, an ID proof and a photo. I will send the exact list for {course}."],
