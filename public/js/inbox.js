@@ -115,8 +115,11 @@ function drawThread() {
   ev.onclick = (e) => { const b = e.target.closest("[data-pin]"); if (b) app.act(() => A.api("POST", `/lead/${l.id}/pin`, { event: +b.dataset.pin }), +b.dataset.pin ? "Pinned" : "Unpinned"); };
   composer(l); drawEvents(); drawSide(); letters();
   // Clicking into the conversation gives it the whole height. The button beside Follow up, or Esc, brings the rest back.
-  const talk = $(".ib-chat", el); talk.addEventListener("focusin", () => tall(true)); talk.addEventListener("pointerdown", () => tall(true)); ev.addEventListener("wheel", () => tall(true), { passive: true });
+  const talk = $(".ib-chat", el); talk.addEventListener("pointerdown", () => tall(true));
   $("#untall").onclick = () => tall(false);
+  // Moving the mouse out of the conversation brings the top back. Only a click makes it tall, never hovering.
+  let out; talk.onpointerleave = (e) => { if (e.pointerType === "mouse" && !e.buttons) out = setTimeout(() => tall(false), 140); };
+  talk.onpointerenter = () => clearTimeout(out);
 }
 export function tall(yes) {
   const a = $(".app"), top = $(".top"); if (!a || a.classList.contains("inchat") === yes) return;
