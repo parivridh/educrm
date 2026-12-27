@@ -1,14 +1,10 @@
-// Each column wears its own piece of one ribbon, which gets narrower where students stop. Also the confetti when one enrols.
-import { esc, calm } from "./ui.js";
+// How many students pass each stage, with the weakest one marked, and the confetti when one enrols.
+import { calm } from "./ui.js";
 import { flow } from "./insights.js";
 
-export function heads(leads, stages) {
-  const f = flow(leads, stages), top = Math.max(1, f[0].reached), h = f.map((x) => 2 + 11 * (x.reached / top));
-  const drops = f.filter((x) => x.on !== null && x.reached > 2 && x.on < 100), worst = drops.length > 1 ? drops.reduce((p, x) => (x.on < p.on ? x : p)) : null;
-  return f.map((x, i) => {
-    const a = h[i], b = h[i + 1] ?? a, weak = x === worst;
-    return `<svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${14 - a} C55 ${14 - a} 60 ${14 - b} 100 ${14 - b} L100 ${14 + b} C60 ${14 + b} 55 ${14 + a} 0 ${14 + a} Z"/></svg><p class="${weak ? "weak" : ""}"${x.on === null ? "" : ` title="Of the ${x.reached} who reached ${esc(x.stage)}, ${x.on}% have gone further. Students who are not joining are left out."`}>${x.on === null ? `${x.here} joined` : `${x.on}% move on${weak ? ", weak spot" : ""}`}</p>`;
-  });
+export function passing(leads, stages) {
+  const f = flow(leads, stages), drops = f.filter((x) => x.on !== null && x.reached > 2 && x.on < 100), worst = drops.length > 1 ? drops.reduce((p, x) => (x.on < p.on ? x : p)) : null;
+  return f.map((x) => ({ ...x, weak: x === worst }));
 }
 
 export function confetti() {

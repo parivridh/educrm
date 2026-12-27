@@ -262,3 +262,9 @@ test("filling the log does not hide what was blocked, and only a manager can loo
   const about = await look({ lead: l.id }); assert.equal(about.rows.length, 60); assert.ok(about.next && about.rows.every((r) => r.target === "student:" + l.id));
   assert.equal((await other("POST", "/log", {})).status, 403);
 });
+
+test("no cookies are set or read anywhere, as the privacy policy says", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs"), o = await setup();
+  for (const dir of ["public/js", "src"]) for (const f of readdirSync(dir)) assert.ok(!/document\.cookie|set-cookie/i.test(readFileSync(`${dir}/${f}`, "utf8")), f);
+  for (const path of ["/", "/privacy", "/api/about"]) assert.equal((await fetch(new URL(path, process.env.BASE || o.base))).headers.get("set-cookie"), null);
+});

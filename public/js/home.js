@@ -55,7 +55,7 @@ export function start() {
     <section id="cost"></section>
     <section class="mi-sec mi-faq" id="faq"><header class="mi-head rise"><h2><em>Questions</em></h2></header>${FAQ.map(([q, a]) => `<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join("")}</section>
     <section class="mi-end rise"><h2><b>Enrolled</b><em>and nothing leaked.</em></h2><button type="button" class="btn main big" data-again hidden></button></section>
-    <footer class="mi-foot"><div><span class="nav-brand"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></span><p>One admission desk, with every number locked in the office.</p></div><nav aria-label="Sections">${jumps()}</nav><p>Built for TAWG Creatology, NOVA ’26</p></footer></main>`;
+    <footer class="mi-foot"><div><span class="nav-brand"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></span><p>One admission desk, with every number locked in the office.</p></div><nav aria-label="Sections">${jumps()}<a href="/privacy">Privacy policy</a><a href="/privacy#cookies">Cookies</a></nav><p>Built for TAWG Creatology, NOVA ’26</p></footer></main>`;
   $$("[data-jump]").forEach((b) => (b.onclick = () => window.scrollTo({ top: $("#" + b.dataset.jump).getBoundingClientRect().top + scrollY - 70, behavior: calm ? "instant" : "smooth" })));
   // The small bar takes over once the top one has scrolled away.
   const bar = $(".mi-bar"); new IntersectionObserver(([e]) => { bar.classList.toggle("on", !e.isIntersecting); bar.inert = e.isIntersecting; }).observe($(".home-top"));

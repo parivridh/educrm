@@ -21,7 +21,7 @@ async function form(keep = {}) {
   $("#app").innerHTML = `<main class="enq"><section>${languages()}<b class="mark">${t("brand")}</b><h1>${t("title")}</h1><p>${t("sub")}</p>
     <form class="form" id="f"><label>${t("name")}<input name="name" required maxlength="60" autocomplete="name"></label><label>${t("phone")}<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="${t("digits")}"></label><label>${t("email")}<input name="email" type="email" autocomplete="email"></label>
     <div class="two"><label>${t("course")}<select name="course">${opt(p.courses)}</select></label><label>${t("lang")}<select name="lang">${opt(p.langs)}</select></label></div><label>${t("question")}<textarea name="question" rows="3" maxlength="500"></textarea></label>
-    <label class="tick"><input type="checkbox" name="consent" required><span>${t("consent")}</span></label><button class="btn dark wide">${t("send")}</button><p class="err" id="err" role="alert"></p>
+    <label class="tick"><input type="checkbox" name="consent" required><span>${t("consent")} <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></span></label><button class="btn dark wide">${t("send")}</button><p class="err" id="err" role="alert"></p>
     <p class="fine">${t("demo")}</p></form></section></main>`;
   document.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => { const keep = Object.fromEntries(new FormData($("#f"))); setLanguage(b.dataset.l); form(keep); }));
   // What was typed survives a reload, on this computer only, until the form is sent.
