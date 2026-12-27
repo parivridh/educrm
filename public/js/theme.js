@@ -18,7 +18,7 @@ const draw = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const SUN = draw('<circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1"/>'), MOON = draw('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>');
 const label = (b) => { b.innerHTML = light() ? `${MOON}<span>Dark</span>` : `${SUN}<span>Light</span>`; b.title = `Switch to ${light() ? "dark" : "light"} mode`; b.setAttribute("aria-label", b.title); };
 // Every page has the switch at its top right corner. The screens inside the guided demo follow the one above them.
-const SPOTS = ".home-top,.top,.vault,.enq,.stu header,.stage section+section>header";
+const SPOTS = ".home-top,.ap-top,.top,.vault,.enq,.stu header,.stage section+section>header";
 function place() {
   if (window.top !== window) return;
   for (const box of document.querySelectorAll(SPOTS)) {

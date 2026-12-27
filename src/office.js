@@ -5,6 +5,7 @@ import nodeCrypto from "node:crypto";
 import { normalise, providerPayload, leaksContact, longNumber, redact, leaksInPieces, cleanPhone, maskPhone, maskEmail, fmtDuration, UNNAMED } from "./gateway.js";
 import * as providers from "./providers.js";
 import { FREE, ready, question, think, answer } from "./brief.js";
+import { desk } from "./access.js";
 import { story } from "../public/js/minds.js";
 import { STAFF, STAGES, LOST, REASONS, COURSES, LANGS, INBOUND, DEMO_PIN, makeLeads } from "./seed.js";
 
@@ -264,6 +265,8 @@ export class Office extends DurableObject {
     const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
     try {
       const ctx = { ip: network(request.headers.get("x-office-ip")), request, url };
+      const order = request.headers.get("x-office-desk");
+      if (order) { let b; try { b = JSON.parse((await request.text()).slice(0, 5000)) || {}; } catch { throw new Refuse(400, "Unreadable request."); } return reply((await desk(this, this.env, Refuse, ctx.ip)[order](b, request.headers.get("x-review"))) ?? { ok: true }); }
       if (request.headers.get("x-office-create")) return reply(await this.create(request.headers.get("x-office-id"), ctx, await request.json().catch(() => ({}))));
       if (!this.meta("id")) throw new Refuse(404, "This office does not exist, or its demo has expired.");
       this.count(1, 0, 0);

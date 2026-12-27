@@ -119,6 +119,9 @@ Set them with `npx wrangler secret put NAME`. All are optional except the first.
 | `DEMO` | `off` opens real offices: empty, with one manager whose PIN is shown once. The simulator and the shared demo PIN stop working, so in an office opened before that, change your PIN first. |
 | `COLLEGE_CODE` | The college’s short form in roll numbers, such as `EDU` in 26EDU-0042. |
 | `DEMO_DAYS` | Days until an office deletes itself. 14 if not set, 0 to keep it. |
+| `GATE` | On the public website an office opens only with an approved application or an invitation. `off` lets anyone open one, as `npm run dev` does. |
+| `INVITE_HASH`, `INVITE_UNTIL` | The SHA-256 of the invitation code (capitals and digits only), and the day it stops working. |
+| `REVIEW_HASH` | The SHA-256 of the key that opens `/review`, where applications are approved or refused. |
 | `LIVE_OFFICE` | The one office that may send real messages. |
 | `WEBHOOK_SECRET`, `EMAIL_URL` | Connect Gmail. The steps are at the top of `integrations/gmail.gs`. |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Connect WhatsApp. Point Meta's webhook at `/hooks/<office>/whatsapp`. |

@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Admissions CRM where student data never leaves the office",
   "scripts": {
-    "dev": "wrangler dev --local --port 8799",
+    "dev": "wrangler dev --local --port 8799 --var GATE:off",
     "office": "node office-box/start.mjs",
     "test": "node test/run.mjs",
     "cost": "node test/cost.mjs",

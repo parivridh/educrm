@@ -1,5 +1,6 @@
 // Entry point. Static files are served by Cloudflare for free; only /api and /hooks reach this code.
 import { Office } from "./office.js";
+import { gated } from "./access.js";
 export { Office };
 
 const json = (data, status = 200) =>
@@ -28,14 +29,26 @@ export default {
     headers.set("x-office-ip", request.headers.get("cf-connecting-ip") || (env.WHERE === "box" ? "0.0.0.0" : "127.0.0.1"));
 
     if (url.pathname === "/api/health") return json({ ok: true, app: "EduCRM", time: new Date().toISOString() });
-    if (url.pathname === "/api/about") return json({ days: Number(env.DEMO_DAYS ?? 14), box: env.WHERE === "box", demo: env.DEMO !== "off" });
+    if (url.pathname === "/api/about") return json({ days: Number(env.DEMO_DAYS ?? 14), box: env.WHERE === "box", demo: env.DEMO !== "off", gate: gated(env) });
+    // Only this file may give the shared lobby an order, or say that a request opens an office.
+    for (const h of ["x-office-create", "x-office-count", "x-office-desk", "x-office-id"]) headers.delete(h);
+    const lobby = (path, h, body) => env.OFFICE.get(env.OFFICE.idFromName("lobby")).fetch(new Request(new URL(path, url), { method: "POST", headers: h, body }));
+    const ask = url.pathname.match(/^\/api\/access\/(apply|status|check|decide|list)$/)?.[1];
+    if (ask && request.method === (ask === "list" ? "GET" : "POST")) { headers.set("x-office-desk", ask); return lobby(url.pathname, headers, ask === "list" ? "{}" : await request.text()); }
     if (url.pathname === "/api/office" && request.method === "POST") {
       // A shared counter stops one visitor from opening offices without end.
       headers.set("x-office-count", "1");
-      const ok = await env.OFFICE.get(env.OFFICE.idFromName("lobby")).fetch(new Request(url, { method: "POST", headers }));
+      const ok = await lobby(url.pathname, headers);
       if (!ok.ok) return ok;
       headers.delete("x-office-count");
       const id = newId(), body = (await request.text()).slice(0, 500);
+      if (gated(env)) {
+        let pass; try { pass = JSON.parse(body)?.pass; } catch {}
+        headers.set("x-office-desk", "enter");
+        const yes = await lobby(url.pathname, headers, JSON.stringify({ pass, office: id }));
+        if (!yes.ok) return yes;
+        headers.delete("x-office-desk");
+      }
       headers.set("x-office-create", "1");
       headers.set("x-office-id", id);
       return env.OFFICE.get(env.OFFICE.idFromName(id)).fetch(new Request(url, { method: "POST", headers, body: body || "{}" }));
@@ -43,8 +56,6 @@ export default {
 
     const m = url.pathname.match(/^\/(api|hooks)\/([a-z0-9]{12})(\/.*)$/);
     if (!m) return json({ error: "Not found." }, 404);
-    headers.delete("x-office-create");
-    headers.delete("x-office-count");
     headers.set("x-office-id", m[2]);
     return env.OFFICE.get(env.OFFICE.idFromName(m[2])).fetch(new Request(request, { headers }));
   },

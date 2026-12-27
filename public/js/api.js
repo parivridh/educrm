@@ -47,9 +47,9 @@ export async function register(boot, id = office) {
   await store("readwrite", (s) => s.put({ id: d.id, key: keys.privateKey }, id));
   return d.id;
 }
-export async function createOffice(name) {
-  const r = await fetch("/api/office", { method: "POST", body: JSON.stringify({ name }) });
-  if (!r.ok) throw new Error("Could not open a demo office. Please try again.");
+export async function createOffice(name, pass) {
+  const r = await fetch("/api/office", { method: "POST", body: JSON.stringify({ name, pass }) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Could not open a demo office. Please try again.");
   const o = await r.json();
   await register(o.boot, o.id);
   return o;
