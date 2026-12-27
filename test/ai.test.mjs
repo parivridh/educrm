@@ -58,3 +58,26 @@ test("units are counted as Cloudflare bills them, and a model in the office cost
   assert.deepEqual(await think({ AI: { run: async () => reply } }, []), { text: "SUMMARY: x", units: 9091 + 27273 });
   await says("SUMMARY: y"); assert.deepEqual(await think({ AI_URL: MODEL }, []), { text: "SUMMARY: y", units: 0 });
 });
+
+// ---------- writing a message, from nothing or from rough words ----------
+test("the AI writes a reply, or turns rough words into one, and nothing is sent", async () => {
+  const o = await setup(), a = await o.who("ananya"), l = (await a("GET", "/state")).json.leads.find((x) => x.wait), before = (await a("GET", "/lead/" + l.id)).json.events, first = l.name.split(" ")[0];
+  await says("REPLY: Hi [name], yes, the hostel is separate from the fee."); assert.deepEqual((await a("POST", `/lead/${l.id}/write`)).json, { text: `Hi ${first}, yes, the hostel is separate from the fee.` });
+  await says("REPLY: Hi [name], the hostel is available. I will send the fees tomorrow."); assert.equal((await a("POST", `/lead/${l.id}/write`, { rough: `tell ${first} hostel ok, il send fees tmrw` })).json.text, `Hi ${first}, the hostel is available. I will send the fees tomorrow.`);
+  const given = JSON.stringify((await asked()).at(-1)); assert.match(given, /tell \[name\] hostel ok, il send fees tmrw/); assert.ok(!given.includes(first));
+  assert.deepEqual((await a("GET", "/lead/" + l.id)).json.events, before);
+  const v = await o.who("vikram"), log = (await v("GET", "/state")).json.audit.filter((x) => x.who === "Ananya Rao").map((x) => x.action); assert.deepEqual(log.filter((x) => x.includes("AI")).slice(0, 2), ["Asked the AI to improve a message", "Asked the AI to write a reply"]);
+});
+test("rough words with a phone number in them never reach the AI, and never come back from it", async () => {
+  const o = await setup(), a = await o.who("ananya"), l = (await a("GET", "/state")).json.leads.find((x) => x.wait);
+  await says("REPLY: Hi [name], ring me on 98765 43210."); assert.deepEqual((await a("POST", `/lead/${l.id}/write`, { rough: "tell her to ring me on 9876543210 or a@b.com" })).json, { off: "none" });
+  const given = JSON.stringify((await asked()).at(-1)); assert.ok(!/98765|43210|a@b\.com/.test(given), given);
+});
+test("the AI writes only for students this person may write to", async () => {
+  const o = await setup(), a = await o.who("ananya"), v = await o.who("vikram"), other = (await v("GET", "/state")).json.leads.find((x) => x.owner === "rohan"), n = (await asked()).length;
+  assert.equal((await a("POST", `/lead/${other.id}/write`, { rough: "hello" })).status, 403);
+  const ask = (name) => post(`/api/${o.id}/enquire`, { name, phone: "1555500003", question: "Is there a hostel?", consent: true }); await ask("Sana Khan"); await ask("Nosy Friend"); const guest = (await v("GET", "/state")).json.leads.find((x) => x.name === "Sana Khan"); assert.equal(guest.guest, true);
+  assert.deepEqual((await v("POST", `/lead/${guest.id}/write`)).json, { off: "guest" }, "no reply is written from the record for somebody who may not be this student");
+  assert.equal((await asked()).length, n);
+  await says("REPLY: Hello, how can I help?"); assert.equal((await v("POST", `/lead/${guest.id}/write`, { rough: "ask how i can help" })).json.text, "Hello, how can I help?"); assert.ok(!/hostel/i.test(JSON.stringify((await asked()).at(-1))), "their record stays out");
+});

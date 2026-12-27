@@ -17,6 +17,7 @@ import { drawTable, show as tableShows } from "./table.js";
 import { drawCalendar } from "./calendar.js";
 import { drawPipeline, only as pipelineOf } from "./pipeline.js";
 import { ask } from "./ask.js";
+import { approve } from "./writer.js";
 import { drawReports, start as freshReports } from "./reports.js";
 import * as inbox from "./inbox.js";
 import * as desk from "./frontdesk.js";
@@ -40,7 +41,7 @@ const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.sta
 // What every page may use.
 const app = {
   get S() { return S; }, tab: () => tab, line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
-  go, title, sure, moveTo, takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
+  go, title, sure, moveTo, takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
 };
 inbox.setup(app); desk.setup(app);
 
@@ -180,7 +181,7 @@ function simulator() {
 function profile() {
   const root = document.documentElement, day = root.dataset.theme === "quartz";
   modal(`<h2>${esc(S.me.name)}</h2><p>${ROLE[S.me.role]}, on ${esc(S.me.device)}</p><div class="set"><h3>Look</h3><div class="stack2"><button class="btn line" id="look">${day ? "Dark mode" : "Light mode"}</button><button class="btn line" id="big">${root.hasAttribute("data-big") ? "Normal text" : "Bigger text"}</button><button class="btn line" id="still">${root.hasAttribute("data-still") ? "Animations on" : "Animations off"}</button><button class="btn line" id="snd">${muted() ? "Sound on" : "Sound off"}</button></div>
-    <h3>Help</h3><div class="stack2"><button class="btn line" id="around">Show me around</button><button class="btn line" id="keys">Keyboard shortcuts</button><a class="btn line" href="/stage/${A.office}">See two screens at once</a><button class="btn line" id="mypin">Change my PIN</button></div></div><button class="btn line wide" id="bye">Sign out</button><p class="fine">Your name, this computer and the time are printed faintly over every screen, so a photo can be traced.</p>`, (d, close) => {
+    <h3>Help</h3><div class="stack2"><button class="btn line" id="around">Show me around</button><button class="btn line" id="keys">Keyboard shortcuts</button>${S.demo && S.me.role === "manager" ? `<a class="btn line" href="/stage/${A.office}">See two screens at once</a>` : ""}<button class="btn line" id="mypin">Change my PIN</button></div></div><button class="btn line wide" id="bye">Sign out</button><p class="fine">Your name, this computer and the time are printed faintly over every screen, so a photo can be traced.</p>`, (d, close) => {
     const set = (k, attr, off, yes) => (e) => { const now = !root.hasAttribute(attr); try { localStorage.setItem(k, now ? "1" : "0"); } catch {} dispatchEvent(new Event("comfort")); e.target.textContent = now ? yes : off; };
     $("#look", d).onclick = () => { dispatchEvent(new CustomEvent("theme:pick", { detail: root.dataset.theme === "quartz" ? "night" : "quartz" })); close(); };
     $("#big", d).onclick = set("big", "data-big", "Bigger text", "Normal text"); $("#still", d).onclick = set("still", "data-still", "Animations off", "Animations on");

@@ -12,7 +12,7 @@ import { hostname, networkInterfaces } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeCertificate } from "./certificate.mjs";
-import { think, answer } from "../src/brief.js";
+import { think, answer, written } from "../src/brief.js";
 
 const app = dirname(dirname(fileURLToPath(import.meta.url)));
 const folder = resolve(process.env.BOX_FOLDER || join(app, "office-data")), port = Number(process.env.BOX_PORT || 8443);
@@ -49,16 +49,16 @@ const forward = (req) => {
 // question to this door, which asks the college's own model and passes the answer on.
 async function summary(r, res) {
   let text = "", a; for await (const part of r.setEncoding("utf8")) text += part;
-  const { ask, name, draft } = JSON.parse(text);
-  if (ask) try { a = answer((await think(process.env, ask)).text, name, draft); } catch (e) { console.error("The AI did not answer.", e.message); }
+  const { ask, name, draft, write } = JSON.parse(text);
+  if (ask) try { const said = (await think(process.env, ask)).text; a = write ? written(said, name) : answer(said, name, draft); } catch (e) { console.error("The AI did not answer.", e.message); }
   delete r.headers["content-length"]; delete r.headers["transfer-encoding"];
-  res.writeHead(r.statusCode, r.headers); res.end(ask ? JSON.stringify(a?.summary ? a : { off: "none" }) : text);
+  res.writeHead(r.statusCode, r.headers); res.end(ask ? JSON.stringify(a?.summary || a?.text ? a : { off: "none" }) : text);
 }
 const door = createServer({ cert: readFileSync(join(folder, "certificate.crt")), key: readFileSync(join(folder, "certificate.key")) }, (req, res) => {
   const to = forward(req); delete to.headers.connection; // it could name the address header, and have it dropped on the way
   const out = request(to, (r) => {
     delete r.headers["strict-transport-security"];
-    if (/\/brief$/.test(req.url)) return summary(r, res).catch(() => res.destroy());
+    if (/\/(brief|write)$/.test(req.url)) return summary(r, res).catch(() => res.destroy());
     res.writeHead(r.statusCode, r.headers); r.pipe(res);
   });
   out.on("error", () => { if (!res.headersSent) res.writeHead(502); res.end(); });

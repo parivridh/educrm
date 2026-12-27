@@ -5,6 +5,7 @@ import { sash } from "./sash.js";
 import { enter } from "./anim.js";
 import { initials, tone, isLate, dueToday, waitLevel, noNext } from "./insights.js";
 import { tally } from "./counsel.js";
+import { canWrite } from "./writer.js";
 import * as A from "./api.js";
 import * as B from "./boss.js";
 
@@ -37,22 +38,23 @@ export function drawHome(host, S, app, first) {
 // The coloured welcome: who you are, how the day stands, and the one thing to press.
 const welcome = (S, label, press) => { const [hi, say] = greeting(S); return `<section class="hi1"><div><p>${icon("pulse")}${label}</p><h2>${esc(hi)}</h2><p>${esc(say)}</p></div>${press}</section>`; };
 export const tiles = (list) => `<div class="tl">${list.map(([name, n, sub, pic, hue, view, tone = ""]) => { const t = view ? "button" : "div"; return `<${t} ${view ? `data-view="${view}"` : ""} class="${tone}"><span>${name}</span><b>${n}</b><em>${sub}</em><i class="ico ${hue}">${icon(pic)}</i></${t}>`; }).join("")}</div>`;
-const head = (pic, hue, name, sub = "") => `<header><h2><i class="hi ${hue}">${icon(pic)}</i>${name}</h2>${sub ? `<span>${sub}</span>` : ""}</header>`;
+const head = (pic, hue, name, sub = "", press = "") => `<header><h2><i class="hi ${hue}">${icon(pic)}</i>${name}</h2>${sub ? `<span>${sub}</span>` : ""}${press}</header>`;
 const wide = (attr, text, cls = "") => `<button class="btn wide2 ${cls}" ${attr}>${text}${icon("arrow")}</button>`;
 
 const SHOW = 5;
 function mine(host, S, app, first) {
   const list = tasks(S), t = tally(S.me.id), live = active(S), soon = live.filter((l) => l.due && l.due > Date.now()).sort((a, b) => a.due - b.due).slice(0, 4), most = Math.max(1, ...S.stages.map((s) => S.leads.filter((l) => l.stage === s).length));
-  const wait = live.filter((l) => l.wait).length, late = live.filter((l) => isLate(l)).length, today = live.filter((l) => dueToday(l)).length, won = S.leads.filter((l) => l.stage === "Enrolled").length, top = list[0];
+  const wait = live.filter((l) => l.wait).length, late = live.filter((l) => isLate(l)).length, today = live.filter((l) => dueToday(l)).length, won = S.leads.filter((l) => l.stage === "Enrolled").length, top = list[0], written = list.map((x) => x.l).filter(canWrite);
   host.innerHTML = `<div class="hm">${welcome(S, "Your day", top ? `<button class="btn" data-first>${top.verb === "Get number" ? "Start" : top.verb} ${top.verb === "Reply" ? "to " : top.verb === "Follow up" ? "with " : top.verb === "Get number" ? "with " : ""}${esc(top.l.name.split(" ")[0])}${icon("arrow")}</button>` : "")}
     ${tiles([["Waiting for a reply", wait, wait ? "The longest wait is first" : "Everyone has an answer", "inbox", "h-blue", "Waiting"], ["Overdue follow-ups", late, late ? "You promised to get back" : "Every promise is kept", "alert", "h-red", "Overdue", late ? "warn" : ""], ["Due today", today, today ? "Planned for today" : "Nothing planned", "calendar", "h-cyan", "Due today"], ["Enrolled", won, `${Math.round((won / Math.max(1, S.leads.length)) * 100)}% of your students`, "cap", "h-violet", "Enrolled", "good"]])}
-    <section class="hm-do">${head("clock", "h-blue", "Do these next", list.length ? "The longest wait comes first" : "")}
+    <section class="hm-do">${head("clock", "h-blue", "Do these next", list.length ? "The longest wait comes first" : "", written.length > 1 ? `<button class="btn ai1" data-ap>${icon("spark")}Let AI draft ${written.length} replies</button>` : "")}
       <ul>${list.slice(0, SHOW).map(({ l, verb, why, said, level }, i) => `<li class="do ${i ? "" : "top1"}" data-id="${l.id}">${avatar(l.name)}<div><b>${esc(l.name)}</b><i class="rn">${esc(l.roll)}</i><span class="tag ${level}">${esc(why)}</span><p>${esc(said)}</p></div><button class="btn ${i ? "line" : "main"}" data-do="${verb}">${verb}</button></li>`).join("")
         || `<li class="none">${icon("check")}<b>All caught up</b><p>New enquiries show up here by themselves.</p></li>`}</ul>
       ${list.length > SHOW ? wide('data-to="inbox"', `See all ${list.length} in the inbox`) : ""}</section>
     <div class="hm-side">${sash("hm")}<section class="glow">${head("pipeline", "h-cyan", "Your students")}<ul class="stages">${S.stages.map((s, i) => { const n = S.leads.filter((l) => l.stage === s).length; return `<li><button data-stage="${esc(s)}"><i class="sd s${i}"></i><span>${esc(s)}</span><b class="track"><i class="s${i}" style="width:${(n / most) * 100}%"></i></b><em>${n}</em></button></li>`; }).join("")}</ul>${wide('data-to="pipeline"', "Open the pipeline", "cy")}</section>
       <section>${head("calendar", "h-violet", "Coming up")}<ul class="soon">${soon.map((l) => `<li><button data-open="${l.id}"><span>${esc(l.name)}</span><em>${until(l.due)}</em></button></li>`).join("") || `<li class="fine">No follow-ups planned.</li>`}</ul></section>
       <section>${head("chart", "h-green", "Today so far")}<dl class="nums"><div><dd>${t.sent}</dd><dt>replies</dt></div><div><dd>${t.calls}</dd><dt>calls</dt></div><div><dd>${t.who.length}</dd><dt>helped</dt></div></dl></section></div></div>`;
+  const ap = $("[data-ap]", host); if (ap) ap.onclick = () => app.approve(written);
   const begin = $("[data-first]", host); if (begin) begin.onclick = () => $(".top1 .btn", host).click();
   $$("[data-view]", host).forEach((b) => (b.onclick = () => show(app, b.dataset.view)));
   $$(".do", host).forEach((r) => (r.onclick = (e) => { const b = e.target.closest("[data-do]"); if (b?.dataset.do === "Get number") return app.askNumber(app.lead(r.dataset.id)); app.pick(r.dataset.id, true).then(() => b?.dataset.do === "Call back" && app.ring()); }));

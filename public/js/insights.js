@@ -77,3 +77,37 @@ export const HOURS = 5, DAYS = 25, ONE_IN = 8, MONTHS = 3;
 export const need = ({ enquiries, talks, minutes }) => Math.max(1, Math.ceil((enquiries * talks * minutes) / (HOURS * 60 * DAYS)));
 export const asking = ({ seats, oneIn = ONE_IN, months = MONTHS }) => Math.round((seats * oneIn) / months);
 export const team = (n) => (n <= 5 ? "1 to 5" : n <= 20 ? "6 to 20" : n <= 50 ? "21 to 50" : "More than 50");
+
+// What a counsellor typed in a hurry, written out properly. Used where no AI is connected. It changes spelling, never the meaning.
+const SHORT = { u: "you", ur: "your", r: "are", pls: "please", plz: "please", thx: "thanks", tmrw: "tomorrow", tmr: "tomorrow", tdy: "today", avlbl: "available", avail: "available", il: "I'll", ill: "I'll", im: "I'm", i: "I", dont: "don't", cant: "can't", msg: "message", ans: "answer", govt: "government", hw: "how", abt: "about", n: "and", wht: "what", wen: "when", docs: "documents", addm: "admission", uni: "university", mrng: "morning", eve: "evening", asap: "as soon as possible" };
+export function tidy(text, first = "", note = false) {
+  let t = String(text).replace(/\s+/g, " ").replace(/ ([,.?!])/g, "$1").trim().replace(/[\p{L}']+/gu, (w) => (Object.hasOwn(SHORT, w.toLowerCase()) && !(w === "R" || w === "N" || w === "U") ? SHORT[w.toLowerCase()] : w));
+  if (!t) return "";
+  if (!/[.?!।]$/.test(t)) t += ".";
+  t = t.replace(/([.?!] )(\p{Ll})/gu, (_, a, b) => a + b.toUpperCase());
+  return note || !first || /^(hi|hello|dear|hey|good|namaste)\b/i.test(t) ? t[0].toUpperCase() + t.slice(1) : `Hi ${first}, ${t}`;
+}
+
+// ---------- the pipeline ----------
+// How many of the students who reached a stage have gone past it. Students who said no are left out.
+export const flow = (leads, stages) => stages.map((stage, i) => {
+  const here = leads.filter((l) => l.stage === stage).length, past = leads.filter((l) => stages.indexOf(l.stage) > i).length, reached = here + past;
+  return { stage, here, reached, on: i < stages.length - 1 && reached ? Math.round((past / reached) * 100) : null };
+});
+// Everyone's chance of joining, added up. A student who has enrolled counts as one.
+export const likely = (leads, stages, lost, now = Date.now()) => Math.round(leads.reduce((sum, l) => sum + (l.stage === lost ? 0 : l.stage === stages.at(-1) ? 1 : score(l, stages, now).points / 100), 0) * 10) / 10;
+// The one most useful thing to do for each student, the most urgent first. It only suggests. A person presses the button.
+export function moves(leads, stages, lost, now = Date.now()) {
+  const list = [], TALK = ["whatsapp", "sms", "email", "chat", "call", "video"];
+  for (const l of leads) {
+    if (!isOpen(l, lost) || (l.stop && !l.wait)) continue;
+    const p = score(l, stages, now).points, n = l.n || {}, add = (rank, kind, why, to) => list.push({ id: l.id, kind, why, to, rank: rank + p });
+    if (l.wait) { ["call", "video"].includes(l.wch) ? add(300, "call", "They tried to call you") : add(300, "reply", "They are waiting for an answer"); continue; }
+    if (isLate(l, now)) { add(200, "due", "You planned to get back to them"); continue; }
+    const met = n.walkin ? "They visited the office" : n.call || n.video ? "You have had a call" : "";
+    if (l.stage === stages[1] && met) add(100, "stage", met, stages[2]);
+    else if (l.stage === stages[0] && (met || TALK.reduce((s, k) => s + (n[k] || 0), 0) > 1)) add(100, "stage", met || "You have already spoken", stages[1]);
+    else if (isCold(l, lost, now)) add(0, "chase", `Quiet for ${days(l.touched ?? now, now)} days`);
+  }
+  return list.sort((a, b) => b.rank - a.rank);
+}

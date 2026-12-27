@@ -9,9 +9,10 @@ import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, l
 import { minds, parents } from "./minds.js";
 import { outcome, visit, undoable, tally } from "./counsel.js";
 import { avatar, waited } from "./today.js";
+import { ready, hello, writer } from "./writer.js";
 
 const SHOWN = 120; // rows on screen at once
-let app, open = null, thread = [], shelf = "all", only = "all", pane = "chat", pending = null, peeks = {}, channel = "whatsapp", busy = false, loadSeq = 0, seen = new Set(), typer, told = 0, ai = {};
+let app, open = null, thread = [], shelf = "all", only = "all", pane = "chat", pending = null, peeks = {}, channel = "whatsapp", busy = false, loadSeq = 0, seen = new Set(), typer, told = 0, ai = {}, pen = null;
 const drafts = new Map(); // half-typed replies
 const over = (l) => l.stage === "Enrolled" || l.stage === app.S.lost, first = (l) => l.name.split(" ")[0], lead = () => app.lead(open);
 const SHELVES = [["all", "All", () => true], ["waiting", "Waiting", (l) => !!l.wait], ["today", "Today", (l) => !over(l) && dueToday(l)], ["late", "Overdue", (l) => !over(l) && isLate(l)]];
@@ -70,7 +71,7 @@ function paint(isFirst) {
 const hidden = (l) => (l.phone && l.email ? "contacts hidden" : l.phone ? "number hidden" : l.email ? "email hidden" : "no number yet");
 const can = (l, ch) => (ch === "note" ? true : ch === "chat" ? l.chat : l.stop ? false : !!(ch === "email" ? l.email : l.phone));
 // Answer where the student is: their open page first, then the channel they last wrote on.
-const channelFor = (l) => (l.online || l.stop ? ["chat"] : [l.wch === "chat" ? "" : l.wch, "whatsapp", "email", "chat"]).find((ch) => ["whatsapp", "sms", "email", "chat"].includes(ch) && can(l, ch)) || "note";
+export const channelFor = (l) => (l.online || l.stop ? ["chat"] : [l.wch === "chat" ? "" : l.wch, "whatsapp", "email", "chat"]).find((ch) => ["whatsapp", "sms", "email", "chat"].includes(ch) && can(l, ch)) || "note";
 export async function pick(id, focus) {
   if (!id || !app.lead(id)) return;
   if (id !== open) { pending?.now(); only = "all"; pane = "chat"; }
@@ -97,7 +98,7 @@ function drawThread() {
     <div class="ib-tabs"><div class="lt">${[["chat", "Conversation"], ["details", "Details"]].map(([k, n]) => `<button type="button" data-pane="${k}">${n}</button>`).join("")}</div><select id="only" aria-label="What to show">${[["all", "Show everything"], ["msg", "Messages only"], ["calls", "Calls and visits"], ["notes", "Notes only"]].map(([k, n]) => `<option value="${k}" ${k === only ? "selected" : ""}>${n}</option>`).join("")}</select></div>
     <div id="notices"></div>
     <div class="ib-chat"><div id="brief"></div><div class="ib-log"><div class="events" id="events" role="region" aria-label="Conversation" tabindex="0"></div><button type="button" id="latest" class="btn line" hidden>Jump to newest</button><p id="typing" aria-live="polite"></p></div>
-      <form class="ib-send" id="composer"><div id="suggest"></div><div class="ib-box"><textarea id="text" rows="1" maxlength="1000" aria-label="Message"></textarea><button class="btn main send" aria-label="Send">${icon("send")}<span>Send</span></button></div>
+      <form class="ib-send" id="composer"><div id="suggest"></div><div class="byline" id="byline" aria-live="polite"></div><div class="ib-box"><button type="button" class="aiw" id="aiw"></button><textarea id="text" rows="1" maxlength="1000" aria-label="Message"></textarea><button class="btn main send" aria-label="Send">${icon("send")}<span>Send</span></button></div>
         <div class="ib-by"><div role="radiogroup" aria-label="Send by">${["whatsapp", "sms", "email", "chat", "note"].map((c) => `<label title="${CH[c]}"><input type="radio" name="ch" value="${c}" ${c === channel ? "checked" : ""}><span data-ch="${c}">${icon(c)}<em>${CH[c]}</em></span></label>`).join("")}</div><p id="hint"></p><span id="count"></span></div><p class="err" id="cerr" role="alert"></p><div id="after"></div></form></div>
     <div class="ib-details" id="side"></div>`;
   const show = (k) => { pane = k; el.dataset.pane = k; $$("[data-pane]", el).forEach((b) => b.setAttribute("aria-pressed", b.dataset.pane === k)); };
@@ -130,7 +131,7 @@ export function tall(yes) {
 // ---------- writing ----------
 function composer(l) {
   const box = $("#text");
-  box.value = drafts.get(l.id) || "";
+  box.value = drafts.get(l.id) || ""; pen = writer(app, lead, { box, bar: $("#byline"), button: $("#aiw"), send: $(".send"), channel: () => channel });
   box.oninput = () => {
     drafts.set(l.id, box.value); letters(); slash();
     box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 120) + "px"; $("#cerr").textContent = "";
@@ -142,21 +143,21 @@ function composer(l) {
   };
   if (box.value) requestAnimationFrame(() => { box.style.height = Math.min(box.scrollHeight, 120) + "px"; }); // a reply that was put there for them shows whole
   $("#composer").onsubmit = (e) => {
-    e.preventDefault();
+    e.preventDefault(); if (box.classList.contains("thinking")) return;
     const text = box.value.trim(), via = channel; if (!text || busy || pending) return;
     if (!app.embedded && ["whatsapp", "sms"].includes(via) && lateHour()) return app.sure("It is late", `It is ${clock(Date.now())}. ${esc(first(l))}’s phone will buzz now. Send it anyway?`, "Send anyway", async () => deliver(l, via, text));
     if (app.embedded || via === "note" || via === "chat") return deliver(l, via, text);
-    box.value = ""; drafts.delete(l.id); $("#cerr").textContent = "";
+    box.value = ""; pen.quiet(); pen.face(); drafts.delete(l.id); $("#cerr").textContent = "";
     pending = undoable($("#after"), `Sending to ${first(l)} by ${CH[via]}`,
       () => { pending = null; deliver(l, via, text); },
-      () => { pending = null; drafts.set(l.id, text); if (open === l.id && $("#text")) { $("#text").value = text; $("#text").focus(); } });
+      () => { pending = null; drafts.set(l.id, text); if (open === l.id && $("#text")) { $("#text").value = text; $("#text").focus(); pen.face(); } });
   };
 }
 async function deliver(l, via, text) {
   busy = true;
   try {
     await A.api("POST", `/lead/${l.id}/send`, { channel: via, text });
-    drafts.delete(l.id); if (open === l.id && $("#text")?.value.trim() === text) { $("#text").value = ""; $("#text").style.height = "auto"; }
+    drafts.delete(l.id); if (open === l.id && $("#text")?.value.trim() === text) { $("#text").value = ""; pen.quiet(); $("#text").style.height = "auto"; }
     if ($("#cerr")) $("#cerr").textContent = ""; letters();
     if (via !== "note") { count("sent", l.id); offerNext(l.id); }
   } catch (err) {
@@ -165,6 +166,7 @@ async function deliver(l, via, text) {
   }
   busy = false;
 }
+export const answered = (id) => count("sent", id);
 const count = (kind, id) => tally(app.S.me.id, (t) => { t[kind]++; if (!t.who.includes(id)) t.who.push(id); });
 // After a reply, the next person who is waiting is one press away.
 function offerNext(done) {
@@ -176,23 +178,10 @@ function letters() {
   const el = $("#count"), v = $("#text")?.value || ""; if (!el) return;
   el.textContent = !v || v.startsWith("/") ? "" : channel === "sms" ? `${v.length} letters, ${smsParts(v)} SMS` : v.length > 700 ? `${v.length} of 1000` : "";
 }
-// Ready answers for the questions students ask most. The counsellor can edit before sending.
-const ANSWERS = [
-  [/hostel/i, "Hostel is optional and billed separately from tuition. Shall I send you the room options?"],
-  [/last date|deadline|apply/i, "I can check the last date for {course} and help you apply today. Shall we start?"],
-  [/two parts|instal|pay|fee/i, "I can explain the fees and the payment options. Would you like a quick call?"],
-  [/scholar|90%|marks/i, "Your marks may qualify for a scholarship. Can you share your Class 12 percentage?"],
-  [/visit|campus|tour/i, "You are welcome to visit. Does a morning or an afternoon suit you better?"],
-  [/placement|job/i, "Happy to talk about placements, and your parents can join too. When is a good time to call?"],
-  [/document|need for/i, "Usually we need your marksheets, an ID proof and a photo. I will send the exact list for {course}."],
-  [/\bcall|\bring\b|phone/i, "Sure. I can call you right here on this page, for free. Is now a good time?"],
-  [/thank/i, "You are welcome. Shall I help you start the {course} application?"],
-  [/test|exam|entrance/i, "I will confirm the test format for {course} and send you the details today."],
-];
 function suggestions() {
-  const l = lead(), last = l?.wait && [...thread].reverse().find((e) => e.dir === "in"), course = l?.course === "Not decided" ? "your course" : l?.course;
-  const hit = last ? ANSWERS.filter(([r]) => r.test(last.text)).map((a) => a[1].replace("{course}", course)) : [];
-  return last && !hit.length && !thread.some((e) => e.dir === "out") ? [`Hi${l.guest ? "" : " " + first(l)}, thanks for reaching out. How can I help you with ${course}?`] : hit.slice(0, 2);
+  const l = lead(), last = l?.wait && [...thread].reverse().find((e) => e.dir === "in");
+  const hit = last ? ready(last.text, l) : [];
+  return last && !hit.length && !thread.some((e) => e.dir === "out") ? [hello(l)] : hit.slice(0, 2);
 }
 // What the AI wrote is used only while the conversation is still the one it read.
 const drafted = () => (ai.id === open && ai.at === thread.length ? ai : {});
@@ -225,7 +214,7 @@ function hint() {
   for (const b of $$("#call,#video")) b.disabled = !!l.stop && !(l.chat && l.online);
   $("#later").disabled = !!l.stop;
   if ($("[name=ch]:checked", form)?.disabled || (was && !l.stop)) { channel = channelFor(l); $$("[name=ch]", form).find((r) => r.value === channel).checked = true; }
-  box.placeholder = channel === "note" ? "Write a note that only staff can see" : `Write to ${first(l)}. Type / for saved replies`;
+  box.placeholder = channel === "note" ? "Write a note that only staff can see" : `Write to ${first(l)}, rough words are fine`; pen?.face();
   if (l.guest && channel === "chat") return say(`Someone typed this number on the website. Make sure it is ${first(l)} before you share anything.`, true);
   if (l.stop) return say(l.chat ? "They asked for no contact. Someone opened a new chat with their number, and you may answer it there." : `${first(l)} asked for no contact. You can only add a note. If they write again, you can reply.`);
   const win = channel === "whatsapp" && whatsappWindow(thread);

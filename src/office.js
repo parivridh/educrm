@@ -4,7 +4,7 @@ import { DurableObject } from "cloudflare:workers";
 import nodeCrypto from "node:crypto";
 import { normalise, providerPayload, leaksContact, longNumber, redact, leaksInPieces, cleanPhone, maskPhone, maskEmail, fmtDuration, UNNAMED } from "./gateway.js";
 import * as providers from "./providers.js";
-import { FREE, ready, question, think, answer } from "./brief.js";
+import { FREE, ready, question, think, answer, writing, written } from "./brief.js";
 import { desk } from "./access.js";
 import { story } from "../public/js/minds.js";
 import { STAFF, STAGES, LOST, REASONS, COURSES, LANGS, INBOUND, DEMO_PIN, makeLeads } from "./seed.js";
@@ -454,6 +454,20 @@ export class Office extends DurableObject {
     this.run("DELETE FROM inbox WHERE ts<?", Date.now() - 7 * DAY);
     this.insert("inbox", { id, ts: Date.now() });
     return true;
+  }
+  // Each office stops at the free daily allowance, and one person cannot use it all up in a few minutes.
+  askable(me, id) {
+    if (!this.ai) return { off: "none" };
+    if ((this.use.ai || 0) >= (this.demo ? FREE / 10 : FREE)) return { off: "used" };
+    this.limit("ai" + me.id, 40, 10 * MIN);
+    if (this.view.get(me.session) !== id) this.opens(me, id);
+  }
+  async model(ask) {
+    try {
+      const r = await think(this.env, ask);
+      this.use.ai = (this.use.ai || 0) + r.units; this.meta("use", JSON.stringify(this.use));
+      return r.text;
+    } catch (e) { console.error("The AI did not answer.", e.message); if (/remotely/.test(e.message)) this.aiOff = true; return ""; }
   }
   get ai() { return ready(this.env) && !this.aiOff; }
   get real() { return providers.live(this.env, this.meta("id")); }
@@ -1030,21 +1044,25 @@ export class Office extends DurableObject {
     if (act === "brief") {
       // The model gets what was said, without numbers or emails, and with the names we know swapped out. Its answer is a draft on
       // this screen. Nothing is saved. Each office stops at the free daily allowance, and on Cloudflare's free plan that is where it ends.
-      if (!this.ai) return { off: "none" };
-      if ((this.use.ai || 0) >= (this.demo ? FREE / 10 : FREE)) return { off: "used" };
-      this.limit("ai" + me.id, 30, 10 * MIN);
-      if (this.view.get(me.session) !== id) this.opens(me, id);
+      const off = this.askable(me, id); if (off) return off;
       this.log(me, "Asked the AI to catch up", ref, "Number and email left out, names swapped");
       const ask = question(l, this.said("SELECT ts,ch,dir,who,text FROM events WHERE lead=? ORDER BY ts, id", id), this.all("SELECT name FROM users").map((u) => u.name));
       const draft = !l.guest; // somebody else may have opened this chat
       if (this.env.WHERE === "box") return { ask, name: l.name, draft }; // the door in front of this app asks the model: see office-box/start.mjs
-      try {
-        const r = await think(this.env, ask);
-        this.use.ai = (this.use.ai || 0) + r.units; this.meta("use", JSON.stringify(this.use));
-        const a = answer(r.text, l.name, draft);
-        if (a.summary) return a;
-      } catch (e) { console.error("The AI did not answer.", e.message); if (/remotely/.test(e.message)) this.aiOff = true; }
-      return { off: "none" };
+      const a = answer(await this.model(ask), l.name, draft);
+      return a.summary ? a : { off: "none" };
+    }
+    if (act === "write") {
+      // A message from nothing, or from the counsellor's rough words. It goes back into their message box. Only Send sends it.
+      const rough = str(b.rough, 1000), note = b.channel === "note";
+      if (!note) this.mayContact(l, l.pid ? "chat" : undefined);
+      if (l.guest && !rough) return { off: "guest" }; // somebody else may have opened this chat, so nothing is written from the record
+      const off = this.askable(me, id); if (off) return off;
+      this.log(me, rough ? "Asked the AI to improve a message" : "Asked the AI to write a reply", ref, "Nothing was sent. Number and email left out, names swapped");
+      const said = l.guest ? [] : this.said("SELECT ts,ch,dir,who,text FROM events WHERE lead=? ORDER BY ts, id", id);
+      const ask = writing(l, said, this.all("SELECT name FROM users").map((u) => u.name), { rough, how: str(b.how, 10), native: b.native === true, note });
+      if (this.env.WHERE === "box") return { ask, name: l.name, write: true };
+      return written(await this.model(ask), l.name) || { off: "none" };
     }
     if (act === "ask") {
       this.mayContact(l);

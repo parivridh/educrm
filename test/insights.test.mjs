@@ -87,3 +87,25 @@ test("how many counsellors: more students, longer talks or more talks never need
   assert.equal(asking({ seats: 240, oneIn: 8, months: 3 }), 640);
   assert.deepEqual([1, 5, 6, 20, 21, 50, 51].map(team), ["1 to 5", "1 to 5", "6 to 20", "6 to 20", "21 to 50", "21 to 50", "More than 50"]);
 });
+
+test("without an AI, rough words are still tidied by plain rules, and nothing is added", async () => {
+  const { tidy } = await import("../public/js/insights.js");
+  assert.equal(tidy("hostel is avlbl, il send u the fees tmrw", "Meera"), "Hi Meera, hostel is available, I'll send you the fees tomorrow.");
+  assert.equal(tidy("Hi Meera, see you soon!", "Meera"), "Hi Meera, see you soon!");
+  assert.equal(tidy("  can u   call me ?", ""), "Can you call me?");
+  assert.equal(tidy("called, no ans", "Meera", true), "Called, no answer.");
+});
+test("the pipeline knows how many move on, who is likely to join, and the best next move for each student", async () => {
+  const { flow, likely, moves } = await import("../public/js/insights.js"), now = Date.UTC(2026, 11, 27, 6), H = 36e5, ST = ["New", "Contacted", "Counselling", "Applied", "Enrolled"], LOST = "Not joining";
+  const s = (id, stage, more) => ({ id, name: id, stage, touched: now, n: {}, phone: "Hidden", ...more });
+  const all = [s("a", "New"), s("b", "New"), s("c", "Contacted"), s("d", "Applied"), s("e", "Enrolled"), s("gone", LOST)];
+  assert.deepEqual(flow(all, ST), [{ stage: "New", here: 2, reached: 5, on: 60 }, { stage: "Contacted", here: 1, reached: 3, on: 67 }, { stage: "Counselling", here: 0, reached: 2, on: 100 }, { stage: "Applied", here: 1, reached: 2, on: 50 }, { stage: "Enrolled", here: 1, reached: 1, on: null }]);
+  assert.equal(flow([], ST)[0].on, null, "nothing is worked out from nobody");
+  assert.equal(likely([s("a", "New"), s("b", "New"), s("e", "Enrolled"), s("gone", LOST)], ST, LOST, now), 1.4, "20% and 20% and one who has already joined");
+  const list = moves([
+    s("quiet", "Counselling", { touched: now - 5 * 24 * H }), s("met", "Contacted", { n: { walkin: 1 } }), s("late", "Applied", { due: now - 3 * H }), s("asked", "New", { wait: now - 2 * H, wch: "whatsapp" }), s("rang", "Counselling", { wait: now - H, wch: "call" }),
+    s("fine", "Applied", { due: now + 9 * H }), s("done", "Enrolled", { wait: 0 }), s("left", LOST, { wait: now }), s("stop", "Contacted", { stop: now, touched: now - 9 * 24 * H }), s("spoke", "New", { n: { whatsapp: 2, system: 4 } }), s("fresh", "New", { n: { form: 1, system: 1 } }),
+  ], ST, LOST, now);
+  assert.deepEqual(list.map((m) => [m.id, m.kind]), [["rang", "call"], ["asked", "reply"], ["late", "due"], ["met", "stage"], ["spoke", "stage"], ["quiet", "chase"]]);
+  assert.deepEqual(list.filter((m) => m.kind === "stage").map((m) => [m.to, m.why]), [["Counselling", "They visited the office"], ["Contacted", "You have already spoken"]]);
+});

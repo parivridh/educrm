@@ -1,24 +1,24 @@
-// The pipeline as a road: one stop for each stage, one dot for each student, and confetti when one enrols.
+// The top of the pipeline: a ribbon that gets narrower where students stop, with a light for each student, and confetti when one enrols.
 import { esc, calm } from "./ui.js";
-const seen = new Map(); // where each dot was last, so only real moves are animated
-const up = (t) => 62 + 18 * Math.sin(t * Math.PI * 5); // kept below the stage names
-const at = (t, row) => ({ left: t * 100 + "%", top: `calc(${up(t)}% + ${row * 7}px)` });
+import { flow } from "./insights.js";
+const seen = new Map(); // where each light was last, so only real moves are animated
 
-export function drawRoad(el, S, shown, open) {
+export function drawFlow(el, S, leads, open) {
   if (!el) return;
-  const n = S.stages.length, path = Array.from({ length: 101 }, (_, i) => `${i ? "L" : "M"}${i * 10} ${up(i / 100)}`).join("");
-  el.innerHTML = `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path class="tar" d="${path}"/><path class="lane" d="${path}"/></svg>`
-    + S.stages.map((s, i) => `<div class="stop s${i % 5}" data-col="${esc(s)}" style="left:${((i + 0.5) / n) * 100}%"><b>${S.leads.filter((l) => l.stage === s && shown(l)).length}</b><span>${esc(s)}</span></div>`).join("");
-  S.stages.forEach((s, i) => S.leads.filter((l) => l.stage === s && shown(l)).slice(0, 30).forEach((l, j) => {
-    const t = (i + 0.5) / n + ((j % 10) - 4.5) * (0.55 / n / 10), row = Math.floor(j / 10) - 1;
-    const d = document.createElement("button");
-    d.className = `walker s${i % 5}`; d.title = `${l.name}, ${s}`; d.setAttribute("aria-label", d.title);
-    Object.assign(d.style, at(t, row));
-    d.onclick = () => open(l.id);
-    el.append(d);
+  const f = flow(leads, S.stages), n = f.length, w = 1000 / n, top = Math.max(1, f[0].reached), h = f.map((x) => 9 + 34 * (x.reached / top)), mid = 54;
+  const edge = (sign, from, to, step) => { let d = ""; for (let i = from; i !== to; i += step) { const x = (i + 0.5) * w, next = x + step * w; d += ` C${x + step * w * 0.5} ${mid + sign * h[i]} ${next - step * w * 0.5} ${mid + sign * h[i + step]} ${next} ${mid + sign * h[i + step]}`; } return d; };
+  const upper = `M0 ${mid - h[0]} L${w / 2} ${mid - h[0]}${edge(-1, 0, n - 1, 1)} L1000 ${mid - h[n - 1]}`, body = `${upper} L1000 ${mid + h[n - 1]} L${1000 - w / 2} ${mid + h[n - 1]}${edge(1, n - 1, 0, -1)} L0 ${mid + h[0]} Z`;
+  const drops = f.filter((x) => x.on !== null && x.reached > 2 && x.on < 100), worst = drops.length > 1 ? drops.reduce((p, x) => (x.on < p.on ? x : p)) : null;
+  el.innerHTML = `<svg viewBox="0 0 1000 108" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="flw">${f.map((x, i) => `<stop class="s${i}" offset="${(i + 0.5) / n}" style="stop-color:var(--c)"/>`).join("")}</linearGradient></defs><path class="fl-body" fill="url(#flw)" d="${body}"/><path class="fl-edge" stroke="url(#flw)" d="${upper}"/><path class="fl-edge" stroke="url(#flw)" d="M0 ${mid + h[0]} L${w / 2} ${mid + h[0]}${edge(1, 0, n - 1, 1)} L1000 ${mid + h[n - 1]}"/></svg>
+    ${f.map((x, i) => `<div class="fl-stage s${i}" data-col="${esc(x.stage)}" style="left:${(i / n) * 100}%;width:${100 / n}%"><span>${esc(x.stage)}</span><b>${x.here}</b></div>`).join("")}
+    ${f.map((x, i) => (x.on === null ? "" : `<p class="fl-on${x === worst ? " worst" : ""}" style="left:${((i + 1) / n) * 100}%" title="Of the ${x.reached} who reached ${esc(x.stage)}, ${x.on}% have gone further. Students who are not joining are left out.${x === worst ? " This is where most students stop." : ""}">${x.on}%<span>${x === worst ? "weak spot" : "move on"}</span></p>`)).join("")}`;
+  f.forEach((x, i) => leads.filter((l) => l.stage === x.stage).slice(0, 14).forEach((l, j, all) => {
+    const d = document.createElement("button"), left = ((i + 0.5) / n) * 100 + (j - (all.length - 1) / 2) * 0.95;
+    d.className = `fl-dot s${i}${l.wait ? " wait" : ""}`; d.title = `${l.name}, ${x.stage}${l.wait ? ", needs a reply" : ""}`; d.setAttribute("aria-label", d.title); d.style.left = left + "%";
+    d.onclick = () => open(l.id); el.append(d);
     const from = seen.get(l.id) ?? 0;
-    if (!calm && Math.abs(from - t) > 0.005) d.animate(Array.from({ length: 24 }, (_, k) => at(from + ((t - from) * k) / 23, row)), { duration: 1100, delay: seen.has(l.id) ? 0 : j * 40, easing: "cubic-bezier(.3,.7,.2,1)", fill: "backwards" });
-    seen.set(l.id, t);
+    if (!calm && Math.abs(from - left) > 5) d.animate([{ left: from + "%" }, { left: left + "%" }], { duration: 900, delay: seen.has(l.id) ? 0 : j * 25, easing: "cubic-bezier(.3,.7,.2,1)", fill: "backwards" });
+    seen.set(l.id, left);
   }));
 }
 
