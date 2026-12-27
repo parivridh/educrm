@@ -14,6 +14,7 @@ import { minds, parents } from "./minds.js";
 import { outcome, visit, undoable, tally } from "./counsel.js";
 import { avatar, waited } from "./today.js";
 import { writer } from "./writer.js";
+import * as queueing from "./queue.js";
 
 const SHOWN = 120; // rows on screen at once
 let app, open = null, thread = [], shelf = "all", only = "all", find = "", pane = "chat", seeking = false, pending = null, peeks = {}, channel = "whatsapp", busy = false, loadSeq = 0, seen = new Set(), typer, told = 0, ai = {}, pen = null, chosen = "";
@@ -21,7 +22,7 @@ const drafts = new Map(); // half-typed replies
 const over = (l) => l.stage === "Enrolled" || l.stage === app.S.lost, first = (l) => l.name.split(" ")[0], lead = () => app.lead(open);
 const SHELVES = [["all", "All", () => true], ["waiting", "Waiting", (l) => !!l.wait], ["today", "Today", (l) => !over(l) && dueToday(l)], ["late", "Overdue", (l) => !over(l) && isLate(l)]];
 
-export const setup = (tools) => { app = tools; };
+export const setup = (tools) => { app = tools; queueing.reads(() => thread); };
 export const current = () => open;
 export function forget() { pending?.now(); drafts.clear(); peeks = {}; open = null; thread = []; shelf = only = "all"; find = ""; seeking = false; pane = "chat"; ai = {}; }
 export const drop = () => { pending?.drop(); pending = null; };
@@ -289,7 +290,7 @@ function drawEvents() {
     const by = esc(e.dir === "in" ? e.who.split(" ")[0] : e.who), sim = e.sim ? ", simulated" : "", foot = `${CH[e.ch]} · ${by} · ${clock(e.ts)}${e.sim ? " · simulated" : ""}`, pin = e.ch === "note" ? `<button type="button" data-pin="${l.pin === e.id ? 0 : e.id}">${l.pin === e.id ? "Unpin" : "Pin to top"}</button>` : "";
     html += e.dir === "sys" && e.ch === "system" ? `<p class="ib-sys">${esc(e.text)} · ${by} · ${clock(e.ts)}</p>`
       : CALLS.includes(e.ch) ? `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-fact${e.ch === "call" && /^Missed/.test(e.text) ? " missed" : ""}" title="${foot}">${icon(e.ch)}<p>${esc(e.text)}</p><footer>${e.ch === "file" ? "sent by " : ""}${by}, ${clock(e.ts)}${sim}</footer>${e.ch === "file" ? `<button type="button" class="link" data-look="${kindOf(e.text)}">View</button>` : ""}</article>`
-      : `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-ev ${e.ch === "note" ? "note" : e.dir} ${last ? "last" : ""}">${last ? avatar(e.dir === "in" ? l.name : e.who) : ""}<div class="bub"><p>${esc(e.text)}</p><footer title="${foot}">${e.ch === "note" ? `Note by ${by}` : CH[e.ch]}, ${clock(e.ts)}${sim}${tick(e)}${pin}</footer></div>${e === asks ? `<b class="late1">${/now/i.test(waited(l.wait)) ? "Waiting for a reply" : `No reply for ${waited(l.wait).toLowerCase()}`}</b>` : ""}</article>`;
+      : `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-ev ${e.ch === "note" ? "note" : e.dir} ${last ? "last" : ""}">${last ? avatar(e.dir === "in" ? l.name : e.who) : ""}<div class="bub"><p>${esc(e.text)}</p><footer title="${foot}">${e.ch === "note" ? `Note by ${by}` : CH[e.ch]}, ${clock(e.ts)}${sim}${tick(e)}${pin}</footer></div>${e.dir === "in" && !l.stop && !over(l) ? queueing.grip("say:" + e.id, "this message") : ""}${e === asks ? `<b class="late1">${/now/i.test(waited(l.wait)) ? "Waiting for a reply" : `No reply for ${waited(l.wait).toLowerCase()}`}</b>` : ""}</article>`;
   }
   el.innerHTML = html || `<p class="none">${find ? "Nobody wrote that here." : "Nothing of this kind yet."}</p>`;
   $$("[data-look]", el).forEach((b) => (b.onclick = () => view(l, b.dataset.look, app)));
@@ -317,7 +318,7 @@ function drawBrief() {
   const a = drafted(), mind = minds(thread).sort((x, y) => y.open - x.open), family = parents(thread), text = a.summary || (thread.length > 2 && gist(l, thread)) || "", k = text + S.ai + mind.map((m) => m.topic + m.open); if (el.dataset.k === k) return;
   el.dataset.k = k;
   // Every worry they raised, with whoever on the team it was, so that nobody has to ask twice.
-  const row = mind.length ? `<div class="minds" title="${esc(text)}"><b>On their mind</b>${mind.slice(0, 4).map((m) => (m.open && !l.stop ? `<button type="button" class="open" data-mind="${m.topic}" title="Nobody has answered this yet. Press for a ready reply">${m.topic}, not answered</button>` : `<span title="Answered">${icon("check")}${m.topic}</span>`)).join("")}${family ? `<span title="They mentioned a parent">${icon("people")}Parents involved</span>` : ""}</div>` : "";
+  const row = mind.length ? `<div class="minds" title="${esc(text)}"><b>On their mind</b>${mind.slice(0, 4).map((m) => (m.open && !l.stop ? `<button type="button" class="open" data-mind="${m.topic}"${queueing.hand(l, "mind:" + m.topic)} title="Nobody has answered this yet. Press for a ready reply, or drag it onto the next follow-up">${m.topic}, not answered</button>` : `<span title="Answered. Drag it onto the next follow-up to talk about it again"${queueing.hand(l, "mind:" + m.topic)}>${icon("check")}${m.topic}</span>`)).join("")}${family ? `<span title="They mentioned a parent">${icon("people")}Parents involved</span>` : ""}</div>` : "";
   el.innerHTML = row && !a.summary ? row + (S.ai ? `<button class="btn line" id="askai">Summarise with AI</button>` : "") : text ? `<p title="${esc(text)}"><b>${a.summary ? "AI summary" : "In short"}</b> ${esc(text)}</p>${S.ai && !a.summary ? `<button class="btn line" id="askai">Summarise with AI</button>` : ""}${a.summary ? `<small>No number, email or known name was sent. Check it before you rely on it. <button type="button" class="link2" id="aisent">See what the AI was sent</button></small>` : ""}` : "";
   if (a.summary) wipe($("#brief p"));
   if ($("#aisent")) $("#aisent").onclick = () => modal(`<h2>What the AI was sent</h2><p>This, and nothing else. Names, numbers and emails were taken out first.</p><pre class="sent1" tabindex="0">${esc(a.sent)}</pre>`);
@@ -348,14 +349,14 @@ function drawSide() {
   if ((el.contains(document.activeElement) && document.activeElement.matches("select,input")) || (el.dataset.of === l.id && picking(el))) return; // do not redraw under their hands
   el.dataset.of = l.id;
   const h = score(l, S.stages), asked = topics(thread.filter((e) => e.dir === "in" && e.ch !== "file").map((e) => e.text).join(" "));
-  el.innerHTML = `<section class="due1"><h3>${icon("clock")}Next follow-up</h3>${l.stop ? `<p>None. They asked for no contact.</p>` : `<p class="lead1 ${isLate(l) ? "bad" : ""}">${l.due ? `${day(l.due) === "Today" ? "Today" : new Date(l.due).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, ${clock(l.due)}` : "Not planned"}</p>${times(true)}${over(l) ? "" : `<button class="btn line" id="visit">${icon("walkin")}Book a campus visit</button>`}`}</section>
+  el.innerHTML = `<section class="due1"><h3>${icon("clock")}Next follow-up</h3>${l.stop ? `<p>None. They asked for no contact.</p>` : `<p class="lead1 ${isLate(l) ? "bad" : ""}">${l.due ? `${day(l.due) === "Today" ? "Today" : new Date(l.due).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, ${clock(l.due)}` : "Not planned"}</p>${queueing.box(l)}${times(true)}${over(l) ? "" : `<button class="btn line" id="visit">${icon("walkin")}Book a campus visit</button>`}`}</section>
     ${l.stage === S.lost ? "" : papersBox(l)}
     <section class="who1"><h3>${icon("people")}Student</h3><dl><dt>Course</dt><dd>${esc(l.course)}</dd><dt>Language</dt><dd>${esc(l.lang)}</dd>${l.city ? `<dt>City</dt><dd>${esc(l.city)}</dd>` : ""}<dt>Came by</dt><dd>${esc(cameBy(l.source))}${l.via ? `<small>${esc(PLACES[l.via])}</small>` : ""}</dd>${asked.length ? `<dt>Asked about</dt><dd>${esc(asked.join(", "))}</dd>` : ""}
       ${["Applied", "Enrolled"].includes(l.stage) ? `<dt>Fee</dt><dd>${l.fee ? `Received ${day(l.fee).toLowerCase()}` : "Not received yet"}</dd>` : ""}<dt>Counsellor</dt><dd>${S.me.role === "counsellor" ? esc(app.staffName(l.owner)) : `<select id="own" aria-label="Counsellor, with the students each one has" title="The number is how many students each one has">${S.staff.filter((s) => s.role === "counsellor").map((s) => `<option value="${s.id}" ${s.id === l.owner ? "selected" : ""}>${esc(s.name)} (${held(S, s.id)})</option>`).join("")}</select>`}<small>${esc(l.why)}</small></dd>
       <dt>Agreed to contact</dt><dd>${l.stop ? `<span class="bad">Withdrawn on ${date(l.stop)}</span>` : l.consent?.when ? `${date(l.consent.when)}<small>${esc(l.consent.how)}${l.consent.words ? `: “${esc(l.consent.words)}”` : ""}</small>` : "Not recorded"}</dd>${l.consent?.minor ? `<dt>Under 18</dt><dd>${l.consent.parent ? `Their ${l.consent.parent.rel} agreed<small>${date(l.consent.parent.when)}</small>` : `<span class="warn">Waiting for a parent</span>`}</dd>` : ""}</dl><button class="btn line" id="edit">Edit details</button></section>
     ${over(l) ? "" : `<section class="odds1"><h3>${icon("chart")}Chance of joining</h3><p class="lead1"><span class="heat1 ${h.label.toLowerCase()}">${h.label}</span>${h.points} out of 100</p><ul class="why1">${h.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>`}
     <section><h3>More</h3><div class="links">${over(l) ? "" : `<button id="nojoin">Mark as not joining</button>`}<button id="past">See every change</button>${boss ? `<button id="looked">See who opened this student</button>` : ""}${l.stop ? "" : `<button id="nocall">They asked for no contact</button>`}${boss ? `<button id="wipe" class="bad">Erase this student</button>` : ""}</div></section>`;
-  pickTime(el, (t) => { el.dataset.of = ""; setDue(l, t); }); bindPapers(el, l, app, channelFor(l));
+  pickTime(el, (t) => { el.dataset.of = ""; setDue(l, t); }); bindPapers(el, l, app, channelFor(l)); queueing.wire(el, l);
   const on = (id, fn) => { const b = $("#" + id, el); if (b) b.onclick = fn; };
   on("visit", () => { const via = channelFor(l) === "note" ? "whatsapp" : channelFor(l); visit(first(l), via, async (text, at) => { await deliver(l, via, text); await setDue(l, at, "Visit booked", true); }); });
   on("looked", () => app.go("security", { part: "log", lead: l.id })); on("edit", () => edit(l)); on("nojoin", () => app.moveTo(l.id, S.lost));
@@ -388,8 +389,8 @@ export const ring = (ch = "call") => { const l = lead(); if (!l || $("#call")?.d
 // What to say on the call: what is still open first, with a line ready for it.
 function talkAbout(l) {
   const all = minds(thread), open1 = all.filter((m) => m.open).slice(0, 3), done = all.filter((m) => !m.open).map((m) => m.topic);
-  if (!all.length) return "";
-  return `<section class="cb-talk"><h3>${open1.length ? "Answer these" : "Nothing is unanswered"}</h3>${open1.length ? `<ul>${open1.map((m) => `<li><b>${m.topic}</b>${esc(readyFor(m.topic, l))}</li>`).join("")}</ul>` : ""}${done.length ? `<p>Already answered: ${esc(done.join(", "))}</p>` : ""}${parents(thread) ? "<p>Their parents are part of this. Offer to speak to them too.</p>" : ""}</section>`;
+  const queued = queueing.toCover(l); if (!all.length && !queued.length) return "";
+  return `<section class="cb-talk">${queued.length ? `<h3>You queued these</h3><ul>${queued.map((x) => `<li><b>${esc(queueing.called(l, x.k))}</b></li>`).join("")}</ul>` : ""}<h3>${open1.length ? "Answer these" : "Nothing is unanswered"}</h3>${open1.length ? `<ul>${open1.map((m) => `<li><b>${m.topic}</b>${esc(readyFor(m.topic, l))}</li>`).join("")}</ul>` : ""}${done.length ? `<p>Already answered: ${esc(done.join(", "))}</p>` : ""}${parents(thread) ? "<p>Their parents are part of this. Offer to speak to them too.</p>" : ""}</section>`;
 }
 // Another page has a message ready for a student.
 export function write(id, text) { drafts.set(id, text); return pick(id, true); }

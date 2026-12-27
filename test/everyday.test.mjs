@@ -148,3 +148,19 @@ test("a manager can nudge a counsellor about the students who are waiting, and s
   assert.ok((await state(v)).audit.some((x) => x.action === "Nudged a counsellor" && x.target === "Ananya Rao"));
   screen.close();
 });
+test("things to cover are queued on the next follow-up, tick themselves off, and what is left waits for the one after", async () => {
+  const o = await setup(), a = await o.who("ananya"), r = await o.who("rohan"), v = await o.who("vikram");
+  const all = (await a("GET", "/state")).json.leads, l = all.find((x) => Object.values(x.docs || {}).some((d) => d.s === 1)), kind = Object.keys(l.docs).find((k) => l.docs[k].s === 1);
+  const now = async () => (await a("GET", "/lead/" + l.id)).json, put = (d, who = a) => who("POST", `/lead/${l.id}/plan`, d), theirs = (await now()).events.find((e) => e.dir === "in" && !["file", "call", "form"].includes(e.ch));
+  assert.deepEqual((await now()).lead.plan, []);
+  assert.equal((await r("POST", `/lead/${l.id}/plan`, { k: "mind:Fees", on: true })).status, 403); // somebody else's student
+  for (const k of ["paper:passport", "mind:Weather", "say:999999", "call 98765 43210", 7]) assert.equal((await put({ k, on: true })).status, 400); // only what is really there, never free text
+  await put({ k: "paper:" + kind, on: true }); await put({ k: "mind:Fees", on: true }); await put({ k: "mind:Fees", on: true }); await put({ k: "say:" + theirs.id, on: true }, v);
+  assert.deepEqual((await now()).lead.plan, [{ k: "paper:" + kind }, { k: "mind:Fees" }, { k: "say:" + theirs.id }]);
+  assert.equal((await a("POST", `/lead/${l.id}/paper`, { kind, ok: true })).status, 200); assert.equal((await now()).lead.plan[0].done, true); // checking the document does that one
+  await put({ k: "say:" + theirs.id, on: false }); await put({ k: "mind:Hostel", on: true }); await put({ k: "mind:Fees", done: true });
+  await a("POST", `/lead/${l.id}/due`, { due: Date.now() + 864e5 }); assert.equal((await now()).lead.plan.length, 3);
+  await a("POST", `/lead/${l.id}/due`, { due: 0 }); assert.deepEqual((await now()).lead.plan, [{ k: "mind:Hostel" }]);
+  assert.ok((await v("GET", "/state")).json.audit.some((x) => x.action === "Planned a follow-up" && x.detail === "Hostel"));
+  await v("POST", `/lead/${l.id}/erase`); assert.ok(!(await v("GET", "/state")).text.includes("mind:Hostel"));
+});

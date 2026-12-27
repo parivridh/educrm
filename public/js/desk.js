@@ -15,6 +15,7 @@ import { help, palette } from "./counsel.js";
 import { isLate, dueToday, nextDay } from "./insights.js";
 import { turn, glideTo } from "./lively.js";
 import * as nudges from "./nudge.js";
+import * as queueing from "./queue.js";
 import { avatar, drawHome } from "./today.js";
 import { drawTable, show as tableShows } from "./table.js";
 import { drawCalendar } from "./calendar.js";
@@ -47,10 +48,10 @@ const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.sta
 
 // What every page may use.
 const app = {
-  get S() { return S; }, tab: () => tab, line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
+  get S() { return S; }, tab: () => tab, open: () => lead(inbox.current()), line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
   go, title, sure, moveTo, tomorrow: (id) => act(() => A.api("POST", `/lead/${id}/due`, { due: nextDay(new Date().setHours(11, 0, 0, 0)) }), "Follow-up set for tomorrow, 11 am"), takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
 };
-inbox.setup(app); desk.setup(app);
+inbox.setup(app); desk.setup(app); queueing.setup(app);
 
 export async function start(onLeave) {
   B.forget(); secure.start(); freshReports(); channels.forget(); inbox.forget(); nudges.forget(); pipelineOf({});

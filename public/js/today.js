@@ -9,6 +9,7 @@ import { canWrite } from "./writer.js";
 import { guide, wireGuide } from "./guide.js";
 import * as A from "./api.js";
 import { DONE } from "./lively.js";
+import { covers } from "./queue.js";
 import { bell, bellOne, wireBells, choose } from "./nudge.js";
 import * as B from "./boss.js";
 
@@ -23,8 +24,8 @@ export function tasks(S) {
   const live = active(S), here = (l) => !!(l.online && l.wait);
   return [
     ...live.filter((l) => l.wait).sort(nextUp).map((l) => ({ l, verb: !l.phone && !l.email && !l.chat ? "Get number" : l.wch === "file" ? "Check" : RANG[l.wch] ? "Call back" : "Reply", why: here(l) ? "Online now" : `Waiting ${waited(l.wait)}`, said: l.wch === "file" ? SENT : RANG[l.wch] || (l.ask ? `“${l.ask}”` : "Wrote to you"), level: here(l) ? "here" : waitLevel(l.wait) })),
-    ...live.filter((l) => isLate(l)).sort((a, b) => a.due - b.due).map((l) => ({ l, verb: "Follow up", why: until(l.due).replace(" late", " overdue"), said: "You planned to get back to them", level: "red" })),
-    ...live.filter((l) => !l.wait && !isLate(l) && dueToday(l)).sort((a, b) => a.due - b.due).map((l) => ({ l, verb: "Follow up", why: `Today, ${clock(l.due)}`, said: "Follow-up planned for today", level: "" })),
+    ...live.filter((l) => isLate(l)).sort((a, b) => a.due - b.due).map((l) => ({ l, verb: "Follow up", why: until(l.due).replace(" late", " overdue"), said: covers(l) || "You planned to get back to them", level: "red" })),
+    ...live.filter((l) => !l.wait && !isLate(l) && dueToday(l)).sort((a, b) => a.due - b.due).map((l) => ({ l, verb: "Follow up", why: `Today, ${clock(l.due)}`, said: covers(l) || "Follow-up planned for today", level: "" })),
   ];
 }
 export function greeting(S) {

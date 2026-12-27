@@ -2,6 +2,7 @@
 import { $, $$, esc, clock, until, icon, calm } from "./ui.js";
 import { sash } from "./sash.js";
 import { avatar } from "./today.js";
+import { toCover, covers } from "./queue.js";
 import * as A from "./api.js";
 import { isLate, nextDay, first } from "./insights.js";
 import { FROM, TO, spot, hourAt, onDate, sky, stack, left } from "./sky.js";
@@ -87,7 +88,7 @@ export function drawCalendar(host, S, app) {
   last.month = +month;
 
   // ----- the list -----
-  const card = (l, late) => `<article class="dp-one ${c(l)} ${late || isLate(l) ? "late" : ""}"><button class="person" data-open="${l.id}">${avatar(l.name)}<span><b>${esc(l.name)}</b><em>${late ? until(l.due).replace(" late", " overdue") : key(l.due) === chosen ? clock(l.due) : `${new Date(l.due).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, ${clock(l.due)}`}, ${esc(S.me.role === "counsellor" ? l.stage : who(l))}</em></span></button><button class="btn line icon1" data-later="${l.id}" title="Move to the next day" aria-label="+1 day, move ${esc(l.name)} to the next day">+1 day</button><button class="btn line icon1 ok1" data-done="${l.id}" title="Done" aria-label="Follow-up with ${esc(l.name)} is done">${icon("check")}</button></article>`;
+  const card = (l, late) => `<article class="dp-one ${c(l)} ${late || isLate(l) ? "late" : ""}"><button class="person" data-open="${l.id}">${avatar(l.name)}<span><b>${esc(l.name)}</b><em>${late ? until(l.due).replace(" late", " overdue") : key(l.due) === chosen ? clock(l.due) : `${new Date(l.due).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, ${clock(l.due)}`}, ${esc(S.me.role === "counsellor" ? l.stage : who(l))}</em>${toCover(l).length ? `<i class="qn" title="${esc(covers(l))}">${icon("check")}${toCover(l).length} to cover</i>` : ""}</span></button><button class="btn line icon1" data-later="${l.id}" title="Move to the next day" aria-label="+1 day, move ${esc(l.name)} to the next day">+1 day</button><button class="btn line icon1 ok1" data-done="${l.id}" title="Done" aria-label="Follow-up with ${esc(l.name)} is done">${icon("check")}</button></article>`;
   const rest = due.filter((l) => isLate(l) && key(l.due) !== chosen), soon = due.filter((l) => l.due > now && key(l.due) !== chosen).slice(0, Math.max(2, 6 - list.length));
   $("#cd-day").innerHTML = `${rest.length ? `<div class="dp-late"><h3>${icon("alert")}Overdue from earlier</h3>${rest.slice(0, 8).map((l) => card(l, true)).join("")}</div>` : ""}
     <div class="dp-set"><h3>${icon("clock")}${isToday ? "Today" : new Date(chosen).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" })}<span>${list.length || ""}</span></h3>${list.map((l) => card(l)).join("") || `<p>Nobody to get back to.</p>`}</div>

@@ -2,6 +2,7 @@
 import { stamp } from "./lively.js";
 import { $, $$, esc, icon, modal, toast, day, CH } from "./ui.js";
 import { PAPERS, REASONS, ASKED, SENT, RIGHT, AGAIN, papersOf, toCheck } from "./papers.js";
+import { grip, hand } from "./queue.js";
 import * as A from "./api.js";
 
 const first = (l) => l.name.split(" ")[0];
@@ -11,7 +12,7 @@ export const kindOf = (name) => Object.keys(PAPERS).find((k) => PAPERS[k] === na
 // The box in the student's details.
 export function papersBox(l) {
   const list = papersOf(l), ok = list.filter((p) => p.s === RIGHT).length, open = list.some((p) => p.s !== RIGHT && p.s !== SENT);
-  return `<section class="pp"><h3>Documents<b>${ok} of ${list.length} checked</b></h3><ul>${list.map((p) => { const [tone, says] = STATE[p.s] || ["", "Not asked"], has = p.s >= SENT; return `<li><span>${esc(p.name)}</span>${has ? `<button type="button" class="btn line mini ${p.s === SENT ? "todo" : ""}" data-paper="${p.kind}" aria-label="${p.s === SENT ? "Check" : "View"} the ${esc(p.name)}">${p.s === SENT ? "Check" : "View"}</button>` : ""}${p.s === SENT ? "" : p.s === RIGHT ? `<em class="ok" title="${says}" role="img" aria-label="${says}">${icon("check")}</em>` : `<em class="${tone}"${p.why ? ` title="${esc(p.why)}"` : ""}>${says}</em>`}</li>`; }).join("")}</ul>${open && !l.stop ? `<button type="button" class="btn line" data-askfor>${icon("file")}Ask for documents</button>` : ""}</section>`;
+  return `<section class="pp"><h3>Documents<b>${ok} of ${list.length} checked</b></h3><ul>${list.map((p) => { const [tone, says] = STATE[p.s] || ["", "Not asked"], has = p.s >= SENT; const free = p.s !== RIGHT && hand(l, "paper:" + p.kind); return `<li${free ? ` class="qd1"${free}` : ""}>${free ? grip("paper:" + p.kind, p.name) : ""}<span>${esc(p.name)}</span>${has ? `<button type="button" class="btn line mini ${p.s === SENT ? "todo" : ""}" data-paper="${p.kind}" aria-label="${p.s === SENT ? "Check" : "View"} the ${esc(p.name)}">${p.s === SENT ? "Check" : "View"}</button>` : ""}${p.s === SENT ? "" : p.s === RIGHT ? `<em class="ok" title="${says}" role="img" aria-label="${says}">${icon("check")}</em>` : `<em class="${tone}"${p.why ? ` title="${esc(p.why)}"` : ""}>${says}</em>`}</li>`; }).join("")}</ul>${open && !l.stop ? `<button type="button" class="btn line" data-askfor>${icon("file")}Ask for documents</button>` : ""}</section>`;
 }
 export function bindPapers(el, l, app, best) {
   $$("[data-paper]", el).forEach((b) => (b.onclick = () => view(l, b.dataset.paper, app)));

@@ -125,6 +125,7 @@ export const papers = (o, Refuse, LOOKS) => {
       const now = { ...docs(l), [kind]: { ...was, s: ok ? RIGHT : AGAIN, ...(ok ? { why: undefined } : { why }) } }, done = l.wch === "file" && !Object.values(now).some((d) => d.s === SENT);
       o.event(l, "system", "sys", me.name, ok ? `Checked the ${listed([kind])}. It looks right` : `Asked for the ${listed([kind])} again. ${why}`);
       if (!ok && l.pid && !l.stop) o.event(l, "chat", "out", me.name, `Please send your ${listed([kind])} again. ${why}.`, { pid: l.pid });
+      if (ok) o.plan(l.id, o.plan(l.id).map((x) => (x.k === "paper:" + kind ? { ...x, done: true } : x)));
       o.change(l, { docs: JSON.stringify(now), touched: Date.now(), ...(done && { wait: null, ask: null, unread: 0 }) });
       o.log(me, ok ? "Checked a document" : "Asked for a document again", ref(l), PAPERS[kind]);
       o.touch(l); this.tell(l);

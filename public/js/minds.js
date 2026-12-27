@@ -2,6 +2,7 @@
 // checked by reading the conversation. The server uses the same rules to count worries for the whole office.
 const HOUR = 36e5, DAY = 24 * HOUR;
 const TOPICS = [["Fees", /\bfees?\b|\bpay|instal|two parts|\bcosts?\b|afford|\bloan/i], ["Hostel", /hostel|\brooms?\b|accommodation/i], ["Scholarship", /scholar|\bmarks\b|90%/i], ["Visit", /\bvisit|\btour\b/i], ["Placements", /placement|\bjobs?\b|salary|package/i], ["Dates", /last date|deadline|\bapply\b|applications? (?:are |is )?open|admissions? open/i], ["Documents", /documents?\b|marksheet|certificate|id proof/i], ["Exam", /\bexams?\b|entrance|\btest\b/i]];
+export const NAMES = TOPICS.map(([k]) => k);
 export const about = (text) => TOPICS.filter(([, r]) => r.test(text || "")).map(([k]) => k);
 export const listed = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 

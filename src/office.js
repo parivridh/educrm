@@ -9,7 +9,8 @@ import { desk } from "./access.js";
 import { papers, MOST, TABLE as PAPERS, LOOKED } from "./papers.js";
 import { guard, KEEPS, match4 } from "./guard.js";
 import { plan, CHOICES, START } from "./rules.js";
-import { story } from "../public/js/minds.js";
+import { story, NAMES as WORRIES } from "../public/js/minds.js";
+import { PAPERS as KINDS } from "../public/js/papers.js";
 import { template, blanks, PLACES, AGREE } from "../public/js/templates.js";
 import { STAFF, STAGES, LOST, REASONS, COURSES, LANGS, INBOUND, TRY, DEMO_PIN, makeLeads, atWork } from "./seed.js";
 
@@ -785,8 +786,10 @@ export class Office extends DurableObject {
   // roll number: not one digit of the number or one letter of the email is sent, only whether there is one.
   // The student's last message is shown in the list only to their own counsellor.
   safe(l, own) {
-    return { id: l.id, name: l.name, roll: l.roll || l.id.slice(0, 6).toUpperCase(), phone: l.phone_mask ? "Hidden" : "", email: l.email_mask ? "Hidden" : "", course: l.course, lang: l.lang, city: l.city, source: l.source, stage: l.stage, lost: l.lost, pin: Number(this.meta("pin:" + l.id)) || 0, owner: l.owner, why: l.why, due: l.due, created: l.created, touched: l.touched, since: l.since || l.touched, fee: l.fee || null, via: l.via || null, docs: l.docs ? JSON.parse(l.docs) : undefined, unread: l.unread, wait: l.wait, wch: l.wch, ask: own ? this.words(l.ask) : "", n: JSON.parse(l.n), chat: !!l.pid, guest: !!l.guest, stop: l.stop, consent: agreed(l), online: this.studentOnline(l.id, l.pid) };
+    return { id: l.id, name: l.name, roll: l.roll || l.id.slice(0, 6).toUpperCase(), phone: l.phone_mask ? "Hidden" : "", email: l.email_mask ? "Hidden" : "", course: l.course, lang: l.lang, city: l.city, source: l.source, stage: l.stage, lost: l.lost, pin: Number(this.meta("pin:" + l.id)) || 0, plan: this.plan(l.id), owner: l.owner, why: l.why, due: l.due, created: l.created, touched: l.touched, since: l.since || l.touched, fee: l.fee || null, via: l.via || null, docs: l.docs ? JSON.parse(l.docs) : undefined, unread: l.unread, wait: l.wait, wch: l.wch, ask: own ? this.words(l.ask) : "", n: JSON.parse(l.n), chat: !!l.pid, guest: !!l.guest, stop: l.stop, consent: agreed(l), online: this.studentOnline(l.id, l.pid) };
   }
+  // What to cover at the next follow-up. Each thing only points at a document, a worry or a message, so no words are kept twice.
+  plan(id, list) { if (list) this.meta("plan:" + id, list.length ? JSON.stringify(list) : ""); return list || JSON.parse(this.meta("plan:" + id) || "[]"); }
   // All that the accounts office ever gets of a student.
   feeRow(l) { return { id: l.id, name: l.name, roll: l.roll, course: l.course, stage: l.stage, owner: l.owner, fee: l.fee || null, touched: l.touched }; }
   studentOnline(id, pid) { return this.ctx.getWebSockets("s:" + id).some((w) => w !== this.closing && w.deserializeAttachment()?.pid === pid); }
@@ -1391,6 +1394,18 @@ export class Office extends DurableObject {
       return this.touch(l);
     }
 
+    if (act === "plan") {
+      const k = str(b.k, 60), [kind, what] = k.split(/:(.*)/s), was = this.plan(id), at = was.find((x) => x.k === k);
+      const name = kind === "paper" ? Object.hasOwn(KINDS, what) && KINDS[what] : kind === "mind" ? WORRIES.includes(what) && what : kind === "say" && /^\d{1,16}$/.test(what) && this.one("SELECT 1 FROM events WHERE lead=? AND id=? AND dir='in'", id, Number(what)) && "A message";
+      if (!name) throw new Refuse(400, "Only a document, a worry or a message can be added.");
+      if (typeof b.done === "boolean") { if (!at) throw new Refuse(404, "This is not on the list any more."); this.plan(id, was.map((x) => (x === at ? { k, ...(b.done && { done: true }) } : x))); }
+      else if (b.on === false) this.plan(id, was.filter((x) => x !== at));
+      else if (!at) {
+        this.mayContact(l); if (was.length >= 8) throw new Refuse(400, "Eight things are enough for one follow-up.");
+        this.plan(id, [...was, { k }]); this.log(me, "Planned a follow-up", ref, name);
+      }
+      return this.touch(l);
+    }
     if (act === "pin") {
       // One note that whoever opens this student should read first.
       const note = Number(b.event) || 0;
@@ -1478,6 +1493,7 @@ export class Office extends DurableObject {
       const due = Number(b.due);
       if (b.due === 0) { // done, with nothing next
         this.trace(l, me.name, { due: null });
+        this.plan(id, this.plan(id).filter((x) => !x.done)); // whatever was not covered waits for the next one
         this.change(l, { due: null });
         this.log(me, "Finished a follow-up", ref);
         return this.touch(l);
@@ -1574,7 +1590,7 @@ export class Office extends DurableObject {
     if (further) set.stage = other.stage;
     if (wait) Object.assign(set, { wait: other.wait, wch: other.wch, ask: other.ask });
     if (!JSON.parse(keep.consent).when) set.consent = other.consent;
-    set.docs = this.papers.join(keep, other);
+    set.docs = this.papers.join(keep, other); const both = this.plan(keep.id); this.plan(keep.id, [...both, ...this.plan(other.id).filter((x) => !both.some((y) => y.k === x.k))].slice(0, 8)); this.plan(other.id, []);
     this.tally(keep);
     this.event(keep, "system", "sys", me.name, `Joined with ${other.roll}, a second record of the same student`);
     this.trace(keep, me.name, set);
@@ -1603,7 +1619,7 @@ export class Office extends DurableObject {
     this.run("DELETE FROM portals WHERE lead=?", l.id);
     this.run("DELETE FROM events WHERE lead=?", l.id);
     for (const t of ["history", "sent", "also"]) this.run(`DELETE FROM ${t} WHERE lead=?`, l.id);
-    this.papers.wipe(l);
+    this.papers.wipe(l); this.plan(l.id, []);
     l.n = "{}";
     this.change(l, { docs: null, name: "Erased student", phone_enc: "", phone_ix: "", phone_mask: "", email_enc: "", email_ix: "", email_mask: "", city: "", consent: "{}", pid: null, guest: null, erased: 1, unread: 0, wait: null, ask: null, wa: null, em: null, stop: null });
   }
