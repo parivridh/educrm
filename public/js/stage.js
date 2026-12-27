@@ -91,7 +91,7 @@ async function play(id) {
     await press("right", "#cheat"); await pause(500); await press("right", "[data-how=remove]"); ghost.classList.remove("on"); await until("right", "#cv", "Caught"); await pause(2800);
     (await find("right", ".modal .x")).click();
 
-    await say(10, "Do not take our word for it", "Twelve real attacks, sent to this office right now.");
+    await say(10, "Do not take our word for it", "Thirteen real attacks, sent to this office right now.");
     await press("right", ".lt [data-part=overview]");
     await press("right", "#drill"); ghost.classList.remove("on"); await find("right", "#dl", 25000); await pause(1500);
     finish(true);

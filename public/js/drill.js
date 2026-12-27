@@ -55,7 +55,7 @@ export async function drill(S, toLog) {
     $("#dn", el).textContent = stopped; sound(ok ? "block" : "alarm"); if (ok) spark(stage, i);
     await wait(calm ? 60 : 210);
   }
-  const found = readable({ ...S, files: [] });
+  const found = readable({ ...S, files: [], mail: "" });
   await A.api("POST", "/drill", { done: true, tried: ATTACKS.length, stopped }).catch(() => {});
   if (!open) return;
   running = false; const all = stopped === ATTACKS.length; el.classList.add(all ? "won" : "lost"); if (all) sound("win");

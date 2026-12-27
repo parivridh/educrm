@@ -130,7 +130,7 @@
 :root[data-theme=quartz] #log th{background:var(--night2)}
 :root[data-theme=quartz] tr.high td{color:#7c180e}
 :root[data-theme=quartz] tr.warn td{color:#7c500e}
-:root[data-theme=quartz] .seal{color:var(--tq3)!important}
+:root[data-theme=quartz] .seal{color:#4f46e5!important}
 :root[data-theme=quartz] .hbars b{background:#f1f2f7}
 :root[data-theme=quartz] .hbars i{background:var(--tq)}
 :root[data-theme=quartz] .hbars em{color:var(--tq2)}

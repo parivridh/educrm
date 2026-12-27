@@ -9,14 +9,14 @@ const soon = (sel, fn, tries = 30) => { const el = $(sel); if (el) fn(el); else 
 const steps = (S, app) => {
   const boss = S.me.role === "manager";
   return [
-    ["security", "shield", "Security", boss ? "Send 12 real attacks and watch each one fail" : "Press Export and see what happens", () => { app.go(boss ? "security" : "students", boss ? { part: "overview" } : {}); soon(boss ? "#drill" : "#exp", (b) => (boss ? b.click() : b.classList.add("nudge"))); }],
+    ["security", "shield", "Security", boss ? "Send 13 real attacks and watch each one fail" : "Press Export and see what happens", () => { app.go(boss ? "security" : "students", boss ? { part: "overview" } : {}); soon(boss ? "#drill" : "#exp", (b) => (boss ? b.click() : b.classList.add("nudge"))); }],
     ["channels", "send", "Every channel", S.mail ? "Email this office from your own phone" : "Send a WhatsApp, a call and a forged message", app.test],
     ["screens", "pipeline", "Screen design", "Move a student along the pipeline", () => app.go("pipeline")],
     ["ease", "inbox", "Ease of use", "Answer whoever has waited longest", () => { app.go("inbox"); }],
     ["cost", "chart", "Cost", "See the bill for any team size", () => (boss ? app.go("reports", { part: "cost" }) : window.open("/#cost", "_blank", "noopener"))],
   ];
 };
-export const wanted = (S) => S.demo && ["counsellor", "lead", "manager"].includes(S.me.role) && !read().off;
+export const wanted = (S) => window.top === window && S.demo && ["counsellor", "lead", "manager"].includes(S.me.role) && !read().off;
 export function guide(S, app) {
   if (!wanted(S)) return "";
   const done = read(), list = steps(S, app), n = list.filter(([k]) => done[k]).length;

@@ -9,13 +9,13 @@
 <text x="62" y="150" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">Works live now</text>
 <text x="62" y="176" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Enquiry form, web chat</text>
 <text x="62" y="199" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Voice and video in the browser</text>
-<text x="62" y="222" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Walk-ins at the front desk</text>
+<text x="62" y="222" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Walk-ins, and email by Gmail</text>
 <text x="62" y="245" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">The student’s own data page</text>
 <rect x="40" y="284" width="290" height="118" rx="8" fill="#0a1514" stroke="#17605a"/>
-<rect x="40" y="284" width="4" height="118" rx="2" fill="#ffd08a"/>
+<rect x="40" y="284" width="4" height="118" rx="2" fill="#8b7cf6"/>
 <text x="62" y="314" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">Built, needs an account</text>
 <text x="62" y="340" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">WhatsApp (Meta Cloud API)</text>
-<text x="62" y="363" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Email (any Gmail inbox)</text>
+<text x="62" y="363" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">On when the college signs up</text>
 <rect x="40" y="426" width="290" height="118" rx="8" fill="#0a1514" stroke="#17605a"/>
 <rect x="40" y="426" width="4" height="118" rx="2" fill="#5b7a76"/>
 <text x="62" y="456" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">Simulated and labelled</text>
@@ -51,9 +51,9 @@
 <text x="960" y="199" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Next step, one timeline</text>
 <text x="960" y="222" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Contacts masked</text>
 <rect x="940" y="274" width="260" height="122" rx="8" fill="#0a1514" stroke="#17605a"/>
-<text x="960" y="304" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">Team lead</text>
-<text x="960" y="330" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Workload and waiting list</text>
-<text x="960" y="353" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Moves students between staff</text>
+<text x="960" y="304" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">Team lead and accounts</text>
+<text x="960" y="330" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">The lead shares out students</text>
+<text x="960" y="353" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Accounts record fees only</text>
 <text x="960" y="376" font-size="15" fill="#cfe5e2" font-weight="400" text-anchor="start">Contacts masked</text>
 <rect x="940" y="428" width="260" height="122" rx="8" fill="#0a1514" stroke="#17605a"/>
 <text x="960" y="458" font-size="16" fill="#f2fffd" font-weight="600" text-anchor="start">Manager</text>

@@ -6,33 +6,27 @@ Built for the TAWG Creatology case, NOVA '26 AI Hackathon, IIM Bangalore.
 
 ![Left: a counsellor presses Export and her screen empties and locks. Right: her manager's screen turns red with her name](docs/heist.gif)
 
-*Left, the counsellor. Right, her manager. Recorded from the running app.*
+*Left, the counsellor. Right, her manager. Recorded from the running app, with sample data.*
 
 ## See it in one minute
 
-Open the live link and press **Watch it stop a data thief**. The app runs itself: a student asks a question on a phone, the counsellor answers, then tries to steal the list, and the manager catches it. Nothing in it is a recording. It presses the real buttons on three real screens.
+Open the live link and press **Watch it stop a data thief**. The app runs itself: a student asks a question on a phone, the counsellor answers, then tries to take the list, and the manager catches it. It presses the real buttons on three real screens.
 
-Then try to break it:
+## Try it yourself
 
-1. Press **Use the full app**. You get a private office with made-up students, and your browser becomes its first registered device.
-2. Sign in as **Ananya** (counsellor) open **Students** and press **Export**. Or press Ctrl K and open the file called "Student numbers backup".
-3. Sign in as **Vikram** (manager) and press **Attack this office**. It sends 12 real attacks and shows the server's answer to each.
-4. Still as Vikram, press **Try to cheat it** above the audit log. You are the thief: change an entry, delete one, or rewrite the whole log. Then watch the check find it.
-5. Open the staff link on your phone. It is refused, because the phone is not a registered office device.
+Use the **invitation link** that came with this entry. It opens a private demo office filled with sample data, and your browser becomes its first registered device. Without an invitation a visitor has to apply, and a person approves them.
 
-## For judges: five minutes, five marks
+Sign in with one press: **Vikram** (manager), **Ananya** (counsellor), **Kavita** (team lead) or **Meera** (accounts). Home then shows **Five things to try**, one for each part of the score:
 
-The case is scored out of 100. Here is where to look for each part.
+| Marks | Where to look |
+|---|---|
+| Security, 30 | As Vikram: **Security**, then **Attack this office**. It sends 13 real attacks and shows the server's answer to each. In **Activity log**, press **Try to cheat it** and change the record yourself. As Ananya: **Students**, then **Export**. |
+| Omnichannel, 25 | **Test every channel** sends a WhatsApp, a call with its transcript, an email, an SMS, a web chat and a forged message, and shows each step it goes through. Or email the office from your own phone and answer it from the CRM. |
+| Screen design, 15 | **Pipeline**: move a student along. Switch between Light and Dark at the top right, then open it on a phone. |
+| Ease of use, 15 | **Home** says who to answer first, and why. Type rough words in the chat, press **Write it for me**, and check the draft before it goes. Press **Ctrl K** to find anything. |
+| Cost, 15 | **Reports**, then **Cost**: move the slider for your team, and see what 1,000 applicants cost in messages. |
 
-| Marks | What to check | How |
-|---|---|---|
-| Security, 30 | No number can be seen or taken | As Ananya open **Students** and press **Export**. As Vikram open **Security**: the safety checklist, then **What would a thief get?** |
-| Omnichannel, 25 | One timeline for every channel | As Ananya open a student. Filter by messages, calls or notes. Press **Simulate** to make a new message arrive. |
-| Screen design, 15 | Readable at a glance | Three columns: pick a student, read and reply, plan the next step. Try **Night**, then a phone. |
-| Ease of use, 15 | A new counsellor needs no training | **Do this next** names the student to answer. Press **?** for keys, or **Ctrl K** to jump anywhere. |
-| Cost, 15 | What it costs a year | **What it costs** on the front page. Move the slider to your number of counsellors. |
-
-<p><img src="public/shots/hero.jpg" width="49%" alt="The counsellor screen: the list of students, the conversation, and the next step"> <img src="public/shots/pipeline.jpg" width="49%" alt="The pipeline: five stages with a card for each student"></p>
+<p><img src="public/shots/timeline-night.jpg" width="49%" alt="The inbox: students waiting, one conversation across channels, and a suggested reply"> <img src="public/shots/pipeline-night.jpg" width="49%" alt="The pipeline: five stages with a card for each student"></p>
 
 ## What the case asked for
 
@@ -40,16 +34,16 @@ The case is scored out of 100. Here is where to look for each part.
 |---|---|
 | Student data opens only on registered devices on the office network | Each device holds a private key that its browser never gives out. Every request is signed, works once and expires in seconds. The server checks the network each time. |
 | Contacts masked | Completely: no staff screen receives any part of a number or email, for any role. Staff see a roll number instead, such as 26EDU-0042, given at the first enquiry and kept after joining. |
-| Bulk export blocked | Export, print and save lock the person out and alert the manager. |
+| Bulk export blocked | There is no export. Trying it, printing or saving locks the person out and alerts the manager. |
 | Every view logged | Opening a student is what writes the log. Entries are sealed to each other, so the check names the exact entry that was changed or deleted. |
-| Every channel on one timeline, through one gateway | Calls, WhatsApp, SMS, email, web chat, video, walk-ins and the enquiry form. |
+| Every channel on one timeline, through one gateway | Calls, WhatsApp, SMS, email, web chat, video, walk-ins and the enquiry form. Each message must carry a valid signature; a forged one is refused before anyone reads it, and logged. |
 | Lead capture and allocation | Goes to someone at their desk, matched by language, course and workload. The screen says why each student went to each counsellor. An old Excel or CSV list can be brought in: its numbers are hidden on the way in, and cannot come back out. |
 | Counselling pipeline | Five stages, follow-up times, one suggested next step and ready replies. Students who are not joining are kept apart, with the reason. |
-| Role views | Counsellor, team lead and manager. A manager adds staff, and closes an account the moment someone leaves: every screen signs out and the students are shared out. |
+| Role views | Counsellor, team lead, accounts and manager. The accounts office sees only students who have applied, and only what a fee needs: no chats, no notes, no contacts. A manager adds staff, and closes an account the moment someone leaves: every screen signs out and the students are shared out. |
 
 ## What we added
 
-![The name on every screen, shown as it looks and brightened; the snooping alert; a changed log entry in red; the student's own page](docs/extras.png)
+![Security overview, the attack results, the forged message being refused, and the changed log](docs/extras.png)
 
 | | |
 |---|---|
@@ -58,16 +52,19 @@ The case is scored out of 100. Here is where to look for each part.
 | **Lock every screen** | One press by the manager locks the whole office, and one press opens it again. |
 | **A live picture of the office network** | Who is inside, who is asking to join, and who was turned away today. |
 | **The student's own page** | In English, Hindi and Kannada: see what I shared, stop contacting me, erase it. If the number was already on file, staff check with the student first, because anyone can type a number. |
-| **Catching up in two lines** | Every longer conversation starts with a short summary that follows plain rules. One press asks an AI for a better one and a draft reply. |
+| **AI that drafts, people who send** | It can sum up a chat, turn rough words into a polite reply, or draft an answer for everyone waiting. A person approves each one. It never gets a number or an email. |
+| **What to fix first** | Reports count why students leave, which questions nobody answered and what one more counsellor would change. |
+| **No tracking** | The site sets no cookies at all. `/privacy` explains what is kept, in plain words. |
 
 ## What is real and what is simulated
 
 | | |
 |---|---|
 | **Works live** | Enquiry form, web chat, voice and video in the browser, walk-ins. Device keys, network check, masking, locks, audit log, allocation, pipeline, the student's own page. |
-| **Built, needs an account** | WhatsApp through Meta's Cloud API, and email through any Gmail inbox. Both directions are written and tested against a stand-in provider. They switch on with the settings below. |
-| **Needs a model** | The "Ask AI" button. It works by itself once the app is on Cloudflare, and on an office PC it uses a model on that PC. Without one, the plain summary stays. |
-| **Simulated and labelled on screen** | SMS and phone-line calls. Also WhatsApp and email until an account is connected. They use the format a provider sends and pass through the same gateway. |
+| **Real email** | One Gmail inbox serves every office, and each office has its own address in it. Write to it from any inbox and the message lands on the timeline; the reply reaches the sender. A demo office only answers people who wrote to it, 20 times a day at most. |
+| **Built, needs an account** | WhatsApp through Meta's Cloud API. Both directions are written and tested against a stand-in provider. It switches on with the settings below. |
+| **Needs a model** | Summaries and drafts. They work by themselves on Cloudflare, and on an office PC they use a model on that PC. Without one, plain rules write both. |
+| **Simulated and labelled on screen** | SMS and phone-line calls. Also WhatsApp until an account is connected. They use the format a provider sends and pass through the same gateway. |
 
 ## How it works
 
@@ -80,7 +77,7 @@ The case is scored out of 100. Here is where to look for each part.
 | Channel adapters, masking, leak detection | `src/gateway.js` |
 | WhatsApp, Gmail and call relay | `src/providers.js`, `integrations/gmail.gs` |
 | What the AI is given, and what is done with its answer | `src/brief.js` |
-| Synthetic data seed | `src/seed.js` |
+| Sample data seed | `src/seed.js` |
 | Screens | `public/` |
 | Running on one PC, without a cloud | `office-box/` |
 
@@ -93,20 +90,20 @@ You need [Node.js](https://nodejs.org) 22 or later.
 ```
 npm install
 npm run dev      # http://127.0.0.1:8799
-npm test         # 70 tests: break-ins, channels, the student's page, AI, daily work and the office PC
+npm test         # more than 110 tests: break-ins, channels, email, roles, AI, daily work and the office PC
 npm run cost     # measures what one action costs (needs npm run dev in another window)
 npm run load     # 2,000 students and 60 screens at once (same)
 npm run deploy   # to your own Cloudflare account
 npm run office   # the whole app on this PC, for the office network only
 ```
 
-Every new office loads the synthetic seed by itself.
+Every new office loads the sample data by itself. All of it is invented: phone numbers start with 1, which no Indian mobile number does.
 
-All 18 screens were also put through an automatic accessibility check (axe-core, WCAG 2.1 levels A and AA). It finds nothing to fix.
+Sixteen screens, each in Light and Dark, were also put through an automatic accessibility check (axe-core, WCAG 2.1 levels A and AA). It finds nothing to fix.
 
 ### Without any cloud
 
-`npm run office` starts the same code on workerd, the open-source engine Cloudflare itself runs. It serves HTTPS to the office network only and keeps the database and its key in `office-data/` on that PC. All 26 break-in tests pass there too. Students outside the building cannot reach such a PC, so a college that wants web enquiries needs the online version or a tunnel for the student pages.
+`npm run office` starts the same code on workerd, the open-source engine Cloudflare itself runs. It serves HTTPS to the office network only and keeps the database and its key in `office-data/` on that PC. All 29 break-in tests pass there too. Students outside the building cannot reach such a PC, so a college that wants web enquiries needs the online version or a tunnel for the student pages.
 
 ### Settings
 
@@ -122,8 +119,8 @@ Set them with `npx wrangler secret put NAME`. All are optional except the first.
 | `GATE` | On the public website an office opens only with an approved application or an invitation. `off` lets anyone open one, as `npm run dev` does. |
 | `INVITE_HASH`, `INVITE_UNTIL` | The SHA-256 of the invitation code (capitals and digits only), and the day it stops working. |
 | `REVIEW_HASH` | The SHA-256 of the key that opens `/review`, where applications are approved or refused. |
-| `LIVE_OFFICE` | The one office that may send real messages. |
-| `WEBHOOK_SECRET`, `EMAIL_URL` | Connect Gmail. The steps are at the top of `integrations/gmail.gs`. |
+| `LIVE_OFFICE` | The one office that may send real WhatsApp messages. |
+| `WEBHOOK_SECRET`, `EMAIL_URL`, `EMAIL_BOX` | Connect Gmail. The steps are at the top of `integrations/gmail.gs`. |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Connect WhatsApp. Point Meta's webhook at `/hooks/<office>/whatsapp`. |
 | `TURN_KEY_ID`, `TURN_KEY_TOKEN` | A Cloudflare relay for voice and video on networks that block direct calls. |
 | `AI_URL`, `AI_MODEL` | A model of the college's own. With Ollama on the office PC: `http://localhost:11434/v1/chat/completions` and the model's name. On Cloudflare neither is needed. Take the `ai` line out of `wrangler.jsonc` to have no AI at all. |
@@ -151,4 +148,4 @@ All on one computer, so internet travel time comes on top.
 
 Claude (Anthropic) wrote the code, tests and documents in this repository, directed by the participant.
 
-Inside the app, plain rules choose the counsellor, the next step and the ready replies, so each choice can be explained. AI does one thing, and only when somebody presses the button: it sums up a conversation and drafts a reply. It is given what was said, with full numbers and emails already hidden, the names we know swapped out and staff notes left out. It cannot send, open or change anything. A person reads the draft and decides.
+Inside the app, plain rules choose the counsellor, the next step and the ready replies, so each choice can be explained. AI writes only when somebody presses a button: it sums up a conversation, drafts a reply or tidies rough words. It is given what was said, with full numbers and emails already hidden, the names we know swapped out and staff notes left out. It cannot send, open or change anything. A person reads the draft and decides.
