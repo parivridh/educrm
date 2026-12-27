@@ -145,6 +145,8 @@ export function moves(leads, stages, lost, now = Date.now()) {
 
 // What messages cost for a thousand applicants, at the prices the networks publish. The office's own share, hosting, is ₹0.
 export const PRICES = { wa: 0.115, free: 1000, sms: 0.25 };
+// How many counsellors the host’s free plan carries. `npm run cost` measures it again and fails if this is no longer true.
+export const FREE_SEATS = 240;
 // Under 18, and no parent has agreed yet: nobody may write or call.
 export const young = (l) => !!l.consent?.minor && !l.consent.parent;
 // Who a message reaches on this channel, who is left out and why, and what it costs before tax.
@@ -155,7 +157,7 @@ export function reach(list, ch, text = "", kind = "utility") {
 }
 export function perThousand({ wa, sms }) {
   const rows = [
-    ["Hosting and database", "Free plan, up to about 300 counsellors", 0],
+    ["Hosting and database", `Free plan, up to about ${FREE_SEATS} counsellors`, 0],
     ["WhatsApp replies", `${(wa * 1000).toLocaleString("en-IN")} at ₹0.115, the first 1,000 each month free`, Math.round(Math.max(0, wa * 1000 - PRICES.free) * PRICES.wa)],
     ["SMS", `${(sms * 1000).toLocaleString("en-IN")} at ₹0.25`, Math.round(sms * 1000 * PRICES.sms)],
     ["Email", "Through the college’s own Gmail", 0], ["Web chat and browser calls", "Runs between the two browsers", 0], ["AI drafts and summaries", "Free daily allowance, then it stops", 0],

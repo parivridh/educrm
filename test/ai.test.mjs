@@ -11,7 +11,8 @@ test("the AI is given what was said, but no name, number or email", async () => 
   const l = (await v("GET", "/state")).json.leads.find((x) => x.name === "Meera Iyengar"), owner = (await v("GET", "/state")).json.staff.find((s) => s.id === l.owner).name;
   await v("POST", `/lead/${l.id}/send`, { channel: "sms", text: `Hello MEERA, ${owner} here. Yes, there is a hostel.` });
   await says("SUMMARY: Asked about the hostel, which was answered.\nREPLY: Hi [name], would you like to see the hostel?");
-  assert.deepEqual((await v("POST", `/lead/${l.id}/brief`)).json, { summary: "Asked about the hostel, which was answered.", reply: "Hi Meera, would you like to see the hostel?" });
+  const { sent, ...got } = (await v("POST", `/lead/${l.id}/brief`)).json; assert.deepEqual(got, { summary: "Asked about the hostel, which was answered.", reply: "Hi Meera, would you like to see the hostel?" });
+  assert.equal(sent, (await asked()).at(-1).messages[1].content, "the counsellor can read exactly what the AI was given");
   const given = JSON.stringify((await asked()).at(-1));
   assert.ok(/Is there a hostel\?/.test(given) && /\[name\]/.test(given) && /the counsellor here/.test(given));
   for (const secret of ["meera", "iyengar", "1555500001", "example.com", ...owner.toLowerCase().split(" "), l.id]) assert.ok(!given.toLowerCase().includes(secret), secret);
@@ -26,7 +27,7 @@ test("names are swapped out however they are written, and staff notes never reac
 test("a chat that somebody else may have opened gets no reply written for it", async () => {
   const o = await setup(), v = await o.who("vikram"), ask = (name) => post(`/api/${o.id}/enquire`, { name, phone: "1555500002", question: "Is there a hostel?", consent: true }), file = async () => (await v("GET", "/state")).json.leads.find((x) => x.name === "Sana Khan");
   await ask("Sana Khan"); assert.equal((await file()).guest, false); await ask("Nosy Friend"); const l = await file(); assert.equal(l.guest, true);
-  await says("SUMMARY: Asked about the hostel.\nREPLY: Hi [name], your room is booked."); assert.deepEqual((await v("POST", `/lead/${l.id}/brief`)).json, { summary: "Asked about the hostel.", reply: "" });
+  await says("SUMMARY: Asked about the hostel.\nREPLY: Hi [name], your room is booked."); const { summary, reply } = (await v("POST", `/lead/${l.id}/brief`)).json; assert.deepEqual({ summary, reply }, { summary: "Asked about the hostel.", reply: "" });
 });
 test("asking the AI sends nothing, saves nothing and is logged", async () => {
   const o = await setup(), a = await o.who("ananya"), v = await o.who("vikram"), s = (await v("GET", "/state")).json, l = s.leads.find((x) => x.owner === "ananya");

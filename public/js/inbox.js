@@ -314,8 +314,9 @@ function drawBrief() {
   el.dataset.k = k;
   // Every worry they raised, with whoever on the team it was, so that nobody has to ask twice.
   const row = mind.length ? `<div class="minds" title="${esc(text)}"><b>On their mind</b>${mind.slice(0, 4).map((m) => (m.open && !l.stop ? `<button type="button" class="open" data-mind="${m.topic}" title="Nobody has answered this yet. Press for a ready reply">${m.topic}, not answered</button>` : `<span title="Answered">${icon("check")}${m.topic}</span>`)).join("")}${family ? `<span title="They mentioned a parent">${icon("people")}Parents involved</span>` : ""}</div>` : "";
-  el.innerHTML = row && !a.summary ? row + (S.ai ? `<button class="btn line" id="askai">Summarise with AI</button>` : "") : text ? `<p title="${esc(text)}"><b>${a.summary ? "AI summary" : "In short"}</b> ${esc(text)}</p>${S.ai && !a.summary ? `<button class="btn line" id="askai">Summarise with AI</button>` : ""}${a.summary ? `<small>No number, email or known name was sent. Check it before you rely on it.</small>` : ""}` : "";
+  el.innerHTML = row && !a.summary ? row + (S.ai ? `<button class="btn line" id="askai">Summarise with AI</button>` : "") : text ? `<p title="${esc(text)}"><b>${a.summary ? "AI summary" : "In short"}</b> ${esc(text)}</p>${S.ai && !a.summary ? `<button class="btn line" id="askai">Summarise with AI</button>` : ""}${a.summary ? `<small>No number, email or known name was sent. Check it before you rely on it. <button type="button" class="link2" id="aisent">See what the AI was sent</button></small>` : ""}` : "";
   if (a.summary) wipe($("#brief p"));
+  if ($("#aisent")) $("#aisent").onclick = () => modal(`<h2>What the AI was sent</h2><p>This, and nothing else. Names were swapped out and numbers and emails removed before it left the office.</p><pre class="sent1" tabindex="0">${esc(a.sent)}</pre>`);
   $$("[data-mind]", el).forEach((b) => (b.onclick = () => put(readyFor(b.dataset.mind, l))));
   if ($("#askai")) $("#askai").onclick = async (e) => {
     const id = open, at = thread.length; e.target.disabled = true; e.target.textContent = "Reading…";

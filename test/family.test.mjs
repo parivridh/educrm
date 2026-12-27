@@ -22,3 +22,10 @@ test("a move can be undone for a minute by whoever made it, with everything it c
 test("the manager sets the seats, and everybody sees them", async () => {
   const a = await o.who("ananya"); assert.equal((await a("POST", "/seats", { seats: { BBA: 60 } })).status, 403); assert.deepEqual((await boss("POST", "/seats", { seats: { BBA: 60, MBA: 0, Magic: 5 } })).json.seats, { BBA: 60 }); assert.deepEqual((await a("GET", "/state")).json.seats, { BBA: 60 });
 });
+test("a student corrects their own details, and the old ones stay in the history", async () => {
+  const { portal } = (await post(`/api/${o.id}/enquire`, { name: "Rong Spelling", phone: "1777766666", course: "BBA", lang: "English", consent: true })).json, page = (m, p, b) => raw(m, `/api/${o.id}${p}`, b && JSON.stringify(b), { "x-portal": portal });
+  assert.equal((await page("POST", "/me/fix", { name: "x" })).status, 400); assert.equal((await page("POST", "/me/fix", { name: "Call 98765 43210" })).status, 400); assert.equal((await page("POST", "/me/fix", { name: "Right Spelling", course: "MBA", lang: "Hindi", city: "Mysuru", stage: "Enrolled", phone: "1777700000" })).status, 200);
+  const l = (await list()).find((x) => x.name === "Right Spelling"); assert.equal(l.course, "MBA"); assert.equal(l.lang, "Hindi"); assert.equal(l.city, "Mysuru"); assert.equal(l.stage, "New", "only their own details");
+  const about = (await page("GET", "/me/about")).json; assert.equal(about.name, "Right Spelling"); assert.equal(about.course, "MBA"); assert.match(about.phone, /66$/, "a number is not changed here");
+  const { rows } = (await boss("GET", `/lead/${l.id}/history`)).json; assert.ok(rows.some((r) => r.was === "Rong Spelling" && r.now === "Right Spelling" && /student/i.test(r.who)));
+});

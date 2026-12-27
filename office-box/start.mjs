@@ -50,7 +50,7 @@ const forward = (req) => {
 async function summary(r, res) {
   let text = "", a; for await (const part of r.setEncoding("utf8")) text += part;
   const { ask, name, draft, write } = JSON.parse(text);
-  if (ask) try { const said = (await think(process.env, ask)).text; a = write ? written(said, name) : answer(said, name, draft); } catch (e) { console.error("The AI did not answer.", e.message); }
+  if (ask) try { const said = (await think(process.env, ask)).text; a = write ? written(said, name) : { ...answer(said, name, draft), sent: ask[1].content }; } catch (e) { console.error("The AI did not answer.", e.message); }
   delete r.headers["content-length"]; delete r.headers["transfer-encoding"];
   res.writeHead(r.statusCode, r.headers); res.end(ask ? JSON.stringify(a?.summary || a?.text ? a : { off: "none" }) : text);
 }

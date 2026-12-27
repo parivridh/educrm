@@ -6,7 +6,6 @@ import { sound } from "./sound.js";
 import { t, language, setLanguage, NAMES } from "./words.js";
 import { initials, tone } from "./insights.js";
 import { papersRow, openPapers } from "./mypapers.js";
-import qrcode from "./qrcode.mjs";
 const KEY = "educrm:me:" + A.office;
 const from = new URLSearchParams(location.search).get("from") || ""; // which poster, fair or website sent them here
 const me = () => ({ "x-portal": localStorage.getItem(KEY) || "" });
@@ -115,7 +114,7 @@ async function chat(s, papers) {
   draw(s);
   $("#par").onclick = async () => {
     try {
-      const { code } = await A.open("POST", "/me/parent", {}, me()), url = `${location.origin}/e/${A.office}#d=${code}`, q = qrcode(0, "M"); q.addData(url); q.make();
+      const [{ code }, { default: qrcode }] = await Promise.all([A.open("POST", "/me/parent", {}, me()), import("./qrcode.mjs")]), url = `${location.origin}/e/${A.office}#d=${code}`, q = qrcode(0, "M"); q.addData(url); q.make();
       modal(`<h2>${t("parTitle")}</h2><p>${t("parHow")}</p><div class="qr">${q.createSvgTag({ cellSize: 4, margin: 8, scalable: true })}</div><button class="btn dark wide" id="shr">${t("parSend")}</button>`, (d) => { d.querySelector("#shr").onclick = async (e) => { try { if (navigator.share) await navigator.share({ title: t("parTitle"), url }); else { await navigator.clipboard.writeText(url); e.target.textContent = t("copied"); } } catch {} }; });
     } catch (e) { e.status === 404 ? gone() : toast(e.message, "bad"); }
   };
@@ -149,13 +148,21 @@ function mine(m, changed) {
   const row = (k, v) => (v ? `<dt>${t(k)}</dt><dd>${esc(v)}</dd>` : ""), date = (ts) => new Date(ts).toLocaleDateString({ en: "en-IN", hi: "hi-IN", kn: "kn-IN" }[language()], { day: "numeric", month: "long", year: "numeric" });
   modal(`<h2>${t("myData")}</h2><p>${t("hold")}</p><dl class="mine">${row("name", m.name)}${row("phone", m.phone)}${row("mail", m.email)}${row("course", m.course)}${row("lang", m.lang)}${row("city", m.city)}${row("talks", Object.entries(m.n).map(([c, k]) => `${CH[c] || c} ${k}`).join(", "))}${row("agreed", t("only", date(m.agreed)))}</dl>
     <p class="fine">${icon("lock")}${t("hidden")}</p><p class="fine">${t("wrong")}</p>
-    <div class="stack">${m.stopped ? `<p class="stopped">${t("stopped")}</p>` : `<button class="btn line wide" id="stop">${t("stop")}</button><p class="fine">${t("stopP")}</p>`}<button class="btn red wide" id="erase">${t("erase")}</button><p class="fine">${t("eraseP")}</p></div><p class="fine law">${t("law")}</p>`, (d, close) => {
+    <div class="stack"><button class="btn line wide" id="fix">${t("fix")}</button>${m.stopped ? `<p class="stopped">${t("stopped")}</p>` : `<button class="btn line wide" id="stop">${t("stop")}</button><p class="fine">${t("stopP")}</p>`}<button class="btn red wide" id="erase">${t("erase")}</button><p class="fine">${t("eraseP")}</p></div><p class="fine law">${t("law")}</p>`, (d, close) => {
     const oops = (e) => toast(e.message, "bad"); let sure = false;
+    $("#fix", d).onclick = () => { close(); fix(m, changed); };
     if ($("#stop", d)) $("#stop", d).onclick = async () => { try { await A.open("POST", "/me/stop", {}, me()); close(); toast(t("stopDone"), "good"); changed(); } catch (e) { oops(e); } };
     $("#erase", d).onclick = async (e) => {
       if (!sure) { sure = true; e.target.textContent = t("eraseB"); return; }
       try { await A.open("POST", "/me/erase", {}, me()); close(); gone(true); } catch (x) { oops(x); }
     };
+  });
+}
+// The right to correct: name, course, language and city. A number is changed at the desk, because it opens the chat.
+async function fix(m, changed) {
+  const o = await A.open("GET", "/public").catch(() => ({ courses: [m.course], langs: [m.lang] })), pick = (list, at) => [...new Set([at, ...list])].filter(Boolean).map((x) => `<option ${x === at ? "selected" : ""}>${esc(x)}</option>`).join("");
+  modal(`<h2>${t("fix")}</h2><form class="form"><label>${t("name")}<input name="name" required minlength="2" maxlength="60" value="${esc(m.name)}"></label><label>${t("course")}<select name="course">${pick(o.courses, m.course)}</select></label><label>${t("lang")}<select name="lang">${pick(o.langs, m.lang)}</select></label><label>${t("city")}<input name="city" maxlength="40" value="${esc(m.city || "")}"></label><button class="btn dark wide">${t("save")}</button></form>`, (d, close) => {
+    $("form", d).onsubmit = async (e) => { e.preventDefault(); try { await A.open("POST", "/me/fix", Object.fromEntries(new FormData(e.target)), me()); close(); toast(t("saved"), "good"); changed(); } catch (x) { toast(x.message, "bad"); } };
   });
 }
 function gone(erased) { line?.stop(); hang(); localStorage.removeItem(KEY); $("#app").innerHTML = `<main class="enq"><section><h1>${erased ? t("gone") : t("ended")}</h1><p>${erased ? t("gone2") : t("ended2")}</p><button class="btn dark" id="again">${t("again")}</button></section></main>`; $("#again").onclick = () => form(); }

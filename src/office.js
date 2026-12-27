@@ -1335,7 +1335,7 @@ export class Office extends DurableObject {
       const draft = !l.guest; // somebody else may have opened this chat
       if (this.env.WHERE === "box") return { ask, name: l.name, draft }; // the door in front of this app asks the model: see office-box/start.mjs
       const a = answer(await this.model(ask), l.name, draft);
-      return a.summary ? a : { off: "none" };
+      return a.summary ? { ...a, sent: ask[1].content } : { off: "none" };
     }
     if (act === "write") {
       // A message from nothing, or from the counsellor's rough words. It goes back into their message box. Only Send sends it.
@@ -1567,6 +1567,21 @@ export class Office extends DurableObject {
       if (p.stop) return;
       this.limit("stop" + p.hash, 3, HOUR);
       return this.noContact(p, l);
+    }
+    if (method === "POST" && path === "/me/fix") {
+      // The right to correct what is wrong. A page opened with a number we already knew may belong to somebody else, so there the office is only told.
+      this.limit("fix" + p.hash, 10, HOUR);
+      const str = (v, n) => String(v ?? "").trim().slice(0, n), name = str(b.name, 60), city = str(b.city, 40), course = match(COURSES, b.course), lang = match(LANGS, b.lang), gave = JSON.parse(p.gave), who = { name: "A student", role: "student" };
+      if (name.length < 2) throw new Refuse(400, "Please enter your name.");
+      if (redact(name) !== name || redact(city) !== city) throw new Refuse(400, "Please write only your name and your city here.");
+      const wants = { name, ...(course && { course }), ...(lang && { lang }), city }, was = p.first ? l : { name: p.name, course: p.course, lang: gave.lang, city: gave.city };
+      const set = Object.fromEntries(Object.entries(wants).filter(([k, v]) => v !== (was[k] || ""))), what = Object.keys(set).map((k) => (k === "lang" ? "language" : k)).join(", ");
+      if (!what) return;
+      this.run("UPDATE portals SET name=?, course=?, gave=? WHERE hash=?", name, wants.course || p.course, JSON.stringify({ ...gave, city, lang: lang || gave.lang }), p.hash);
+      if (p.first) { this.trace(l, "The student", set); this.change(l, set); }
+      this.event(l, "system", "sys", "EduCRM", p.first ? `The student corrected their ${what}` : `Someone who wrote with this number says the ${what} should change. Check it is the same student`);
+      this.log(who, p.first ? "Corrected their own details" : "Asked for a correction", "student:" + l.id, what);
+      return this.touch(l);
     }
     if (method === "POST" && path === "/me/parent") {
       if (!p.first || !this.waits(l)) throw new Refuse(400, "Nobody has to agree any more.");

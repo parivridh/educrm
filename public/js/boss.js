@@ -1,7 +1,7 @@
 // Shared by the pages of a team lead and a manager: counts from the server, plain bars, sharing work out and what it costs.
 import { $, esc, toast } from "./ui.js";
 import * as A from "./api.js";
-import { perThousand } from "./insights.js";
+import { perThousand, FREE_SEATS } from "./insights.js";
 
 // Name, share of the full bar (0 to 1), the words at the end, and the colour.
 export const bars = (rows, cls = "") => `<div class="hb ${cls}">${rows.map(([name, part, text, tone = ""]) => `<div><span>${esc(name)}</span><b class="track"><i class="${tone}" style="width:${Math.min(100, Math.max(0.4, part * 100))}%"></i></b><em>${text}</em></div>`).join("")}</div>`;
@@ -36,7 +36,7 @@ export function money(host, seats = 20) {
     $(".msave", host).textContent = `${n} counsellor${n === 1 ? "" : "s"} save ${rupees(n * 799 * 12)} a year against the cheapest of these.`;
     $("output", host).textContent = n;
   };
-  host.innerHTML = `<label class="slide">Counsellors: <output></output><input type="range" min="1" max="100" value="${seats}" aria-label="Number of counsellors"></label><div class="mbars"></div><p class="msave"></p><p class="fine">A year of the others at their published monthly price for each user, checked 26 December 2026. EduCRM runs on the host’s free plan up to about 300 counsellors, then about $5 a month for the whole office.</p>`;
+  host.innerHTML = `<label class="slide">Counsellors: <output></output><input type="range" min="1" max="100" value="${seats}" aria-label="Number of counsellors"></label><div class="mbars"></div><p class="msave"></p><p class="fine">A year of the others at their published monthly price for each user, checked 26 December 2026. EduCRM runs on the host’s free plan up to about ${FREE_SEATS} counsellors, then about $5 a month for the whole office.</p>`;
   $("input", host).oninput = (e) => draw(+e.target.value);
   draw(seats);
 }

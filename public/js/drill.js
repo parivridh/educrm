@@ -5,6 +5,8 @@ import { sound } from "./sound.js";
 import * as A from "./api.js";
 
 const get = (path, headers) => A.open("GET", path, null, headers);
+const fake = async (channel) => { const r = await fetch(`/hooks/${A.office}/${channel}`, { method: "POST", body: "{}" }); if (!r.ok) throw Object.assign(new Error((await r.json()).error), { status: r.status }); };
+const note = (S, text) => A.api("POST", `/lead/${S.leads[0].id}/send`, { channel: "note", text });
 // Title, what the attacker does, and the attack itself. An attack that is answered without an error got in.
 const ATTACKS = [
   ["Read the student list without signing in", "Just asks the server for it", () => get("/state", {})],
@@ -16,10 +18,15 @@ const ATTACKS = [
   ["Change a request on its way", "Signed for one thing, sent for another", async () => get("/state", await A.seal("GET", "/ice"))],
   ["Use an old recording", "Signed correctly, one minute ago", async () => get("/state", await A.seal("GET", "/state", "", { ts: Date.now() - 6e4 }))],
   ["Guess a student’s private chat link", "A random key", () => get("/me", { "x-portal": A.guess() })],
-  ["Fake a WhatsApp message", "A message with no signature from WhatsApp", async () => { const r = await fetch(`/hooks/${A.office}/whatsapp`, { method: "POST", body: "{}" }); if (!r.ok) throw Object.assign(new Error((await r.json()).error), { status: r.status }); }],
+  ["Guess a front desk code", "The code a student scans at the office", () => A.open("POST", "/desk/open", { code: A.guess().slice(0, 20) })],
+  ["Fake a WhatsApp message", "A message with no signature from WhatsApp", () => fake("whatsapp")],
+  ["Fake an email from a student", "A message that did not come through the college’s own inbox", () => fake("email")],
   ["Type in a student’s phone number", "Only the student can, on their own phone", () => A.api("POST", "/walkin", { name: "Break-in drill", phone: "9876543210" })],
-  ["Send a number out in Hindi digits", "Writes ९८७६५ ४३२१० in a note", (S) => A.api("POST", `/lead/${S.leads[0].id}/send`, { channel: "note", text: "Call me on ९८७६५ ४३२१०" })],
+  ["Send a number out in Hindi digits", "Writes ९८७६५ ४३२१० in a note", (S) => note(S, "Call me on ९८७६५ ४३२१०")],
+  ["Spell a number out in words", "Writes nine eight seven six five and so on", (S) => note(S, "Call me on nine eight seven six five four three two one zero")],
+  ["Disguise an email address", "Writes “ravi at gmail dot com”", (S) => note(S, "Write to ravi at gmail dot com")],
   ["Download everything as the manager", "Even the boss cannot", () => A.api("POST", "/export")],
+  ["Wipe the activity log", "Nobody can, not even the manager", () => A.api("POST", "/log/clear", {})],
 ];
 // Looks through everything this screen knows for a full phone number or email.
 const readable = (v) => (typeof v === "string" ? /\d{10}/.test(v.replace(/[\s().+-]/g, "")) && !/^[a-f0-9]{12,}$/.test(v) || /[\w.+-]+@[\w-]+\.\w+/.test(v) ? 1 : 0 : v && typeof v === "object" ? Object.values(v).reduce((n, x) => n + readable(x), 0) : 0);

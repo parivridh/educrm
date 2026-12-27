@@ -2,7 +2,8 @@
 // stays at nothing. It moves once by itself when it comes into view. With animations off it is the plain slider.
 import { $, $$, calm } from "./ui.js";
 import { money, rupees, RIVALS } from "./boss.js";
-const MAX = 300, NOTE = "A year at each product’s published monthly price for each user, checked 26 December 2026. EduCRM runs on the host’s free plan up to about 300 counsellors, then about $5 a month for the whole office.";
+import { FREE_SEATS } from "./insights.js";
+const MAX = FREE_SEATS, NOTE = `A year at each product’s published monthly price for each user, checked 26 December 2026. EduCRM runs on the host’s free plan up to about ${MAX} counsellors, then about $5 a month for the whole office.`;
 const INK = ["#54509f", "#1f7a74", "#b0612f", "#9c3b68", "#4a6fb5", "#3f7d55"];
 const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 

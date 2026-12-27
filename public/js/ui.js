@@ -51,7 +51,8 @@ export const day = (ts) => { const d = new Date(ts), t = new Date(); const y = n
 export function toast(text, kind = "", act) {
   const el = document.createElement("div");
   el.className = "toast " + kind; el.textContent = text; if (act) { const b = document.createElement("button"); b.textContent = act[0]; b.onclick = () => { el.remove(); act[1](); }; el.append(b); }
-  $("#toasts").append(el);
+  const host = $("#toasts"); host.append(el);
+  if (host.showPopover) { host.popover = "manual"; if (host.matches(":popover-open")) host.hidePopover(); host.showPopover(); } // above an open dialog, never dimmed behind it
   const stay = act ? 8000 : kind ? 4200 : 2200; setTimeout(() => el.classList.add("out"), stay); setTimeout(() => el.remove(), stay + 400);
 }
 export function modal(html, onReady) {
