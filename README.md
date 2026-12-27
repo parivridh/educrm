@@ -90,7 +90,7 @@ You need [Node.js](https://nodejs.org) 22 or later.
 ```
 npm install
 npm run dev      # http://127.0.0.1:8799
-npm test         # more than 110 tests: break-ins, channels, email, roles, AI, daily work and the office PC
+npm test         # more than 120 tests: break-ins, channels, email, roles, AI, daily work and the office PC
 npm run cost     # measures what one action costs (needs npm run dev in another window)
 npm run load     # 2,000 students and 60 screens at once (same)
 npm run deploy   # to your own Cloudflare account
@@ -120,7 +120,7 @@ Set them with `npx wrangler secret put NAME`. All are optional except the first.
 | `INVITE_HASH`, `INVITE_UNTIL` | The SHA-256 of the invitation code (capitals and digits only), and the day it stops working. |
 | `REVIEW_HASH` | The SHA-256 of the key that opens `/review`, where applications are approved or refused. |
 | `LIVE_OFFICE` | The one office that may send real WhatsApp messages. |
-| `WEBHOOK_SECRET`, `EMAIL_URL`, `EMAIL_BOX` | Connect Gmail. The steps are at the top of `integrations/gmail.gs`. |
+| `EMAIL_URL`, `EMAIL_BOX` | Connect Gmail. The script makes its own key and hands it over, so nobody copies a secret. The steps are at the top of `integrations/gmail.gs`. |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Connect WhatsApp. Point Meta's webhook at `/hooks/<office>/whatsapp`. |
 | `TURN_KEY_ID`, `TURN_KEY_TOKEN` | A Cloudflare relay for voice and video on networks that block direct calls. |
 | `AI_URL`, `AI_MODEL` | A model of the college's own. With Ollama on the office PC: `http://localhost:11434/v1/chat/completions` and the model's name. On Cloudflare neither is needed. Take the `ai` line out of `wrangler.jsonc` to have no AI at all. |

@@ -275,6 +275,7 @@ export class Office extends DurableObject {
       const ctx = { ip: network(request.headers.get("x-office-ip")), request, url };
       const order = request.headers.get("x-office-desk");
       if (order) { let b; try { b = JSON.parse((await request.text()).slice(0, 5000)) || {}; } catch { throw new Refuse(400, "Unreadable request."); } return reply((await desk(this, this.env, Refuse, ctx.ip)[order](b, request.headers.get("x-review"))) ?? { ok: true }); }
+      if (this.env.EMAIL_BOX && !this.env.WEBHOOK_SECRET) await this.mailKey();
       if (request.headers.get("x-office-create")) return reply(await this.create(request.headers.get("x-office-id"), ctx, await request.json().catch(() => ({}))));
       if (!this.meta("id")) throw new Refuse(404, "This office does not exist, or its demo has expired.");
       this.count(1, 0, 0);
@@ -292,6 +293,16 @@ export class Office extends DurableObject {
       console.error(e);
       return reply({ error: "Something went wrong on the server." }, 500);
     }
+  }
+
+  // One inbox serves every office, so its key lives in the lobby. An office keeps it in memory only.
+  async mailKey() {
+    if (Date.now() - (this.asked || 0) < MIN) return;
+    this.asked = Date.now();
+    try {
+      const r = await this.env.OFFICE.get(this.env.OFFICE.idFromName("lobby")).fetch("https://lobby/", { method: "POST", headers: { "x-office-desk": "mailkey", "x-office-ip": "0.0.0.0" }, body: "{}" });
+      const { key } = await r.json(); if (key) this.env = { ...this.env, WEBHOOK_SECRET: key };
+    } catch (e) { console.error("The email key could not be read.", e.message); }
   }
 
   async create(id, ctx, { name } = {}) {

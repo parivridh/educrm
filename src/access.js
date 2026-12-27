@@ -2,6 +2,7 @@
 // to say yes. That yes opens one office, once. Judges and partners bring an invitation instead.
 // This runs inside one shared object called the lobby, which never holds a student.
 import nodeCrypto from "node:crypto";
+import { checkInbox } from "./providers.js";
 
 const HOUR = 36e5, DAY = 24 * HOUR, PASS_LIFE = 3 * DAY, KEEP = 30 * DAY;
 const sha = (s) => nodeCrypto.createHash("sha256").update(s).digest("hex");
@@ -64,6 +65,15 @@ export function desk(o, env, Refuse, net) {
       return { ref: a.ref, sent: a.ts, done: a.done, status: late ? "expired" : a.status, why: a.status === "refused" ? a.why : "", until: a.status === "approved" ? a.done + PASS_LIFE : null, office: a.office };
     },
     check({ pass }) { if (!invited(pass)) wrong("pass", "This code does not work. Check it and try again."); return { ok: true }; },
+    // Email connects without anybody copying a secret. The script hands over its key, and the server then puts a question signed with
+    // that key to the script's own address, which only the settings can change. The true script answers. A stranger's key is refused there.
+    async link({ key }) {
+      if (typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key)) throw new Refuse(400, "This is not a key.");
+      o.limit("link" + net, 20, HOUR);
+      if ((await checkInbox({ ...env, WEBHOOK_SECRET: key }, "000000000000")) !== "checked") throw new Refuse(401, "The email script does not know this key.");
+      o.meta("mailkey", o.seal(key)); note("Email connected", "");
+    },
+    mailkey() { return { key: o.open(o.meta("mailkey")) }; }, // only offices ask this; the worker takes the header off anything from outside
     // Called just before an office opens. An approval is used up here, so two requests at once still open one office.
     enter({ pass, office }) {
       if (invited(pass)) { note("Opened with an invitation", ""); return {}; }

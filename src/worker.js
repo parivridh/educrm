@@ -35,6 +35,8 @@ export default {
     const lobby = (path, h, body) => env.OFFICE.get(env.OFFICE.idFromName("lobby")).fetch(new Request(new URL(path, url), { method: "POST", headers: h, body }));
     const ask = url.pathname.match(/^\/api\/access\/(apply|status|check|decide|list)$/)?.[1];
     if (ask && request.method === (ask === "list" ? "GET" : "POST")) { headers.set("x-office-desk", ask); return lobby(url.pathname, headers, ask === "list" ? "{}" : await request.text()); }
+    // The Gmail script introduces itself here, once. The lobby checks the key with that script before it believes it.
+    if (url.pathname === "/hooks/key" && request.method === "POST" && env.EMAIL_BOX && env.EMAIL_URL && !env.WEBHOOK_SECRET) { headers.set("x-office-desk", "link"); return lobby(url.pathname, headers, await request.text()); }
     if (url.pathname === "/api/office" && request.method === "POST") {
       // A shared counter stops one visitor from opening offices without end.
       headers.set("x-office-count", "1");

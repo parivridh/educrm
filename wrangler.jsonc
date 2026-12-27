@@ -16,7 +16,10 @@
   "vars": {
     "INVITE_HASH": "c42fb97a51e4e0998e092fc84ed952af7bd5c1841ff50b956213edab26065b88",
     "INVITE_UNTIL": "2027-02-01",
-    "REVIEW_HASH": "f09648c08804d04289aa51c405103f7148d89d76fee6d8ae1e72109ac4997c18"
+    "REVIEW_HASH": "f09648c08804d04289aa51c405103f7148d89d76fee6d8ae1e72109ac4997c18",
+    // Real email. This address is no secret: the script behind it only answers requests signed with its own key.
+    "EMAIL_BOX": "educrm.admissions@gmail.com",
+    "EMAIL_URL": "https://script.google.com/macros/s/AKfycbyiMEwXH8rSXPgF1_8LJnb1EUybW2h4ir763lusfDBC8Zmt66f5Qi9b_27RjEuXw0vs/exec"
   },
   "ai": { "binding": "AI" }, // optional: writes summaries, within the free daily allowance
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Office"] }],

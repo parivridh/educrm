@@ -2,9 +2,9 @@
 // Every office has its own address in it: college+<office>@gmail.com. Mail sent to any other address is left alone.
 //
 // 1. Go to script.google.com, choose New project, and paste this file. Change SITE below if your link is different.
-// 2. Choose "start" at the top and press Run, then allow it. The log shows one long secret: save it as WEBHOOK_SECRET.
-// 3. Deploy, New deployment, Web app, Execute as Me, Who has access Anyone. Put the web address it gives you in EMAIL_URL.
-// 4. Put the Gmail address in EMAIL_BOX.
+// 2. Deploy, New deployment, Web app, Execute as Me, Who has access Anyone. Put the web address it gives you in EMAIL_URL and
+//    the Gmail address in EMAIL_BOX, and publish the site.
+// 3. Choose "start" at the top and press Run. The script makes a secret key and introduces itself to the site. Nobody has to copy it.
 //
 // To use one plain address for one office instead, add two script properties: OFFICE (the 12 letters after /w/) and ADDRESS.
 
@@ -15,8 +15,10 @@ function start() {
   if (!P.SECRET) store.setProperty("SECRET", (P.SECRET = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "")));
   ScriptApp.getProjectTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("collect").timeBased().everyMinutes(1).create();
+  // The site believes this key only after asking doPost below, at the address in EMAIL_URL.
+  const r = UrlFetchApp.fetch(`${P.SITE || SITE}/hooks/key`, { method: "post", contentType: "application/json", payload: JSON.stringify({ key: P.SECRET }), muteHttpExceptions: true });
+  console.log(r.getResponseCode() === 200 ? "Email is connected." : "The site did not accept this script yet. Check EMAIL_URL and EMAIL_BOX, then run start again.");
   collect();
-  console.log("Email is ready. Save this as WEBHOOK_SECRET and show it to nobody:\n" + P.SECRET);
 }
 
 function sign(office, text) {
