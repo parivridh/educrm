@@ -251,7 +251,8 @@ function readyOnes(l, on, win) {
 }
 function typing(yes) {
   const el = $("#typing"); if (!el) return;
-  clearTimeout(typer); el.textContent = yes ? `${first(lead())} is typing…` : "";
+  const box = $("#events"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  clearTimeout(typer); el.textContent = yes ? `${first(lead())} is typing…` : ""; if (low) box.scrollTop = box.scrollHeight;
   if (yes) typer = setTimeout(() => typing(false), 3500);
 }
 
