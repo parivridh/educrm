@@ -91,6 +91,7 @@ const ON = {
   state(m) { const was = lead(inbox.current())?.touched; S = m.s; secure.rewind(); seals(); soon(); inbox.heard(m, greeted ? NaN : was); greeted = true; },
   lead(m) { const old = lead(m.lead.id); merge(m.lead); channels.heard(m); soon(); inbox.heard(m, old); },
   seats(m) { S.seats = m.seats; S.left = m.left; soon(); },
+  replies(m) { S.saved = m.saved; soon(); },
   refused(m) { channels.heard(m); if (tab === "channels") soon(); },
   seen(m) { inbox.heard(m); },
   leads(m) { const map = new Map(S.leads.map((l) => [l.id, l])); for (const l of m.leads) map.set(l.id, l); S.leads = [...map.values()]; soon(); inbox.heard(m); },

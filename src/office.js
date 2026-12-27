@@ -11,7 +11,7 @@ import { guard, KEEPS, match4 } from "./guard.js";
 import { plan, CHOICES, START } from "./rules.js";
 import { story } from "../public/js/minds.js";
 import { template, blanks, PLACES, AGREE } from "../public/js/templates.js";
-import { STAFF, STAGES, LOST, REASONS, COURSES, LANGS, INBOUND, TRY, DEMO_PIN, makeLeads } from "./seed.js";
+import { STAFF, STAGES, LOST, REASONS, COURSES, LANGS, INBOUND, TRY, DEMO_PIN, makeLeads, atWork } from "./seed.js";
 
 const SEC = 1e3, MIN = 60 * SEC, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const SESSION_LIFE = 8 * HOUR, RANK = ["counsellor", "lead", "finance", "manager"];
@@ -418,11 +418,13 @@ export class Office extends DurableObject {
   seed() {
     const now = Date.now();
     for (const s of STAFF) this.insert("users", { id: s.id, name: s.name, role: s.role, langs: JSON.stringify(s.langs), focus: JSON.stringify(s.focus), pin: this.pinHash(s.id, DEMO_PIN), fails: 0, locked: 0 });
-    const did = []; let papered = 0; this.meta("seats", JSON.stringify(Object.fromEntries(COURSES.map((c, i) => [c, [8, 6, 10, 5, 4, 5][i] || 6]))));
+    const did = []; let papered = 0, seen = 0; this.meta("seats", JSON.stringify(Object.fromEntries(COURSES.map((c, i) => [c, [8, 6, 10, 5, 4, 5][i] || 6]))));
     for (const s of makeLeads(now).sort((a, b) => a.created - b.created)) {
       const l = this.newLead({ ...s, consent: { when: s.created, how: "Sample record" } }, s.created), last = s.events.at(-1);
       for (const e of s.events) this.event(l, e.ch, e.dir, e.dir === "out" ? this.user(l.owner).name : l.name, e.text, { sim: !["form", "walkin", "chat"].includes(e.ch), ts: e.ts, st: e.st });
       for (const e of s.events) if (e.dir === "out" && now - e.ts < 48 * HOUR) did.push([e.ts - 2 * MIN, l, OPENED, ""], [e.ts, l, ...(e.ch === "call" ? ["Call through the gateway", e.text.replace(/^.*?, /, "")] : e.ch === "video" ? ["Video session through the gateway", e.text.replace(/^.*?, /, "")] : [`Sent a message on ${e.ch}`, ""])]);
+      // Through the working day somebody looks at a file every forty minutes, to prepare the next step.
+      const looked = now - (25 + 40 * seen++) * MIN; if (atWork(looked) && looked > s.created + HOUR) did.push([looked, l, OPENED, ""]);
       const waiting = last.dir === "in" && s.stage !== "Enrolled";
       this.change(l, { ...(s.page && { pid: uid() }), stage: s.stage, since: s.stage === "New" ? s.created : s.events[Math.ceil(s.events.length / 2)]?.ts || last.ts, due: s.due, fee: s.fee, touched: last.ts, unread: waiting ? 1 : 0, wait: waiting ? last.ts : null, wch: waiting ? last.ch : null, ask: waiting ? this.veil(last.text) : null, ...(s.lost && s.stage !== "Enrolled" && { stage: LOST, lost: s.lost, due: null, unread: 0, wait: null, ask: null }) });
       if (["Counselling", ...FEE_STAGES].includes(s.stage) && !s.lost) this.papers.sample(l, papered++, s.stage === "Enrolled", last.ts, waiting);
@@ -792,7 +794,7 @@ export class Office extends DurableObject {
     return {
       me: { id: u.id, name: u.name, role: u.role, device, before: this.guard.before(u.id), app: this.guard.linked(u.id) }, leads: leads.map((l) => (fin ? this.feeRow(l) : this.safe(l, l.owner === u.id))),
       staff: this.staff().map((x) => (c || fin ? { id: x.id, name: x.name, role: x.role } : this.staffRow(x))),
-      stages: STAGES, lost: LOST, reasons: REASONS, courses: COURSES, seats: this.seats, left: this.left(), langs: LANGS, now: Date.now(), demo: this.demo, real: this.real, mail: fin ? "" : providers.mailbox(this.env, this.meta("id")), ai: this.ai,
+      stages: STAGES, lost: LOST, reasons: REASONS, courses: COURSES, seats: this.seats, left: this.left(), saved: JSON.parse(this.meta("replies") || "null") || undefined, langs: LANGS, now: Date.now(), demo: this.demo, real: this.real, mail: fin ? "" : providers.mailbox(this.env, this.meta("id")), ai: this.ai,
       files: c ? [{ id: this.meta("bait"), name: "Student numbers backup", note: "Full list, 2026" }] : [],
       ...(boss && {
         ...this.recentLog(), auditTotal: this.tail?.seq || this.one("SELECT MAX(seq) n FROM audit").n,
@@ -1077,6 +1079,16 @@ export class Office extends DurableObject {
       const set = {}; for (const c of COURSES) { const n = Math.floor(Number(b.seats?.[c])); if (n > 0 && n < 100000) set[c] = n; }
       this.meta("seats", JSON.stringify(set)); this.log(me, "Changed the number of seats", "", Object.entries(set).map(([c, n]) => `${c} ${n}`).join(", ") || "None set");
       this.push((a) => !!a.role, { t: "seats", seats: set, left: this.left(set) }); return { seats: set };
+    }
+    if (method === "POST" && path === "/replies") {
+      // The replies counsellors bring up with one key. A team lead words them, everybody can use them.
+      this.need(me, "lead", "manager");
+      const list = (Array.isArray(b.list) ? b.list : []).slice(0, 30).map((x) => [str(x?.[0], 24).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, ""), str(x?.[1], 600)]).filter(([k, t]) => k && t);
+      if (!list.length) throw new Refuse(400, "Keep at least one saved reply.");
+      if (new Set(list.map(([k]) => k)).size < list.length) throw new Refuse(400, "Two saved replies have the same name.");
+      if (list.some(([k, t]) => leaksContact(k) || leaksContact(t))) throw new Refuse(400, "A saved reply cannot hold a phone number or an email.");
+      this.meta("replies", JSON.stringify(list)); this.log(me, "Changed the saved replies", "", list.map(([k]) => k).join(", "));
+      this.push((a) => !!a.role, { t: "replies", saved: list }); return { saved: list };
     }
     if (method === "POST" && path === "/rules") {
       this.need(me, "lead", "manager");

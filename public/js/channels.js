@@ -3,7 +3,7 @@
 import { $, $$, esc, icon, modal, clock, calm, ago, CH } from "./ui.js";
 import { tiles } from "./today.js";
 import { span } from "./boss.js";
-import { topics } from "./insights.js";
+import { topics, savedOf } from "./insights.js";
 import { sound } from "./sound.js";
 import { enter } from "./anim.js";
 import { TEMPLATES, BLANKS, PRICE, PLACES, REPLIES } from "./templates.js";
@@ -170,6 +170,17 @@ function rules(el) {
   }));
   if (tried) { $(`[data-rule=${tried.k}]`, el).closest(".rule").insertAdjacentHTML("afterend", tried.html); $(".ru-did button", el).onclick = () => app.pick(tried.id); }
 }
+// Replies the team has worded once. Counsellors open them in the inbox and can still change every word.
+function saved(el, S) {
+  const host = $("#savedr", el), list = savedOf(S), keep = (next, said) => app.act(() => A.api("POST", "/replies", { list: next }), said).then((r) => { if (r) { S.saved = r.saved; saved(el, S); } return r; });
+  host.innerHTML = `<header><h2>Saved replies</h2><span>Everyone can use them in the inbox</span><button type="button" class="btn line" data-new>Add a reply</button></header><table class="cn-tpl"><tbody>${list.map(([k, t], i) => `<tr><td><b>/${esc(k)}</b></td><td>${esc(t).replace(/\{(name|course)\}/g, (_, w) => `<mark>${BLANKS[w]}</mark>`)}</td><td class="num"><button type="button" class="btn line" data-reply="${i}" aria-label="Change ${esc(k)}">Change</button></td></tr>`).join("")}</tbody></table>`;
+  const edit = (i) => modal(`<h2>${i < 0 ? "New saved reply" : "Change a saved reply"}</h2><form class="form"><label>Short name<input name="k" required maxlength="24" placeholder="fees" value="${i < 0 ? "" : esc(list[i][0])}"></label><label>Words<textarea name="t" rows="4" required maxlength="600">${i < 0 ? "" : esc(list[i][1])}</textarea></label><p class="fine">Write {name} or {course} and each student sees their own.</p><button class="btn main wide">Save</button>${i < 0 || list.length < 2 ? "" : `<button type="button" class="btn line wide" data-gone>Remove it</button>`}</form>`, (d, close) => {
+    const done = async (next, said) => { if (await keep(next, said)) close(); };
+    $("form", d).onsubmit = (e) => { e.preventDefault(); const f = e.target.elements, one = [f.k.value, f.t.value]; done(i < 0 ? [...list, one] : list.map((x, n) => (n === i ? one : x)), "Saved for everyone"); };
+    if ($("[data-gone]", d)) $("[data-gone]", d).onclick = () => done(list.filter((_, n) => n !== i), "Removed");
+  });
+  $("[data-new]", host).onclick = () => edit(-1); $$("[data-reply]", host).forEach((b) => (b.onclick = () => edit(+b.dataset.reply)));
+}
 const S0 = () => app.S;
 const RULES = [
   ["first", "Pass on a student nobody answers", "A new enquiry goes to another counsellor who is at their desk.", [15, 30, 60, 120], (n) => (n < 60 ? `after ${n} minutes` : `after ${n / 60} hour${n > 60 ? "s" : ""}`)],
@@ -184,8 +195,9 @@ function messages(el, S, first) {
     <section class="bx"><header><h2>When nobody is at the desk</h2><label class="cn-on"><input type="checkbox" class="switch" id="auto" ${on ? "checked" : ""} ${data ? "" : "disabled"}><span>${on ? "On" : "Off"}</span></label></header>
       <blockquote>${esc(REPLIES.closed.en)}</blockquote><p class="fine">In English, Hindi or Kannada, whichever the student chose. Once in 12 hours, and they still wait first in line for a person.</p></section>
     <section class="bx"><header><h2>Words that stop everything</h2></header><dl class="cn-words"><dt>STOP</dt><dd>also बंद करो and ನಿಲ್ಲಿಸಿ</dd><dd>Nobody can write to them or call them again</dd><dt>START</dt><dd>also शुरू करो and ಪ್ರಾರಂಭಿಸಿ</dd><dd>They hear from you again</dd></dl><p class="fine">On every channel. Both are written in the activity log.</p></section>
+    <section class="bx wide" id="savedr"></section>
     <section class="bx wide"><header><h2>Ready WhatsApp messages</h2><span>WhatsApp allows only these when a student has not written for 24 hours</span></header><table class="cn-tpl"><tbody>${TEMPLATES.map((t) => `<tr><td><b>${t.name}</b></td><td>${esc(t.text).replace(/\{(\w+)\}/g, (_, k) => `<mark>${BLANKS[k]}</mark>`)}</td><td class="num">₹${PRICE[t.kind].toFixed(2)}</td></tr>`).join("")}</tbody></table></section>`;
-  rules(el);
+  rules(el); saved(el, S);
   $("#auto", el).onchange = async (e) => { const want = e.target.checked, r = await app.act(() => A.api("POST", "/auto", { on: want }), want ? "Students now get an answer at night" : "Switched off"); if (r) data.auto = r.auto; messages(el, S); };
   if (first) enter($$(":scope>*", el), { y: 8, step: 40 });
 }

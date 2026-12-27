@@ -5,7 +5,7 @@ import { flip, enter, shutter, wipe } from "./anim.js";
 import { startCall } from "./call.js";
 import { gist } from "./brief.js";
 import * as A from "./api.js";
-import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, SAVED, fill, readyFor, nextUp, twinOf, pair, young, answers, hello, held } from "./insights.js";
+import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, savedOf, fill, readyFor, nextUp, twinOf, pair, young, answers, hello, held } from "./insights.js";
 import { papersBox, bindPapers, view, kindOf } from "./paperdesk.js";
 import { PRICE, PLACES, template, suited, offered } from "./templates.js";
 import { times, pickTime, picking } from "./when.js";
@@ -109,7 +109,7 @@ function drawThread() {
       <form class="ib-send" id="composer"><div id="suggest"></div>
         <div class="ib-by" role="radiogroup" aria-label="Send by">${["whatsapp", "sms", "email", "chat", "note"].map((c) => `<label title="${CH[c]}"><input type="radio" name="ch" value="${c}" ${c === channel ? "checked" : ""}><span>${CH[c]}</span></label>`).join("")}</div>
         <p class="ib-rule" id="rule" hidden></p><div class="byline" id="byline" aria-live="polite"></div><div class="ib-ready" id="ready" hidden></div>
-        <div class="ib-box"><textarea id="text" rows="1" maxlength="1000" aria-label="Message"></textarea><div class="ib-bar"><button type="button" class="aiw" id="aiw"></button><p id="hint"></p><span id="count"></span><button class="btn main send" aria-label="Send">${icon("send")}<span>Send</span></button></div></div>
+        <div class="ib-box"><textarea id="text" rows="1" maxlength="1000" aria-label="Message"></textarea><div class="ib-bar"><button type="button" class="aiw" id="aiw"></button><button type="button" class="savedb" id="saved" title="Saved replies. You can also type /">${icon("note")}<span>Saved replies</span></button><p id="hint"></p><span id="count"></span><button class="btn main send" aria-label="Send">${icon("send")}<span>Send</span></button></div></div>
         <p class="err" id="cerr" role="alert"></p><div id="after"></div></form></div></div>
     <aside class="ib-info" aria-label="Student details"><button type="button" class="btn line" id="chatback">${icon("back")}Back to the chat</button><nav id="path" aria-label="Stage"></nav><div id="brief"></div><div class="ib-details" id="side"></div></aside>`;
   const show = (k) => { pane = k; el.dataset.pane = k; };
@@ -127,6 +127,7 @@ function drawThread() {
   composer(l); drawEvents(); drawSide(); letters();
   // Clicking into the conversation gives it the whole height. The button beside Follow up, or Esc, brings the rest back.
   const talk = $(".ib-chat", el); talk.addEventListener("pointerdown", () => tall(true));
+  $("#saved").onclick = () => { const t = $("#text"); if (t.value.startsWith("/")) put(""); else if (t.value.trim()) toast("Saved replies open in an empty box. Send or clear what you wrote first."); else put("/"); };
   $("#untall").onclick = () => tall(false);
   // Moving the mouse out of the conversation brings the top back. Only a click makes it tall, never hovering.
   let out; talk.onpointerleave = (e) => { if (e.pointerType === "mouse" && !e.buttons) out = setTimeout(() => tall(false), 140); };
@@ -214,9 +215,9 @@ function drawSuggest() {
 function slash() {
   const el = $("#suggest"), v = $("#text").value, l = lead();
   if (!v.startsWith("/")) { if (el.dataset.slash) { delete el.dataset.slash; el.dataset.k = ""; drawSuggest(); } return; }
-  const list = SAVED.filter(([k, t]) => (k + " " + t).toLowerCase().includes(v.slice(1).toLowerCase())).slice(0, 4);
+  const list = savedOf(app.S).filter(([k, t]) => (k + " " + t).toLowerCase().includes(v.slice(1).toLowerCase())).slice(0, 12);
   el.dataset.slash = 1; el.dataset.k = "/";
-  el.innerHTML = list.map(([k, t]) => `<button type="button"><b>/${k}</b> <span>${esc(fill(t, l))}</span></button>`).join("");
+  el.innerHTML = list.map(([k, t]) => `<button type="button"><b>/${esc(k)}</b> <span>${esc(fill(t, l))}</span></button>`).join("") || `<p>No saved reply has that word.</p>`;
   $$("button", el).forEach((b, i) => (b.onclick = () => put(fill(list[i][1], l))));
 }
 // Says what a message costs and whether it really travels, before it is sent.

@@ -38,3 +38,9 @@ test("everybody knows how many seats are left, also a counsellor who sees only t
   const asked = writing({ name: "Riya Nair", course: "BBA", stage: "New", lang: "English", left: 7 }, [], []).at(-1).content; assert.match(asked, /Seats left in BBA: 7\./);
   assert.ok(!/Seats left/.test(writing({ name: "Riya Nair", course: "BBA", stage: "New", lang: "English" }, [], []).at(-1).content), "nothing is said when nobody has set the seats");
 });
+test("a team lead writes the replies everybody can use, and no contact detail can hide in one", async () => {
+  const a = await o.who("ananya"), k = await o.who("kavita"), list = [["fees", "Hi {name}, the {course} fees can be paid in two parts."], ["bus", "College buses run on nine routes."]];
+  assert.equal((await a("POST", "/replies", { list })).status, 403); assert.deepEqual((await k("POST", "/replies", { list: [...list, ["", "x"], ["Bad Name!", "Kept, with a tidy name"]] })).json.saved, [...list, ["bad-name", "Kept, with a tidy name"]]);
+  assert.equal((await a("GET", "/state")).json.saved.length, 3); assert.equal((await k("POST", "/replies", { list: [["me", "Call me on 98765 43210"]] })).status, 400); assert.equal((await k("POST", "/replies", { list: [] })).status, 400, "at least one");
+  assert.equal((await a("GET", "/state")).json.saved.length, 3, "a refused list changes nothing");
+});
