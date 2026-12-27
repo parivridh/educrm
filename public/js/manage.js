@@ -65,7 +65,7 @@ export function person(S, id, app) {
   const u = S.staff.find((s) => s.id === id), n = S.leads.filter((l) => l.owner === id).length, first = u.name.split(" ")[0];
   modal(`<h2>${esc(u.name)}</h2><p>${ROLE[u.role]}${u.role === "counsellor" ? `. ${esc([...u.langs, ...u.focus].join(", "))}` : ""}</p>
     <form class="form pinform"><label>New PIN, 6 digits<input name="pin" required inputmode="numeric" pattern="\\d{6}" maxlength="6" autocomplete="off"></label><button class="btn line">Save PIN</button></form><p class="err" role="alert"></p>${u.app ? `<button class="btn line wide" id="unapp">Lost phone? Switch off their authenticator app</button>` : ""}${["finance"].includes(u.role) ? "" : `<button class="btn line wide" id="looked">Which files did ${esc(first)} open?</button>`}
-    ${u.role === "manager" ? "" : `<h3>Need to stop ${esc(first)} right now?</h3><button class="btn line wide" id="lock">Lock ${esc(first)}’s screen</button><button class="btn line wide" id="kick">Sign ${esc(first)} out on every device</button>`}
+    ${u.role === "manager" ? "" : `<h3>Only here for a while?</h3><label class="fld1">Last day ${esc(first)} may sign in<input type="date" id="till" value="${u.until || ""}"></label><button class="btn line wide" id="tillgo">Save the last day</button><h3>Need to stop ${esc(first)} right now?</h3><button class="btn line wide" id="lock">Lock ${esc(first)}’s screen</button><button class="btn line wide" id="kick">Sign ${esc(first)} out on every device</button>`}
     ${id === S.me.id ? "" : `<h3>${esc(first)} is leaving?</h3><p>Their account closes this second, on every device. ${n ? `Their ${n} student${n === 1 ? "" : "s"} move to the counsellors who fit best.` : ""} They take nothing with them.</p><button class="btn red wide" id="bye">Close this account</button>`}`, (d, close) => {
     const oops = (x) => ($(".err", d).textContent = x.message);
     $("form", d).onsubmit = async (e) => { e.preventDefault(); try { await A.api("POST", "/unlock", { user: id, pin: e.target.pin.value }); close(); toast(`${first} has a new PIN.`, "good"); } catch (x) { oops(x); } };
@@ -73,6 +73,7 @@ export function person(S, id, app) {
     if ($("#kick", d)) $("#kick", d).onclick = async () => { try { await A.api("POST", "/signout", { user: id }); close(); toast(`${first} is signed out everywhere.`, "good"); } catch (x) { oops(x); } };
     if ($("#unapp", d)) $("#unapp", d).onclick = async () => { try { await A.api("POST", "/app/off", { user: id }); close(); toast(`${first} signs in without the app now.`, "good"); } catch (x) { oops(x); } };
     if ($("#looked", d)) $("#looked", d).onclick = () => { close(); opened(S, u.name, app); };
+    if ($("#tillgo", d)) $("#tillgo", d).onclick = async () => { const day = $("#till", d).value; try { await A.api("POST", "/until", { user: id, day }); close(); toast(day ? `${first}’s access ends after that day.` : `${first} has no end date.`, "good"); } catch (x) { oops(x); } };
     const bye = $("#bye", d); let sure = false;
     if (bye) bye.onclick = async () => {
       if (!sure) { sure = true; bye.textContent = `Yes, close ${first}’s account now`; return; }

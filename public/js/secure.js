@@ -10,15 +10,16 @@ import { looks, dots, radar, recall, remember, verdict, cheat } from "./watch.js
 import { bars } from "./boss.js";
 import { linkApp, opened, report, left } from "./shield.js";
 import { RIGHTS, ROLES } from "./rights.js";
+import { GROUPS, ALL } from "./protect.js";
 
 export const SNOOP = "Opened many students, helped few";
-const ROLE = { counsellor: "Counsellor", lead: "Team lead", finance: "Accounts", manager: "Manager" }, PARTS = [["overview", "Overview"], ["people", "People"], ["devices", "Devices"], ["rules", "Rules"], ["log", "Activity log"]];
-let S, app, part = "overview", fine = 0, proof = null, whole1 = null, top = 0, words = "", kind = ""; // the last alert waved through, the last check of the log, and what the log is narrowed to
+const ROLE = { counsellor: "Counsellor", lead: "Team lead", finance: "Accounts", manager: "Manager" }, PARTS = [["overview", "Overview"], ["all", "Protections"], ["people", "People"], ["devices", "Devices"], ["rules", "Rules"], ["log", "Activity log"]];
+let S, app, part = "overview", fine = 0, tried = {}, trying = false, proof = null, whole1 = null, top = 0, words = "", kind = ""; // the last alert waved through, the last check of the log, and what the log is narrowed to
 
 // The log shows the newest entries by itself. Older ones come a page at a time, for one person or one student if the manager asks.
 const blank = (x) => ({ bad: false, who: "", lead: "", ...x, older: [], next: undefined, show: 60 });
 let seek = blank();
-export const start = () => { part = "overview"; told = 0; seek = blank(); proof = whole1 = null; words = kind = ""; };
+export const start = () => { part = "overview"; told = 0; seek = blank(); proof = whole1 = null; tried = {}; words = kind = ""; };
 export const paging = () => seek.older.length > 0;
 export const rewind = () => { if (paging()) seek = blank(seek); };
 export const open = (to, lead) => { part = to; if (lead) seek = blank({ lead }); };
@@ -43,7 +44,7 @@ export function drawSecurity(host, state, tools, first) {
   if ($(".sc", host)?.dataset.part !== part) host.innerHTML = `<div class="sc" data-part="${part}"><nav class="lt" aria-label="Security">${PARTS.map(([k, n]) => `<button data-part="${k}" aria-current="${k === part ? "page" : "false"}">${n}<em></em></button>`).join("")}</nav><div class="sc-in"></div></div>`, (first = true);
   $$(".lt button", host).forEach((b) => { b.onclick = () => { part = b.dataset.part; app.redraw(); host.scrollTop = 0; }; $("em", b).textContent = count[b.dataset.part] || ""; });
   const box = $(".sc-in", host);
-  ({ overview, people, devices, rules, log })[part](box, first);
+  ({ overview, all: protections, people, devices, rules, log })[part](box, first);
   if (first) enter($$(":scope > *", box), { y: 10, step: 40 });
 }
 
@@ -68,8 +69,8 @@ function overview(box) {
   box.innerHTML = `<section class="sc-now cr1 ${tone}" id="hero">${dial(list, points)}<div class="cr1-say"><h2>${icon(tone === "good" ? "shield" : "lock")}${esc(title)}</h2><p>${esc(text)}</p><div class="row">${buttons}<button class="btn ${buttons ? "line" : "main"}" id="drill">Attack this office</button>${paused.length ? "" : `<button class="btn line" id="all">Lock every screen</button>`}</div>
         <dl class="nums"><div><dd id="nb">${S.blocked}</dd><dt>attempts blocked</dt></div><div><dd id="na">${S.auditTotal}</dd><dt>actions logged</dt></div></dl></div>
       <aside class="cr1-feed"><header><h3>Happening now</h3><button type="button" id="alllog">Open the log</button></header><ol>${S.audit.slice(0, 6).map((a) => `<li class="${a.level}${a.seq > told && told ? " just" : ""}"><time>${clock(a.ts)}</time><span title="${esc(a.action)}">${esc(a.action)}</span><em>${esc(S.staff.some((x) => x.name === a.who) ? a.who.split(" ")[0] : a.who === "System" ? "System" : "Device")}</em></li>`).join("")}</ol></aside></section>
-    <section class="sc-check"><header><h2>Safety check</h2><span>${list.filter((x) => x[0]).length} of ${list.length} protections are on</span><b class="${points >= 85 ? "good" : "warn"}">${points}</b></header><ul>${list.map((x, i) => [...x, i]).sort((a, b) => a[0] - b[0]).map((x) => [x[0], x[1], x.length > 3 ? x[2] : null, x.at(-1)]).map(([ok, t, fix, i]) => `<li class="${ok ? "ok" : "no"}" data-seg="${i}">${icon(ok ? "check" : "close")}<span>${esc(t)}</span>${!ok && fix ? `<button class="btn line mini" data-fix="${i}">${fix[0]}</button>` : ""}</li>`).join("")}</ul></section>`;
-  told = S.auditTotal; on("alllog", () => { part = "log"; app.redraw(); });
+    <section class="sc-check"><header><h2>Safety check</h2><span>${list.filter((x) => x[0]).length} of ${list.length} protections are on</span><button class="btn line mini" id="every">See all ${ALL.length}</button><b class="${points >= 85 ? "good" : "warn"}">${points}</b></header><ul>${list.map((x, i) => [...x, i]).sort((a, b) => a[0] - b[0]).map((x) => [x[0], x[1], x.length > 3 ? x[2] : null, x.at(-1)]).map(([ok, t, fix, i]) => `<li class="${ok ? "ok" : "no"}" data-seg="${i}">${icon(ok ? "check" : "close")}<span>${esc(t)}</span>${!ok && fix ? `<button class="btn line mini" data-fix="${i}">${fix[0]}</button>` : ""}</li>`).join("")}</ul></section>`;
+  told = S.auditTotal; on("every", () => { part = "all"; app.redraw(); }); on("alllog", () => { part = "log"; app.redraw(); });
   // A protection and its part of the ring belong together: point at one and the other lights up.
   $("#hero").parentElement.onpointerover = (e) => { const k = e.target.closest?.("[data-seg]")?.dataset.seg; $$("[data-seg]", box).forEach((x) => x.classList.toggle("lit", x.dataset.seg === k)); const say = $(".cr1-of", box); if (say) say.textContent = k ? list[k][1] : `${list.filter((x) => x[0]).length} of ${list.length} protections on`; };
   countTo($("#nb"), "blocked", S.blocked); countTo($("#na"), "audit", S.auditTotal);
@@ -92,11 +93,34 @@ function safety() {
   return { list, points: Math.round((list.filter((x) => x[0]).length / list.length) * 100) };
 }
 
+// ---------- every protection, and a button that checks them from this screen ----------
+const live = ALL.filter((x) => x[3]).length;
+function protections(box) {
+  const done = Object.keys(tried).length, good = Object.values(tried).filter(Boolean).length;
+  box.innerHTML = `<section class="pt-top"><div><h2>${ALL.length} protections</h2><p role="status">${trying ? "Checking…" : done ? (good === live ? `All ${live} checks from this screen passed.` : `${live - good} of ${live} checks did not pass. Look at the red ones.`) : `${live} of them can be checked from this screen right now. Nothing is changed.`}</p></div><button class="btn main" id="pt-go" ${trying ? "disabled" : ""}>${done && !trying ? "Check again" : "Check them now"}</button><button class="btn line" id="pt-hit">Attack this office</button></section>
+    <div class="pt">${GROUPS.map(([name, list]) => `<section class="bx"><header><h2>${name}</h2><span>${list.length}</span></header><ul>${list.map(([t, how, see, check]) => { const r = tried[t]; return `<li class="${r === true ? "ok" : r === false ? "no" : ""}">${icon(r === false ? "close" : "check")}<div><b>${esc(t)}</b><p>${esc(how)}</p></div>${check && r !== undefined ? `<em>${r ? "Passed" : "Failed"}</em>` : ""}${see ? `<button class="btn line mini" data-see="${see}" aria-label="See it: ${esc(t)}">See it</button>` : ""}</li>`; }).join("")}</ul></section>`).join("")}</div>`;
+  const go = { drill: () => drill(S, () => app.go("security", { part: "log" })), channels: () => app.go("channels", { part: "live" }), me: () => ($("#who2") || $("#who"))?.click() };
+  $$("[data-see]", box).forEach((b) => (b.onclick = () => (go[b.dataset.see] || (() => { part = b.dataset.see; app.redraw(); }))()));
+  on("pt-hit", go.drill);
+  on("pt-go", async () => {
+    if (trying) return; trying = true; tried = {}; app.redraw();
+    for (const [t, , , check] of ALL) if (check) {
+      tried[t] = await Promise.resolve().then(() => check(S)).then(Boolean, () => false); app.redraw();
+      if (!calm) await new Promise((ok) => setTimeout(ok, 130));
+    }
+    trying = false; app.redraw(); if (Object.values(tried).every(Boolean)) sound("tick");
+  });
+}
+
 // ---------- people and devices ----------
 function people(box) {
   const seen = looks(S);
-  box.innerHTML = `<section class="bx"><header><h2>People</h2><span>Everyone who can sign in</span><button class="btn main" id="addp">Add a person</button></header><ul class="rw">${S.staff.map((s) => `<li class="${s.locked ? "bad" : ""}"><span class="pd ${s.locked ? "bad" : s.online ? "good" : ""}"></span><div><b>${esc(s.name)}</b><p>${ROLE[s.role]}, signs in as ${esc(s.username)}. ${s.locked ? esc(s.lock_reason) : s.fails >= 5 ? "Too many wrong PINs" : s.online ? "Online now" : "Not signed in"}</p></div>${s.role === "manager" ? "" : dots(seen[s.name])}${s.locked || s.fails >= 5 ? `<button class="btn main" data-unlock="${s.id}">Unlock</button>` : `<button class="btn line" data-person="${s.id}" aria-label="Manage ${esc(s.name)}">Manage</button>`}</li>`).join("")}</ul>${S.staff.some((s) => s.role !== "manager" && seen[s.name]?.opened.size) ? `<p class="fine key"><i class="looks"><i></i></i> a student opened in the last half hour <i class="looks"><i class="y"></i></i> and helped</p>` : ""}</section>`;
+  box.innerHTML = `<section class="bx"><header><h2>People</h2><span>Everyone who can sign in</span><button class="btn line" id="outall">Sign everybody out</button><button class="btn main" id="addp">Add a person</button></header><ul class="rw">${S.staff.map((s) => `<li class="${s.locked ? "bad" : ""}"><span class="pd ${s.locked ? "bad" : s.online ? "good" : ""}"></span><div><b>${esc(s.name)}</b><p>${ROLE[s.role]}, signs in as ${esc(s.username)}. ${s.locked ? esc(s.lock_reason) : s.fails >= 5 ? "Too many wrong PINs" : s.online ? "Online now" : "Not signed in"}${s.until ? `. ${s.until < today() ? "Access ended" : "Access ends"} on ${long(s.until)}` : ""}</p></div>${s.role === "manager" ? "" : dots(seen[s.name])}${s.locked || s.fails >= 5 ? `<button class="btn main" data-unlock="${s.id}">Unlock</button>` : `<button class="btn line" data-person="${s.id}" aria-label="Manage ${esc(s.name)}">Manage</button>`}</li>`).join("")}</ul>${S.staff.some((s) => s.role !== "manager" && seen[s.name]?.opened.size) ? `<p class="fine key"><i class="looks"><i></i></i> a student opened in the last half hour <i class="looks"><i class="y"></i></i> and helped</p>` : ""}</section>`;
   box.insertAdjacentHTML("beforeend", `<section class="bx"><header><h2>Who can do what</h2><span>The server checks this on every press</span></header><div class="table rights"><table><thead><tr><th></th>${ROLES.map((r) => `<th>${ROLE[r]}</th>`).join("")}</tr></thead><tbody>${RIGHTS.map(([t, ...v]) => `<tr><th>${t}</th>${v.slice(0, 4).map((x) => `<td class="${x ? "yes" : ""}">${x === "own" ? "Own students" : x ? icon("check") + `<span class="sr">Yes</span>` : `<span aria-label="No">–</span>`}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`);
+  const due = Date.now() - S.reviewed > 182 * 864e5;
+  box.insertAdjacentHTML("beforeend", `<section class="bx"><header><h2>Does everybody still need to get in?</h2><span class="${due ? "warn" : "good"}">${S.reviewed ? `Last checked ${ago(S.reviewed)}` : "Not checked yet"}</span><button class="btn line" id="rev">${due ? "I checked the list" : "Check again"}</button></header><p>Read the people and the computers once every six months. Close what nobody uses. The day and your name go into the log.</p></section>`);
+  on("rev", async () => { const r = await app.act(() => A.api("POST", "/reviewed", {}), "Noted in the log"); if (r) { S.reviewed = r.reviewed; app.redraw(); } });
+  on("outall", () => app.sure("Sign everybody out?", "Every login ends at once, on every computer. You stay signed in. Nothing is lost, and people sign in again with their PIN.", "Sign everybody out", () => A.api("POST", "/signout", { everyone: true })));
   $("#addp").onclick = () => addPerson(S); unlocks(box);
   $$("[data-person]", box).forEach((b) => (b.onclick = () => person(S, b.dataset.person, app)));
 }
@@ -113,7 +137,10 @@ function rename(d) {
   });
 }
 
+const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10), long = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "UTC" });
+
 // ---------- rules ----------
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DPDP = [["Ask before you collect", "The student ticks the consent box, on the website or on their own phone, and the date is saved."], ["Ask a parent when they are under 18", "The student’s page gives their mother, father or guardian a link. Until they agree, staff cannot call or write."], ["Use it only for that", "Contact details are only used to talk about admission, through the college’s own channels."], ["Let people see it", "The student’s page has “My data”, showing what the college holds."], ["Let them correct it", "“Correct my details” fixes a wrong name, course or city at once, and the old one stays in the history."], ["Let them say stop", "One button stops all contact. Only the student can start it again."], ["Erase when asked", "The student or a manager can erase the record and every message."], ["Keep it safe", "Scrambled storage, registered devices, office network only, no export."], ["Report a breach", "One press lists who was affected, tells them, and writes the report the Data Protection Board wants within 72 hours."], ["Do not keep it for ever", "Files that go quiet are erased after the time you choose, with two days’ notice."], ["Know what happened", "Every view and change is in a log that shows if anyone tampers with it."]];
 function rules(box, first) {
   if (!first && box.contains(document.activeElement)) return; // somebody is choosing
@@ -123,14 +150,16 @@ function rules(box, first) {
   box.innerHTML = `<form class="bx" id="controls"><header><h2>Your rules</h2><span>They apply to every screen the moment you save</span></header>
       <label class="rule"><span><b>Office hours only</b><em>Counsellors and team leads can sign in only between these times.</em></span><input type="checkbox" class="switch" name="on" ${c.hours.on ? "checked" : ""}></label>
       <div class="rule"><span><b>Opening and closing time</b><em>Indian time.</em></span><input type="time" name="from" value="${c.hours.from}" required aria-label="Opening time"><input type="time" name="to" value="${c.hours.to}" required aria-label="Closing time"></div>
+      <div class="rule"><span><b>Working days</b><em>On other days the door stays shut for everyone but managers.</em></span><div class="days1" role="group" aria-label="Working days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" name="day" value="${d}" ${c.hours.days.includes(d) ? "checked" : ""}><span>${DAYS[d]}</span></label>`).join("")}</div></div>
+      <label class="rule"><span><b>Sign out a screen nobody is using</b><em>For whoever walks away and forgets.</em></span><select name="away">${[5, 10, 15, 30].map((n) => `<option value="${n}" ${n === S.away ? "selected" : ""}>After ${n} minutes</option>`).join("")}</select></label>
       <label class="rule"><span><b>Lock a screen that opens too many students</b><em>Stops someone from paging through the whole list.</em></span><select name="burst">${[5, 10, 15, 25].map((n) => `<option value="${n}" ${n === c.burst ? "selected" : ""}>${n} in a minute</option>`).join("")}</select></label>
       <label class="rule"><span><b>Erase files that go quiet</b><em>The student is told two days before. A reply keeps the file. Enrolled students always stay.</em></span><select name="keep">${[0, 6, 12, 24].map((n) => `<option value="${n}" ${n === c.keep ? "selected" : ""}>${n ? `After ${n} months` : "Never"}</option>`).join("")}</select></label><button class="btn main">Save the rules</button></form>
     <section class="bx"><header><h2>See it for yourself</h2></header><div class="row"><button class="btn line" id="stored">What would a thief get?</button><button class="btn line" id="dpdp">India’s data protection law</button><button class="btn line" id="leak">${S.breach ? "Open the breach report" : "Start a breach report"}</button></div></section>
     ${most.length ? `<section class="bx"><header><h2>What has been blocked</h2></header>${bars(most.map(([k, n]) => [k[0].toUpperCase() + k.slice(1), n / most[0][1], n, "bad"]))}</section>` : ""}`;
   $("#controls").onsubmit = async (e) => {
     e.preventDefault(); const f = e.target.elements;
-    const r = await app.act(() => A.api("POST", "/controls", { hours: { on: f.on.checked, from: f.from.value, to: f.to.value }, burst: +f.burst.value, keep: +f.keep.value }), "Rules saved");
-    if (r) { S.controls = r; document.activeElement?.blur(); app.redraw(); }
+    const r = await app.act(() => A.api("POST", "/controls", { hours: { on: f.on.checked, from: f.from.value, to: f.to.value, days: $$("[name=day]:checked", e.target).map((x) => +x.value) }, away: +f.away.value, burst: +f.burst.value, keep: +f.keep.value }), "Rules saved");
+    if (r) { S.controls = r; S.away = r.away; document.activeElement?.blur(); app.redraw(); }
   };
   on("leak", () => (S.breach ? report(S, app) : opened(S, S.staff.find((s) => s.role === "counsellor").name, app, true)));
   on("dpdp", () => modal(`<h2>India’s data protection law (DPDP)</h2><p>Its duties apply from May 2027. This is how EduCRM meets them today.</p><dl class="law">${DPDP.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`));

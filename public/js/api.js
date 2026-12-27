@@ -83,6 +83,8 @@ export async function proof(path, extra = {}, { headers = outside(), key, id } =
 }
 export const guess = () => b64(crypto.getRandomValues(new Uint8Array(24)));
 export const newKey = async () => (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"])).privateKey;
+// Can this computer's key be read out? The browser has to say no.
+export const sealed = async () => { const k = (await device())?.key; return !!k && !k.extractable && crypto.subtle.exportKey("jwk", k).then(() => false, () => true); };
 export const relocate = () => proof("/relocate");
 // Demo offices ask for two more things after the PIN. The sign-in screen passes `steps` to draw them; anything
 // that signs in by itself (the tour, the ?as= shortcut) answers them straight away.

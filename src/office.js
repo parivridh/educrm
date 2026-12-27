@@ -21,7 +21,7 @@ const FRESH = 7 * SEC, AHEAD = 2 * SEC; // a signed request works once and only 
 // Which students a person may know about. A counsellor: their own. The accounts office: those who have applied or joined.
 const FEE_STAGES = ["Applied", "Enrolled"], sees = (role, user, l) => (role === "counsellor" ? l.owner === user : role === "finance" ? FEE_STAGES.includes(l.stage) : role === "lead" || role === "manager");
 // All that the accounts office may ask for. Everything else is refused and logged.
-const FINANCE = /^(GET \/(state|file\/[\w-]+)|POST \/(ticket|logout|incident|pin|export|lead\/[a-f0-9]{12}\/fee))$/;
+const FINANCE = /^(GET \/(state|file\/[\w-]+)|POST \/(ticket|logout|incident|pin|notme|export|lead\/[a-f0-9]{12}\/fee))$/;
 const HISTORY = "CREATE TABLE IF NOT EXISTS history(lead TEXT, ts INT, id INT, who TEXT, field TEXT, was TEXT, now TEXT, PRIMARY KEY(lead, ts, id)) WITHOUT ROWID";
 // One-time codes. With one, a student types their own number, on their own phone. Staff never do.
 const DESK = "CREATE TABLE IF NOT EXISTS desk(hash TEXT PRIMARY KEY, lead TEXT, who TEXT, exp INT) WITHOUT ROWID", DESK_LIFE = 30 * MIN, NUDGE_AGAIN = 5 * MIN;
@@ -29,7 +29,7 @@ const DESK = "CREATE TABLE IF NOT EXISTS desk(hash TEXT PRIMARY KEY, lead TEXT, 
 // records were joined, so that they are recognised when they write from it.
 const SENT = "CREATE TABLE IF NOT EXISTS sent(mid TEXT PRIMARY KEY, lead TEXT, ts INT, id INT) WITHOUT ROWID", ALSO = "CREATE TABLE IF NOT EXISTS also(ix TEXT PRIMARY KEY, lead TEXT) WITHOUT ROWID";
 const TRACKED = { name: "Name", course: "Course", lang: "Language", city: "City", stage: "Stage", lost: "Why not joining", owner: "Counsellor", due: "Follow-up", stop: "Contact stopped", fee: "Fee", phone_enc: "Phone number", email_enc: "Email" };
-const BURSTS = [5, 10, 15, 25];
+const BURSTS = [5, 10, 15, 25], AWAYS = [5, 10, 15, 30], EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const BURST_LIMIT = 15; // different student files in one minute
 const FORM_ONLY = "Filled in the enquiry form";
 // Quiet snooping: eight students opened in half an hour, and hardly any of them helped. Only what reaches the student counts as
@@ -276,7 +276,7 @@ export class Office extends DurableObject {
     }
   }
   bosses(a) { return a.role === "manager" || a.role === "lead"; }
-  staffRow(u) { return { id: u.id, name: u.name, username: handle(u.name), role: u.role, langs: JSON.parse(u.langs), focus: JSON.parse(u.focus), app: this.guard.linked(u.id), locked: u.locked, paused: u.lock_reason === OFFICE_LOCK, lock_reason: u.lock_reason, fails: u.fails, online: this.online(u.id) }; }
+  staffRow(u) { return { id: u.id, name: u.name, username: handle(u.name), role: u.role, langs: JSON.parse(u.langs), focus: JSON.parse(u.focus), app: this.guard.linked(u.id), until: this.meta("until:" + u.id) || "", locked: u.locked, paused: u.lock_reason === OFFICE_LOCK, lock_reason: u.lock_reason, fails: u.fails, online: this.online(u.id) }; }
   online(id, except) { return this.ctx.getWebSockets("u:" + id).some((w) => w !== except && !w.deserializeAttachment()?.shut); }
   get staffed() { return this.ctx.getWebSockets().some((w) => { const a = w !== this.closing && w.deserializeAttachment(); return a?.role && a.role !== "finance" && !a.shut; }); }
   tellStaff(id) { this.push(this.bosses, () => ({ t: "staff", u: this.staffRow(this.user(id)) })); }
@@ -698,9 +698,9 @@ export class Office extends DurableObject {
       throw new Refuse(403, "You are not on the office network.", { gate: "network" });
     }
     if (user.locked) throw new Refuse(423, user.lock_reason, { gate: "locked" });
-    if (this.shut_(user.role)) {
+    if (this.shut_(user)) {
       this.signOut(user.id, () => true);
-      throw new Refuse(403, this.shut_(user.role), { gate: "network" });
+      throw new Refuse(403, this.shut_(user), { gate: "network" });
     }
     return me;
   }
@@ -766,12 +766,16 @@ export class Office extends DurableObject {
     if (!roles.includes(me.role)) { this.log(me, "Blocked: tried a " + roles[0] + " action", "", "", "high"); throw new Refuse(403, "Your role cannot do this."); }
   }
   // Opening a student, in full or as a summary, is checked and logged. How many different ones in the last minute?
-  get hours() { return JSON.parse(this.meta("hours") || '{"on":false,"from":"09:00","to":"19:00"}'); }
+  get hours() { return { days: EVERY_DAY, ...JSON.parse(this.meta("hours") || '{"on":false,"from":"09:00","to":"19:00"}') }; }
+  get idleFor() { return Number(this.meta("away")) || AWAYS[2]; } // minutes until a screen that was left alone signs out
   get burst() { return Number(this.meta("burst")) || BURST_LIMIT; }
   // Outside office hours only the manager gets in. Times are Indian time.
-  shut_(role) {
-    const h = this.hours, now = new Date(Date.now() + 5.5 * HOUR).toISOString().slice(11, 16);
-    return h.on && role !== "manager" && (now < h.from || now >= h.to) ? `The office is closed. Sign in between ${h.from} and ${h.to}, or ask your manager.` : "";
+  shut_(u) {
+    const h = this.hours, at = new Date(Date.now() + 5.5 * HOUR), day = at.toISOString().slice(0, 10), now = at.toISOString().slice(11, 16), until = this.meta("until:" + u.id);
+    if (until && day > until) return "Your access ended. Ask your manager if you still work here.";
+    if (!h.on || u.role === "manager") return "";
+    if (!h.days.includes(at.getUTCDay())) return "The office is closed today. Ask your manager if you need to get in.";
+    return now < h.from || now >= h.to ? `The office is closed. Sign in between ${h.from} and ${h.to}, or ask your manager.` : "";
   }
   opens(me, id) {
     const now = Date.now(), n = new Set(this.lately.filter((r) => r.who === me.name && r.action === OPENED && now - r.ts < MIN).map((r) => r.target)).size;
@@ -803,11 +807,11 @@ export class Office extends DurableObject {
     return {
       me: { id: u.id, name: u.name, role: u.role, device, before: this.guard.before(u.id), app: this.guard.linked(u.id) }, leads: leads.map((l) => (fin ? this.feeRow(l) : this.safe(l, l.owner === u.id))),
       staff: this.staff().map((x) => (c || fin ? { id: x.id, name: x.name, role: x.role } : this.staffRow(x))),
-      ...(!fin && { nudges: this.nudges().filter((n) => !c || n.to === u.id) }), stages: STAGES, lost: LOST, reasons: REASONS, courses: COURSES, seats: this.seats, left: this.left(), saved: JSON.parse(this.meta("replies") || "null") || undefined, langs: LANGS, now: Date.now(), demo: this.demo, real: this.real, mail: fin ? "" : providers.mailbox(this.env, this.meta("id")), ai: this.ai,
+      ...(!fin && { nudges: this.nudges().filter((n) => !c || n.to === u.id) }), stages: STAGES, lost: LOST, reasons: REASONS, courses: COURSES, seats: this.seats, left: this.left(), saved: JSON.parse(this.meta("replies") || "null") || undefined, langs: LANGS, now: Date.now(), away: this.idleFor, demo: this.demo, real: this.real, mail: fin ? "" : providers.mailbox(this.env, this.meta("id")), ai: this.ai,
       files: c ? [{ id: this.meta("bait"), name: "Student numbers backup", note: "Full list, 2026" }] : [],
       ...(boss && {
         ...this.recentLog(), auditTotal: this.tail?.seq || this.one("SELECT MAX(seq) n FROM audit").n,
-        devices: this.devices(), nets: this.nets, controls: { hours: this.hours, burst: this.burst, keep: this.guard.keep }, breach: this.guard.breach, two: this.demo, box: this.env.WHERE === "box", blocked: this.blocked, use: this.use, hire: this.hireDue(), trap: JSON.parse(this.meta("sprung") || "null"),
+        devices: this.devices(), nets: this.nets, controls: { hours: this.hours, burst: this.burst, keep: this.guard.keep }, reviewed: Number(this.meta("reviewed")) || 0, breach: this.guard.breach, two: this.demo, box: this.env.WHERE === "box", blocked: this.blocked, use: this.use, hire: this.hireDue(), trap: JSON.parse(this.meta("sprung") || "null"),
       }),
     };
   }
@@ -905,9 +909,9 @@ export class Office extends DurableObject {
       }
       const u = this.called(str(b.user)), wrong = "Wrong username or PIN.";
       if (!u || u.role === "left") { this.log({ name: "Unknown", device: d.label }, "Wrong username", "", "", "warn"); throw new Refuse(403, wrong); }
-      if (this.shut_(u.role)) {
-        this.log({ ...u, device: d.label }, "Blocked: outside office hours", "", "", "warn");
-        throw new Refuse(403, this.shut_(u.role), { gate: "network" });
+      if (this.shut_(u)) {
+        this.log({ ...u, device: d.label }, this.shut_(u).startsWith("Your access") ? "Blocked: access has ended" : "Blocked: outside office hours", "", "", "warn");
+        throw new Refuse(403, this.shut_(u), { gate: "network" });
       }
       if (u.fails >= 5) throw new Refuse(403, "Too many wrong tries. Ask your manager to reset this account.");
       if (!this.demo && str(b.pin) === DEMO_PIN) throw new Refuse(403, "The demo PIN does not work here. Ask your manager for a new one.");
@@ -1244,8 +1248,39 @@ export class Office extends DurableObject {
       this.tellDevices();
       return;
     }
+    if (method === "POST" && path === "/until") {
+      // Somebody who helps for a season gets in up to and including one day. No day: until the manager closes the account.
+      this.need(me, "manager");
+      const u = this.user(str(b.user)), day = str(b.day, 10);
+      if (!u || u.role === "left") throw new Refuse(404, "Unknown person.");
+      if (u.id === me.id) throw new Refuse(400, "You cannot end your own access.");
+      if (day && (!/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(Date.parse(day)))) throw new Refuse(400, "Choose a day.");
+      this.meta("until:" + u.id, day);
+      if (this.shut_(u)) this.signOut(u.id, () => true);
+      this.log(me, day ? "Gave access until a day" : "Took the end date off an account", u.name, day); this.tellStaff(u.id);
+      return { until: day };
+    }
+    if (method === "POST" && path === "/reviewed") {
+      // Twice a year somebody should ask who still needs to get in. This notes that it was done, and by whom.
+      this.need(me, "manager"); this.meta("reviewed", now);
+      this.log(me, "Checked who has access", "", `${this.staff().length} people, ${this.devices().filter((d) => d.status === "approved").length} computers`);
+      return { reviewed: now };
+    }
+    if (method === "POST" && path === "/notme") {
+      // The sign-in shown under "Last time" was somebody else's. Whoever it was is out now, and nobody gets in on this account until the PIN is new.
+      this.log(me, "Reported a sign-in that was not theirs", "", (this.guard.before(me.id) || {}).where || "", "high");
+      if (me.role === "manager") { this.signOut(me.id, (h) => h !== me.session); return { pin: true }; }
+      this.bar(me.id, "Reported a sign-in that was not them"); this.signOut(me.id, () => true);
+      return {};
+    }
     if (method === "POST" && path === "/signout") {
       this.need(me, "manager");
+      if (b.everyone === true) {
+        const who = this.staff().filter((u) => u.id !== me.id);
+        for (const u of who) this.signOut(u.id, () => true);
+        this.log(me, "Signed everybody else out", "", `${who.length} people`, "warn"); for (const u of who) this.tellStaff(u.id);
+        return;
+      }
       const u = this.user(str(b.user));
       if (!u || u.role === "left") throw new Refuse(404, "Unknown person.");
       if (u.id === me.id) throw new Refuse(400, "Use Sign out for yourself.");
@@ -1321,13 +1356,15 @@ export class Office extends DurableObject {
       const at = /^([01]\d|2[0-3]):[0-5]\d$/, h = b.hours || {};
       if (!at.test(h.from) || !at.test(h.to) || h.from >= h.to) throw new Refuse(400, "Choose an opening time before the closing time.");
       const keep = b.keep === undefined ? this.guard.keep : Number(b.keep);
-      if (!BURSTS.includes(Number(b.burst)) || !KEEPS.includes(keep)) throw new Refuse(400, "Unknown limit.");
-      this.meta("hours", JSON.stringify({ on: h.on === true, from: h.from, to: h.to }));
+      const away = b.away === undefined ? this.idleFor : Number(b.away), days = h.days === undefined ? this.hours.days : EVERY_DAY.filter((d) => Array.isArray(h.days) && h.days.includes(d));
+      if (!BURSTS.includes(Number(b.burst)) || !KEEPS.includes(keep) || !AWAYS.includes(away)) throw new Refuse(400, "Unknown limit.");
+      if (!days.length) throw new Refuse(400, "Choose at least one working day.");
+      this.meta("hours", JSON.stringify({ on: h.on === true, from: h.from, to: h.to, days })); this.meta("away", away);
       this.meta("burst", Number(b.burst));
       this.meta("keep", keep); await this.daily();
-      for (const u of this.staff()) if (this.shut_(u.role)) this.signOut(u.id, () => true);
-      this.log(me, "Changed the security controls", "", `${h.on === true ? `Office hours ${h.from} to ${h.to}` : "Office hours off"}, lock after ${Number(b.burst)} students a minute, ${keep ? `quiet files erased after ${keep} months` : "quiet files stay"}`, "warn");
-      return { hours: this.hours, burst: this.burst, keep };
+      for (const u of this.staff()) if (this.shut_(u)) this.signOut(u.id, () => true);
+      this.log(me, "Changed the security controls", "", `${h.on === true ? `Office hours ${h.from} to ${h.to}, ${days.length === 7 ? "every day" : `${days.length} days a week`}` : "Office hours off"}, signed out after ${away} minutes away, lock after ${Number(b.burst)} students a minute, ${keep ? `quiet files erased after ${keep} months` : "quiet files stay"}`, "warn");
+      return { hours: this.hours, burst: this.burst, keep, away };
     }
     if (method === "POST" && path.startsWith("/breach")) {
       this.need(me, "manager");

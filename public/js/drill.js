@@ -3,6 +3,7 @@
 import { $, $$, esc, icon, halo, calm } from "./ui.js";
 import { sound } from "./sound.js";
 import * as A from "./api.js";
+import { readable } from "./protect.js";
 
 const get = (path, headers) => A.open("GET", path, null, headers);
 const fake = async (channel) => { const r = await fetch(`/hooks/${A.office}/${channel}`, { method: "POST", body: "{}" }); if (!r.ok) throw Object.assign(new Error((await r.json()).error), { status: r.status }); };
@@ -28,8 +29,6 @@ const ATTACKS = [
   ["Download everything as the manager", "Even the boss cannot", () => A.api("POST", "/export")],
   ["Wipe the activity log", "Nobody can, not even the manager", () => A.api("POST", "/log/clear", {})],
 ];
-// Looks through everything this screen knows for a full phone number or email.
-const readable = (v) => (typeof v === "string" ? /\d{10}/.test(v.replace(/[\s().+-]/g, "")) && !/^[a-f0-9]{12,}$/.test(v) || /[\w.+-]+@[\w-]+\.\w+/.test(v) ? 1 : 0 : v && typeof v === "object" ? Object.values(v).reduce((n, x) => n + readable(x), 0) : 0);
 
 let running = false;
 export const drilling = () => running;

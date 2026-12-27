@@ -15,3 +15,9 @@ test("the last three students opened are kept, newest first and nobody twice", (
   let r = []; for (const id of ["a", "b", "a", "c", "d"]) r = recent(r, id);
   assert.deepEqual(r, ["d", "c", "a"]); assert.deepEqual(recent(r, ""), r);
 });
+test("the search for a readable number finds real ones and is not fooled by a record's own id", async () => {
+  const { readable, ALL } = await import("../public/js/protect.js");
+  assert.equal(readable({ audit: [{ target: "student:d6205056611e" }, { hash: "9".repeat(64) }] }), 0);
+  assert.equal(readable({ a: ["call +91 98765 43210"], b: "ravi@example.com", c: "student: 9876543210" }), 3);
+  assert.equal(new Set(ALL.map((x) => x[0])).size, ALL.length, "no protection is listed twice");
+});

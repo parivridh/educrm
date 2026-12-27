@@ -1111,3 +1111,14 @@ dialog.ngbox{width:min(440px,calc(100vw - 24px))}.ng1{display:grid;gap:14px}.ng1
 }
 @media(prefers-reduced-motion:reduce){.nav-x .i{transition:none}}
 @media(min-width:1000px) and (max-width:1500px){:root:not([data-thin-nav]) .app .top-find{width:auto;min-width:0}:root:not([data-thin-nav]) .app .top:has(#imp:not([hidden])) .top-find :is(span,kbd){display:none}:root:not([data-thin-nav]) .app .top h1{white-space:nowrap}.app .top .btn{flex:none}}
+/* Every protection on one page */
+.pt-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}.pt-top>div{flex:1;min-width:220px}.pt-top h2{font-size:22px;font-weight:650}.pt-top p{margin-top:2px;color:var(--dim);font-size:14px}
+.pt{columns:2 380px;column-gap:14px}.app .pt>.bx{break-inside:avoid;margin:0 0 14px;padding:15px 18px 8px;border:1px solid var(--rule);border-radius:10px;background:var(--box)}
+.pt ul{margin:0;padding:0;list-style:none}.pt li{display:flex;align-items:center;gap:11px;padding:9px 0;border-top:1px solid var(--rule)}.pt li>div{flex:1;min-width:0}.pt li b{font-weight:600;font-size:14px}.pt li p{color:var(--dim);font-size:13px}
+.pt li>.i{flex:none;box-sizing:border-box;width:22px;height:22px;padding:4px;border-radius:50%;background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good);transition:background .25s,color .25s}.pt li.ok>.i{background:var(--good);color:var(--box);animation:pt-in .3s cubic-bezier(.23,1,.32,1)}.pt li.no>.i{background:var(--bad);color:var(--box)}
+.pt li em{font-size:12.5px;font-weight:600;color:var(--good)}.pt li.no em{color:var(--bad)}.pt li .btn{flex:none;opacity:.75}.pt li:hover .btn,.pt li .btn:focus-visible{opacity:1}
+@keyframes pt-in{from{transform:scale(.8)}}
+.days1{display:flex;flex-wrap:wrap;gap:5px}.days1 label{position:relative;cursor:pointer}.app .days1 input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.days1 span{display:block;padding:6px 9px;border:1px solid var(--rule2);border-radius:7px;color:var(--dim);font-size:13px;font-weight:600}.days1 input:checked+span{border-color:transparent;background:var(--act);color:var(--on-act,#fff)}.days1 input:focus-visible+span{outline:2px solid var(--act);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.pt li.ok>.i{animation:none}}
+@media(max-width:700px){.pt li{gap:9px}.pt-top .btn{flex:1}.app .rule:has(.days1){flex-wrap:wrap}.rule:has(.days1)>span{flex:1 1 100%}}
+:root[data-theme=night] .days1 input:checked+span{color:#17142a}

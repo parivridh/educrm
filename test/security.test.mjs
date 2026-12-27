@@ -265,7 +265,7 @@ test("filling the log does not hide what was blocked, and only a manager can loo
 
 test("no cookies are set or read anywhere, as the privacy policy says", async () => {
   const { readdirSync, readFileSync } = await import("node:fs"), o = await setup();
-  for (const dir of ["public/js", "src"]) for (const f of readdirSync(dir)) assert.ok(!/document\.cookie|set-cookie/i.test(readFileSync(`${dir}/${f}`, "utf8")), f);
+  for (const dir of ["public/js", "src"]) for (const f of readdirSync(dir)) assert.ok(!/document\.cookie|set-cookie/i.test(readFileSync(`${dir}/${f}`, "utf8").replace(f === "protect.js" ? '() => document.cookie === ""' : "", "")), f); // the Protections page looks once, to prove that there are none
   for (const path of ["/", "/privacy", "/api/about"]) assert.equal((await fetch(new URL(path, process.env.BASE || o.base))).headers.get("set-cookie"), null);
 });
 test("a sample office has a log of the last two days, so that a manager can try its questions at once", async () => {

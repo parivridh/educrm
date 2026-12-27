@@ -8,7 +8,7 @@ const LISTS = [["Waiting", "bad"], ["Overdue", "warn"], ["Due today", "s1"], ["H
 const PARTS = {
   channels: [["live", "Live"], ["website", "Website and posters"], ["messages", "Works by itself"]],
   reports: [["overview", "Overview"], ["team", "Team"], ["charts", "Charts"], ["lost", "Why they left"], ["custom", "Custom report"], ["cost", "Cost", "manager"]],
-  security: [["overview", "Safety check"], ["people", "People"], ["devices", "Devices"], ["rules", "Rules"], ["log", "Activity log"]],
+  security: [["overview", "Safety check"], ["all", "Protections"], ["people", "People"], ["devices", "Devices"], ["rules", "Rules"], ["log", "Activity log"]],
 };
 const MAY = { students: ["counsellor", "lead", "manager"], channels: ["lead", "manager"], reports: ["lead", "manager"], security: ["manager"] };
 export function under(role, tab) {
