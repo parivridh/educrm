@@ -63,7 +63,14 @@ export async function start(onLeave) {
 // While locked, a ticket is refused, so a line that opens again means the manager has unlocked us.
 function connect() {
   line?.stop();
-  line = A.live("staff", async () => (await A.api("POST", "/ticket")).ticket, hear, (up, e) => { $("#net")?.classList.toggle("down", !up); if (up && $(".locked")) unlocked(); if (e) trouble(e); });
+  line = A.live("staff", async () => (await A.api("POST", "/ticket")).ticket, hear, (up, e) => { $("#net")?.classList.toggle("down", !up); cut(!up && !e); if (up && $(".locked")) unlocked(); if (e) trouble(e); });
+}
+// A short break is not worth a word. After three seconds the screen says that the line is down, and that nothing typed is lost.
+let gone;
+function cut(down) {
+  clearTimeout(gone); const el = $("#offl"); if (!el) return;
+  if (!down) { if (!el.hidden) toast("Connected again."); el.hidden = true; return; }
+  gone = setTimeout(() => (el.hidden = false), navigator.onLine ? 3000 : 0);
 }
 function unlocked() { $(".locked")?.remove(); document.body.classList.remove("shut"); start(rawLeave).catch(rawLeave); toast("Your manager unlocked you."); }
 
@@ -130,6 +137,7 @@ function frame() {
       <div class="nav-more">${S.demo && !accounts() ? `<h2>Try the demo</h2>${S.me.role === "counsellor" ? item('id="sim"', "hub", "Test channels") : ""}${item('id="five"', "check", "Five things to try")}` : ""}</div>
       <div class="nav-foot"><button class="me" id="who" title="Your settings">${avatar(S.me.name)}<span><b>${esc(S.me.name)}</b><em><i id="net" title="Live connection"></i>${ROLE[S.me.role]}</em></span></button></div></aside>${sash("nav")}
     <div class="page"><header class="top"><button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><div><h1 id="ttl"></h1><p id="sub"></p></div><button class="top-find" id="seek">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" || accounts() ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button></header>
+      <p class="offl" id="offl" role="status" hidden>${icon("alert")}<span><b>No connection.</b> Keep typing, your words stay here. This screen reconnects by itself.</span></p>
       <main id="view" tabindex="0"></main></div></div>`;
   helpers($("#view"));
   // Asked for on the front page: show this person around, once.

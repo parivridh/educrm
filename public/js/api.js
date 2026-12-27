@@ -124,6 +124,8 @@ export function live(kind, getTicket, onMessage, onState = () => {}) {
     } catch (e) { [401, 403, 404].includes(e.status) ? onState(false, e) : again(); }
   };
   const again = () => { if (!stopped) timer = setTimeout(go, Math.min(1000 * 2 ** tries++, 15000)); };
-  go();
-  return { send: (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m)), stop: () => { stopped = true; clearTimeout(timer); ws?.close(); } };
+  // The browser knows first when the network goes and when it is back. The old line can look open long after it is dead.
+  const lost = () => !stopped && onState(false), back = () => { if (stopped) return; clearTimeout(timer); if (ws) { ws.onclose = null; ws.close(); } tries = 0; go(); };
+  addEventListener("offline", lost); addEventListener("online", back); go();
+  return { send: (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m)), stop: () => { stopped = true; removeEventListener("offline", lost); removeEventListener("online", back); clearTimeout(timer); ws?.close(); } };
 }

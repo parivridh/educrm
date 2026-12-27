@@ -687,3 +687,7 @@ body .toast{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1p
 /* Saved replies: one press or a typed /, in the inbox. */
 .savedb{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px;border-radius:6px;color:var(--dim);font-size:13px;white-space:nowrap}.savedb:hover{background:var(--hover);color:var(--text)}.savedb .i{width:16px;height:16px}@container (max-width:620px){.savedb span{display:none}}
 #suggest[data-slash]{max-height:min(228px,34vh);overflow-y:auto;scrollbar-width:thin}#suggest p{padding:10px 16px;color:var(--dim);font-size:13px}#suggest[data-slash] b{min-width:96px;color:var(--act)}
+/* One box at a time on the first visit. */
+body:has(.welbox[open]) .pv-note{display:none}
+/* The line is down: said once, on top of every page, until it is back. */
+.offl{position:fixed;z-index:45;top:10px;left:50%;display:flex;align-items:center;gap:9px;width:max-content;max-width:calc(100vw - 24px);margin:0;padding:10px 16px;border:1px solid var(--warn);border-radius:var(--r);background:var(--box);color:var(--text);font-size:13.5px;line-height:1.4;box-shadow:0 18px 40px -20px #000a;translate:-50%;transition:opacity .2s,translate .2s cubic-bezier(.23,1,.32,1);@starting-style{opacity:0;translate:-50% -8px}}.offl[hidden]{display:none}.offl .i{flex:none;width:17px;height:17px;color:var(--warn)}
