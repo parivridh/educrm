@@ -150,6 +150,7 @@ All on one computer, so internet travel time comes on top.
 
 ## More
 
+- [Slides and the three-minute video](https://educrm.parivridhalt.workers.dev/slides/)
 - [Security note](docs/security-note.md) ([PDF](docs/security-note.pdf))
 - [Tech-stack note](docs/tech-stack.md)
 - [Going live at a real college](docs/going-live.md): the two-week plan, a page for the IT person, and what comes next

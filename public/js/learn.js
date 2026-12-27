@@ -93,7 +93,7 @@ export function welcome(startTour, force) {
     $("#never", d).onchange = (e) => put("welcome", e.target.checked ? "off" : "on");
     put("welcome", "seen", "sessionStorage");
     const look = () => {
-      box.innerHTML = `<p class="step">1 of 3</p><h2>Pick your look</h2><div class="pick">${[["quartz", "Light"], ["night", "Dark"]].map(([k, name]) => `<button type="button" data-look="${k}"><i class="sw ${k}"></i><b>${name}</b></button>`).join("")}</div>`;
+      box.innerHTML = `<p class="step">1 of 3</p><h2>Pick your look</h2><div class="pick">${[["quartz", "Light"], ["night", "Dark"], ["blossom", "Blossom"]].map(([k, name]) => `<button type="button" data-look="${k}"><i class="sw ${k}"></i><b>${name}</b></button>`).join("")}</div>`;
       $$("[data-look]", box).forEach((b) => (b.onclick = () => { dispatchEvent(new CustomEvent("theme:pick", { detail: b.dataset.look })); watch(); }));
     };
     const watch = () => {

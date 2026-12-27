@@ -1161,3 +1161,7 @@ dialog.ngbox{width:min(440px,calc(100vw - 24px))}.ng1{display:grid;gap:14px}.ng1
 
 .tw-notes .link{flex:none;white-space:nowrap}.tw-notes article{min-width:0}.vault .try .people span{padding:8px 6px}
 @media(max-width:760px){.tw .rw li{flex-wrap:wrap}.tw .rw li>div{flex:1 1 200px}}
+
+/* the first look somebody picks */
+.pick{grid-template-columns:repeat(3,minmax(0,1fr))}.sw.blossom{background:radial-gradient(circle at 86% 16%,#ffd0e2 0 7px,#0000 8px),radial-gradient(circle at 74% 26%,#ff9cc8 0 6px,#0000 7px),radial-gradient(circle at 92% 34%,#ffb6d6 0 6px,#0000 7px),linear-gradient(#4a2173,#4a2173) 38% 60%/19% 18% no-repeat,linear-gradient(#6b2a66,#6b2a66) 65% 60%/19% 18% no-repeat,linear-gradient(#3b2a80,#3b2a80) 92% 60%/19% 18% no-repeat,linear-gradient(#2a1450,#2a1450) 82% 90%/62% 20% no-repeat,linear-gradient(90deg,#180a30 23%,#4a2f78 23% 24%,#0000 24%),linear-gradient(#1c0b3d,#7a3a8c)}
+@media(max-width:560px){.sw{height:72px}.pick button{padding:7px}}
