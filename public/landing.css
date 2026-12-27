@@ -122,3 +122,8 @@
 .home.mi .home-main>:is(p,.row){animation:none}
 .mi-top{padding-top:34px}.home.mi h1{margin-top:20px;font-size:clamp(33px,5.2vw,78px)}.mi-top>p{margin-top:14px}.home.mi .home-main{margin-top:20px}.home.mi .home-main .fine{margin-top:10px}.mi-win{margin-top:14px}.mi-perch{min-height:84px}
 @media(min-width:900px) and (max-height:760px){.home.mi .home-top{height:56px}.mi-top{padding-top:12px}.mi-pill{height:30px;font-size:13px}.home.mi h1{margin-top:12px;font-size:clamp(33px,4.5vw,66px)}.mi-top>p{margin-top:10px;font-size:16.5px}.home.mi .home-main{margin-top:14px}.home.mi .home-main .btn.big{height:42px}.home.mi .home-main .fine{margin-top:8px}.mi-win{margin-top:0}.mi-perch{min-height:72px}.mi-perch .lk.big{width:98px;height:114px;left:88px;bottom:-16px}.mi-perch .mi-tabs{margin-bottom:10px}}
+
+/* The first screen: the picture a thief gets, and the real one under the pointer. */
+.home.mi .mi-thief h1{margin-top:0;line-height:1}.home.mi .mi-thief h1 :is(b,em){display:block}.home.mi .mi-thief h1 em{margin-top:8px;color:var(--soft);font-size:.46em}.home.mi .mi-thief .by-mouse{display:inline}.home.mi .mi-thief .by-touch{display:none}@media(hover:none){.home.mi .mi-thief .by-touch{display:inline}.home.mi .mi-thief .by-mouse{display:none}}.home.mi .mi-thief>p{max-width:none}
+.mi-eyes{position:relative;max-width:1176px;margin:26px auto 0}.home.mi .mi-eyes .ht{margin:0;border:1px solid var(--line);border-radius:8px;box-shadow:none}.mi-eyes .cau{position:absolute;top:12px;right:12px;background:var(--box)}
+.mi-see .mi-pill{margin:0 auto}.home.mi .mi-see h2{margin-bottom:22px}.mi-see+.mi-win{margin-top:26px}

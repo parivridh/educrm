@@ -51,8 +51,9 @@ export function halftone(host, src) {
   const move = (e) => { touched = true; const b = c.getBoundingClientRect(); aim(e.clientX - b.left, e.clientY - b.top); };
   host.addEventListener("pointermove", move); host.addEventListener("pointerdown", move);
   host.addEventListener("pointerleave", () => { want = 0; wake(); });
-  // One pass on arrival, so it is clear that the picture answers back.
-  const show = () => { const from = performance.now(); (function pass(t) { const k = (t - from) / 2200; if (touched || !c.isConnected) return; if (k >= 1) { want = 0; return wake(); } aim(W * (0.12 + 0.76 * k), H * (0.5 + 0.22 * Math.sin(k * 5))); requestAnimationFrame(pass); })(from); };
+  // It passes over by itself until somebody touches it, so it is clear that the picture answers back.
+  const show = () => { const from = performance.now(); (function pass(t) { const k = (t - from) / 2200; if (touched || !c.isConnected) return; if (k >= 1) { want = 0; setTimeout(again, 2600); return wake(); } aim(W * (0.12 + 0.76 * k), H * (0.5 + 0.22 * Math.sin(k * 5))); requestAnimationFrame(pass); })(from); };
+  const again = () => { if (touched || !c.isConnected) return; const b = c.getBoundingClientRect(); document.hidden || b.bottom < 80 || b.top > innerHeight - 80 ? setTimeout(again, 1000) : show(); };
   img.onload = () => { build(); if (!calm) setTimeout(show, 900); };
   img.src = themed(src);
   new ResizeObserver(build).observe(host);

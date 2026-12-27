@@ -28,12 +28,13 @@ export function start() {
     <a class="skip" href="#ways">Skip to the demo</a>
     <header class="home-top"><a class="nav-brand" href="/"><img src="/icon.svg" alt="" width="28" height="28"><span>EduCRM</span></a><nav class="jumps" aria-label="On this page">${jumps()}</nav></header>
     <div class="mi-bar" inert><img src="/icon.svg" alt="" width="24" height="24"><i></i><nav class="jumps" aria-label="On this page">${jumps()}</nav><button type="button" class="btn main" data-again hidden></button></div>
-    <section class="mi-top">
-      <button type="button" class="mi-pill" id="learn">${icon("video")}Watch the half-minute film</button>
-      <h1><span><b>Reach every student</b> <em>in one app &amp;</em></span> <span><b>never see</b> <em>a phone number</em></span></h1>
-      <p>EduCRM puts WhatsApp, calls, email and walk-ins on one timeline, and keeps every student’s number locked inside the office.</p>
+    <section class="mi-top mi-thief">
+      <h1><b>What a thief sees</b><em><span class="by-mouse">Move over it</span><span class="by-touch">Touch it</span> to look with staff eyes</em></h1>
+      <p>EduCRM is the admissions CRM where staff call, message and enrol every student, and never see a phone number.</p>
       <div class="home-main"><div class="row" id="ways"></div><p class="fine" id="note"></p></div>
+      <div class="mi-eyes"><div class="ht" id="ht"><span class="sr">The counsellor’s screen printed as dots. The real screen shows only under the pointer.</span></div>${caution()}</div>
     </section>
+    <section class="mi-dots mi-see"><h2 class="rise"><b>Reach every student</b><em>WhatsApp, calls, email and walk-ins in one app</em></h2><button type="button" class="mi-pill" id="learn">${icon("video")}Watch the half-minute film</button></section>
     ${screens()}
     <p class="mi-for rise">Built for the people in an admission office:<br><span>counsellors,</span> <span>team leads</span> and <span>managers.</span></p>
     <section class="mi-meet rise"><h2><b>Meet your</b><em>most watchful &amp; loyal</em><b>${lock("mid")}gatekeeper</b></h2><p>Eight ways in, one timeline</p><ul class="mi-ways">${ways(WAYS)}</ul></section>
@@ -46,7 +47,6 @@ export function start() {
     <section class="mi-big rise"><h2><b>One admission desk</b><em>for the whole college</em></h2></section>
     ${APPS.map(([k, h, p, a, b, c, d, pic, alt]) => `<section class="mi-app rise"><div>${icon(k)}<h2><em>${h}</em></h2><p>${p}</p><ul>${[a, b, c, d].map(([i, t]) => `<li>${icon(i)}${t}</li>`).join("")}</ul></div><div class="mi-paint">${pic === "towns" ? `<div class="mi-map" id="towns"></div>` : shot(pic, alt)}${caution()}</div></section>`).join("")}
     <section class="mi-say"><blockquote class="rise"><p>“Can the manager see the numbers?”</p><p>No. Nobody can. They are scrambled where they are stored, and no screen ever receives them.</p></blockquote></section>
-    <section class="mi-dots" id="dots"><h2 class="rise"><b>What a thief sees</b><em>Move over it to look with staff eyes</em></h2><div class="ht" id="ht"><span class="sr">The counsellor’s screen printed as dots. The real screen shows only under the pointer.</span></div></section>
     <section class="mi-code" id="lock"><span class="mi-tag">Security</span><h2>Reach for the list<br>and the screen locks</h2><p>Export is a trap. This is what the manager sees one second later.</p><figure>${shot("alert", "The manager’s screen: Ananya Rao is blocked after trying to export the student list")}${caution("manager")}</figure>
       <div id="break" hidden><h3>Try to break it</h3><ol>${DARE.map((t) => `<li>${t}</li>`).join("")}</ol></div><button type="button" class="btn" data-again hidden></button></section>
     <section class="mi-sec"><header class="mi-head rise"><h2><em>Built for a real office</em></h2><p>Not only a website. It keeps working the way a college does.</p></header>
