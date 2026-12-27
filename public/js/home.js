@@ -5,7 +5,7 @@ import { pass, applied, invitation, typeCode } from "./apply.js";
 const createOffice = (name) => makeOffice(name, pass() || undefined);
 import { halftone } from "./halftone.js";
 import { show, screens, roles, helper, lock, shot, loop, PICS } from "./show.js";
-import { laptop, phone } from "./iso.js";
+import { laptop, phone, gaze } from "./iso.js";
 import { hire } from "./hire.js";
 import { thousand } from "./boss.js";
 import { caution } from "./caution.js";
@@ -79,7 +79,7 @@ export function start() {
   // The small bar takes over once the top one has scrolled away.
   const bar = $(".mi-bar"); new IntersectionObserver(([e]) => { bar.classList.toggle("on", !e.isIntersecting); bar.inert = e.isIntersecting; }).observe($(".home-top"));
   $$("[data-hire]").forEach((b) => (b.onclick = () => { $$("[data-hire]").forEach((x) => x.setAttribute("aria-pressed", x === b)); $(".yr-card [role=status]").textContent = b.dataset.hire === "yes" ? "See you next year. Your answer goes in the log." : "Then you have some thinking to do. EduCRM asks what must get better, and puts it on record."; }));
-  hire($("#cost")); thousand($("#thou")); halftone($("#ht"), "/shots/hero.jpg", $(".mi-first")); show($(".mi"));
+  gaze($(".iz-top")); hire($("#cost")); thousand($("#thou")); halftone($("#ht"), "/shots/hero.jpg", $(".mi-first")); show($(".mi"));
   new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); pins($("#towns"), TOWNS, []); } }, { threshold: 0.2 }).observe($("#towns")); // drawn on arrival, so its lines are seen being drawn
   // The buttons are there at once, from what this browser knows, and are put right when the server has answered.
   let open, drawn, checking = /^#invite=[\w-]{10,40}$/.test(location.hash), last = { gate: true, demo: true, days: 14 };
