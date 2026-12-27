@@ -670,3 +670,4 @@ body .toast{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1p
 #aisent{padding:0;border:0;background:none;color:var(--act);font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 /* A very short page, such as the phone in the guided demo: the chat comes first. */
 @media(max-height:470px){.stu .way,.stu .paprow:not(.need){display:none}.stu .quick{padding-block:6px}}@media(max-width:350px){.way span{font-size:11px}}
+:root[data-theme=quartz] .vc .btn.red,:root .stu .btn.red,:root[data-theme=quartz] .btn.red{color:#fff}

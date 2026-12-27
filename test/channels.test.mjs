@@ -68,7 +68,7 @@ test("a student who writes while nobody is at the desk really hears back on What
 test("sample students never receive a real message", async () => {
   const s = await state(), l = s.leads.find((x) => x.consent.how === "Sample record"), n = (await sent()).length;
   for (const channel of ["whatsapp", "email"]) await boss("POST", `/lead/${l.id}/send`, { channel, text: "Hello" });
-  assert.equal((await sent()).length, n); assert.ok((await boss("GET", `/lead/${l.id}`)).json.events.slice(-2).every((e) => e.sim === 1));
+  assert.equal((await sent()).length, n); const out = (await boss("GET", `/lead/${l.id}`)).json.events.filter((e) => e.dir === "out" && e.text === "Hello"); assert.ok(out.length && out.every((e) => e.sim === 1));
 });
 test("if the provider fails, the counsellor is told and nothing is recorded as sent", async () => {
   await fetch(MOCK + "/fail", { method: "POST", body: id });
