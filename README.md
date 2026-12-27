@@ -15,7 +15,7 @@ Open the live link and press **Watch it stop a data thief**. The app runs itself
 Then try to break it:
 
 1. Press **Use the full app**. You get a private office with made-up students, and your browser becomes its first registered device.
-2. Sign in as **Ananya** (counsellor) and press **Export**, or open the file called "Student numbers backup".
+2. Sign in as **Ananya** (counsellor) open **Students** and press **Export**. Or press Ctrl K and open the file called "Student numbers backup".
 3. Sign in as **Vikram** (manager) and press **Attack this office**. It sends 12 real attacks and shows the server's answer to each.
 4. Still as Vikram, press **Try to cheat it** above the audit log. You are the thief: change an entry, delete one, or rewrite the whole log. Then watch the check find it.
 5. Open the staff link on your phone. It is refused, because the phone is not a registered office device.
@@ -26,7 +26,7 @@ The case is scored out of 100. Here is where to look for each part.
 
 | Marks | What to check | How |
 |---|---|---|
-| Security, 30 | No number can be seen or taken | As Ananya press **Export**. As Vikram open **Security**: the safety checklist, then **What would a thief get?** |
+| Security, 30 | No number can be seen or taken | As Ananya open **Students** and press **Export**. As Vikram open **Security**: the safety checklist, then **What would a thief get?** |
 | Omnichannel, 25 | One timeline for every channel | As Ananya open a student. Filter by messages, calls or notes. Press **Simulate** to make a new message arrive. |
 | Screen design, 15 | Readable at a glance | Three columns: pick a student, read and reply, plan the next step. Try **Night**, then a phone. |
 | Ease of use, 15 | A new counsellor needs no training | **Do this next** names the student to answer. Press **?** for keys, or **Ctrl K** to jump anywhere. |

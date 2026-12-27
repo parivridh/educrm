@@ -80,7 +80,7 @@ async function play(id) {
     await find("right", ".alarm"); await pause(3600); await press("right", "#ack"); await pause(500);
 
     await say(7, "So she tries to take everything", "One press on Export, and every student would be hers.");
-    await pause(1400); await press("left", "#exp"); ghost.classList.remove("on"); await find("left", ".locked"); await find("right", ".alarm");
+    await pause(900); await press("left", "[data-tab=students]"); await pause(700); await press("left", "#exp"); ghost.classList.remove("on"); await find("left", ".locked"); await find("right", ".alarm");
     await say(7, "Her screen locks and empties", "Nothing left the server. Vikram has her name, her computer and the time."); await pause(4600);
 
     await say(8, "Only Vikram can let her back in", "Signing in again does not help her.");

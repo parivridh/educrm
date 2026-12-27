@@ -75,7 +75,8 @@ export function drawTable(host, state, tools) {
       <select data-k="course" aria-label="Course">${opts(uniq((l) => l.course), f.course, "Any course")}</select>
       ${boss ? `<select data-k="owner" aria-label="Counsellor">${opts(S.staff.filter((s) => s.role === "counsellor").map((s) => [s.id, s.name]), f.owner, "Any counsellor")}</select>` : `<select data-k="source" aria-label="Came by">${opts(pairs((l) => l.source, cameBy), f.source, "Came by any way")}</select>`}
       <button class="btn line" data-do="filters" aria-expanded="${panel === "filters"}">More filters${f.rules.length ? ` (${f.rules.length})` : ""}</button>
-      <button class="btn line" data-do="cols" aria-expanded="${panel === "cols"}">Columns</button></div>`}
+      <button class="btn line" data-do="cols" aria-expanded="${panel === "cols"}">Columns</button>
+      <button class="btn line" id="exp" data-do="export">Export</button></div>`}
     ${panel === "cols" ? `<div class="tb-panel"><p>Show these columns</p>${COLS.filter((c) => boss || c[0] !== "owner").map((c) => `<label><input type="checkbox" data-col="${c[0]}" ${cols.includes(c[0]) ? "checked" : ""}>${c[1]}</label>`).join("")}</div>` : ""}
     ${panel === "filters" ? `<div class="tb-panel rules"><p>Show students where <select data-k="any" aria-label="Match"><option value="">all</option><option value="1" ${f.any ? "selected" : ""}>any</option></select> of these fit</p>${f.rules.map((r, i) => `<div><select data-rule="${i}" data-part="0" aria-label="Field">${FIELDS.map((x) => `<option value="${x[0]}" ${x[0] === r[0] ? "selected" : ""}>${x[1]}</option>`).join("")}</select><select data-rule="${i}" data-part="1" aria-label="Test">${[["is", "is"], ["not", "is not"], ["has", "contains"]].map(([v, n]) => `<option value="${v}" ${v === r[1] ? "selected" : ""}>${n}</option>`).join("")}</select><input data-rule="${i}" data-part="2" data-k="rule${i}" list="vals${i}" value="${esc(r[2])}" placeholder="Type or choose" aria-label="Value"><datalist id="vals${i}">${uniq(FIELDS.find((x) => x[0] === r[0])[2]).map(([v]) => `<option value="${esc(v)}">`).join("")}</datalist><button class="btn line" data-cut="${i}" aria-label="Remove this line">✕</button></div>`).join("")}
       <div><button class="btn line" data-do="add">Add a line</button><button class="btn line" data-do="save">Save as a view</button><button class="btn line" data-do="clear">Clear all</button></div></div>` : ""}
@@ -122,6 +123,7 @@ function wire(host) {
     else if (d.do === "next") page++;
     else if (d.do === "none") picked.clear();
     else if (d.do === "send") return compose(again);
+    else if (d.do === "export") return app.takeAll();
     else if (d.do === "drop") { const m = keep("views", {}); delete m[f.view]; save("views", m); f = blank(); }
     else if (d.do === "save") return modal(`<h2>Save this view</h2><form class="form"><label>Name<input name="n" required maxlength="24" autocomplete="off"></label><button class="btn main">Save</button></form>`, (dlg, close) => {
       $("form", dlg).onsubmit = (ev) => { ev.preventDefault(); const n = ev.target.n.value.trim(); if (!n || VIEWS[n]) return toast("Pick another name.", "bad"); const m = keep("views", {}); m[n] = { ...f, view: n }; save("views", m); f.view = n; close(); again(); };

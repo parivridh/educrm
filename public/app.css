@@ -412,3 +412,14 @@
 @media(prefers-reduced-motion:reduce){:root[data-gliding] :is(.app,.ib,.sash){transition:none!important}}:root[data-still] :is(.app,.ib,.sash){transition:none!important}
 .nav-item>span,.me b{overflow:hidden;text-overflow:ellipsis}.nav-item em{flex:none}
 .ib-one{container-type:inline-size}@container (max-width:600px){.ib-path li:not(.now) span{display:none}.ib-path ol{grid-auto-columns:auto}.ib-path li.now button{min-width:110px}#hint{display:none}}
+
+/* ---------- the conversation is its own surface ---------- */
+:root{--chat:#0e1830;--chatdot:#8fb4ff17;--them:#26304d;--chatline:#2b3a63}:root[data-theme=quartz]{--chat:#e3eafb;--chatdot:#2b62e41c;--them:#fff;--chatline:#c6d3f3}
+.ib-chat{margin:12px 16px 14px;overflow:hidden;border:1px solid var(--chatline);border-radius:14px;background:var(--box)}.ib-tabs{border-bottom:0}
+.ib-log{background:radial-gradient(circle,var(--chatdot) 1.3px,transparent 1.6px) 0 0/20px 20px,var(--chat);border-top:1px solid var(--chatline)}
+.ib-ev p{padding:10px 14px;border-radius:4px 16px 16px;background:var(--them);box-shadow:0 1px 2px #0003}.ib-ev.out p{border-radius:16px 4px 16px 16px}.ib-ev.note p{border-radius:10px}
+.events h3{padding:3px 12px;border-radius:20px;background:var(--box);color:var(--text)}.ib-fact{border-color:var(--chatline);border-radius:10px;background:var(--box)}.events :is(footer,.ib-sys){color:color-mix(in srgb,var(--dim) 70%,var(--text))}
+.ib-send{padding:12px 16px 11px;border-top:1px solid var(--chatline);background:var(--box)}.ib-box textarea{border-radius:20px;padding-inline:16px;background:var(--in)}.app .ib-box .btn{border-radius:20px}
+#typing{background:var(--box)}
+@media(max-width:880px){.ib-chat{margin:8px}.ib-send{padding:9px 10px}}
+.app .ib-box .btn.send{height:40px}.app .ib-box textarea{border-radius:10px}.app .ib-box .btn.send{border-radius:10px}
