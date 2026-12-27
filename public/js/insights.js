@@ -70,3 +70,10 @@ export const fill = (text, l) => text.replaceAll("{name}", l.guest ? "there" : l
 // A ready reply for each worry a student can have. The counsellor reads it before anything is sent.
 const READY = { Fees: 0, Hostel: 1, Visit: 2, Documents: 3, Scholarship: 4, Dates: 5, Placements: 6 };
 export const readyFor = (topic, l) => fill(SAVED[READY[topic]]?.[1] || "I will confirm the test format for {course} and send you the details today.", l);
+
+// How many counsellors a college needs, from three things a person can guess: how many students ask, how often each is
+// spoken to, and how long that takes. One counsellor talks for five hours a day, 25 days a month.
+export const HOURS = 5, DAYS = 25, ONE_IN = 8, MONTHS = 3;
+export const need = ({ enquiries, talks, minutes }) => Math.max(1, Math.ceil((enquiries * talks * minutes) / (HOURS * 60 * DAYS)));
+export const asking = ({ seats, oneIn = ONE_IN, months = MONTHS }) => Math.round((seats * oneIn) / months);
+export const team = (n) => (n <= 5 ? "1 to 5" : n <= 20 ? "6 to 20" : n <= 50 ? "21 to 50" : "More than 50");

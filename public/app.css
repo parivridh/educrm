@@ -374,3 +374,12 @@
 :is(.home,.enq,.stu) .btn{border-radius:var(--r);font:600 15px/1 UI,system-ui,sans-serif;letter-spacing:0;text-transform:none}.home .btn.big{min-height:50px;padding:0 24px;font-size:16px}:is(.home,.enq,.stu) .btn.line{border:1px solid var(--rule2);background:none;color:var(--text)}:is(.home,.enq,.stu) .btn:is(.main,.dark):hover{filter:brightness(1.08)}:is(.home,.enq,.stu) .btn.line:hover{background:var(--hover)}
 .ap :is(a,button):focus-visible{outline:2px solid var(--act);outline-offset:2px}.ap em{font-style:normal}
 @media(max-width:999px){.ap-top .nav-brand{display:flex;justify-content:flex-start}.ap-top .nav-brand span{display:inline}}
+
+/* ---------- how many counsellors ---------- */
+.nd-ask{display:grid;gap:7px}.nd-ask p{color:var(--dim);font-size:14px}
+.modal.ndbox{width:min(680px,calc(100vw - 24px));padding:22px 26px 20px}.nd{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:26px;align-items:stretch;margin-top:16px}.nd form{display:grid;gap:15px;align-content:start}.nd [hidden]{display:none}
+.nd-by{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:var(--r);background:var(--in)}.nd-by button{height:34px;border-radius:var(--r2);color:var(--dim);font-size:13.5px;font-weight:600}.nd-by [aria-pressed=true]{background:var(--fill);color:#fff}
+.nd form label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:14px;font-weight:500}.nd form input{grid-column:1/-1;width:100%;height:22px;margin:0;accent-color:var(--fill)}.nd output{font-weight:680;font-variant-numeric:tabular-nums}
+.nd-n{display:grid;align-content:center;justify-items:center;padding:18px 16px;border-radius:12px;background:var(--hi);color:#fff;text-align:center}.nd-n b{font-size:62px;font-weight:700;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.nd-n span{font-size:14.5px;font-weight:600}.modal .nd-n .btn.main{min-height:38px;margin-top:16px;background:#fff;color:#2a2f74}
+@media(max-width:560px){.modal.ndbox{padding:18px}.nd{grid-template-columns:minmax(0,1fr);gap:16px}.nd-n{grid-template-columns:auto 1fr auto;align-items:center;justify-items:start;gap:10px;padding:12px 16px}.nd-n b{font-size:42px}.modal .nd-n .btn.main{width:auto;margin:0}}
+:root:not([data-theme=quartz]) .nd input{color-scheme:dark}

@@ -37,7 +37,7 @@ export function desk(o, env, Refuse, net) {
 
   return {
     async apply(b) {
-      const f = { name: text(b.name, 60), email: text(b.email, 120).toLowerCase(), college: text(b.college, 100), site: text(b.site, 200).toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#:]/)[0], role: text(b.role, 40), team: text(b.team, 20), why: text(b.why, 600) };
+      const f = { name: text(b.name, 60), email: text(b.email, 120).toLowerCase(), college: text(b.college, 100), site: text(b.site, 200).toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#:]/)[0], role: text(b.role, 40), team: text(b.team, 20), why: text(b.why, 600), ...(Number.isInteger(b.need) && b.need > 0 && b.need <= 5000 && { need: b.need }) };
       const domain = f.email.split("@")[1] || "", no = (field, m) => { throw new Refuse(400, m, { field }); };
       if (f.name.length < 2) no("name", "Write your full name.");
       if (!/^[^\s@]+@[^\s@]+$/.test(f.email) || !HOST.test(domain)) no("email", "This email does not look right.");

@@ -36,6 +36,12 @@ test("it waits for a person, and only opens one office once approved", async () 
   assert.equal((await login(o.id, dev, "ananya")).status, 200);
   const s = (await post("/api/access/status", { token: a.token })).json; assert.equal(s.status, "used"); assert.equal(s.office, o.id);
 });
+test("the reviewer sees the number an applicant worked out, and only if it is a number", async () => {
+  for (const [need, kept] of [[7, 7], ["<b>9</b>", undefined], [-3, undefined], [1e9, undefined], [undefined, undefined]]) {
+    const a = await apply({ need }); assert.equal(a.status, 200);
+    assert.equal((await list()).find((x) => x.ref === a.json.ref).need, kept);
+  }
+});
 test("a refusal says why and opens nothing", async () => {
   const a = (await apply({ email: "x@else.example" })).json;
   assert.equal((await list()).find((x) => x.ref === a.ref).checks.find(([t]) => /website/.test(t))[1], false);

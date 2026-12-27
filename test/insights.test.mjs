@@ -78,3 +78,12 @@ test("moving one step moves only what follows it", () => {
   assert.deepEqual(whatIf([100, 50, 20, 10, 5], [0.5, 0.4, 0.5, 0.5]).map(Math.round), [100, 50, 20, 10, 5]);
   assert.deepEqual(whatIf([100, 50, 20, 10, 5], [0.5, 0.8, 0.5, 0.5]).map(Math.round), [100, 50, 40, 20, 10]);
 });
+
+test("how many counsellors: more students, longer talks or more talks never need fewer people", async () => {
+  const { need, asking, team } = await import("../public/js/insights.js");
+  assert.equal(need({ enquiries: 800, talks: 4, minutes: 8 }), 4); // 25,600 minutes of talking, and one person has 7,500 a month
+  assert.equal(need({ enquiries: 1, talks: 1, minutes: 2 }), 1, "never nobody");
+  for (const k of ["enquiries", "talks", "minutes"]) { let last = 0; for (let i = 1; i < 60; i++) { const n = need({ enquiries: 600, talks: 4, minutes: 8, [k]: i * 7 }); assert.ok(n >= last && Number.isInteger(n)); last = n; } }
+  assert.equal(asking({ seats: 240, oneIn: 8, months: 3 }), 640);
+  assert.deepEqual([1, 5, 6, 20, 21, 50, 51].map(team), ["1 to 5", "1 to 5", "6 to 20", "6 to 20", "21 to 50", "21 to 50", "More than 50"]);
+});

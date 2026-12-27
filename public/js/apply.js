@@ -1,6 +1,8 @@
 // Asking for an office, waiting for the answer, and the page where a person decides. Judges and partners bring an invitation and skip this.
 import { $, $$, esc, icon, toast, modal } from "./ui.js";
 import { createOffice } from "./api.js";
+import { workOut } from "./needs.js";
+import { team } from "./insights.js";
 
 const get = (k, s = localStorage) => { try { return s.getItem(k) || ""; } catch { return ""; } };
 const put = (k, v, s = localStorage) => { try { v ? s.setItem(k, v) : s.removeItem(k); } catch { /* private window */ } };
@@ -26,7 +28,7 @@ const box = (name, label, v, more = "", hint = "") => `<label>${label}<input nam
 const ROLES = ["Admissions head", "Counsellor", "Principal or director", "IT or security", "Consultant or partner", "Other"], TEAMS = ["1 to 5", "6 to 20", "21 to 50", "More than 50"];
 const STEPS = [
   ["About you", (f) => box("name", "Full name", f.name, 'maxlength="60" autocomplete="name"') + box("email", "Work email", f.email, 'type="email" maxlength="120" autocomplete="email"', "Your college address. Gmail and other free addresses are not accepted.") + pick("role", "Your role", ROLES, f.role)],
-  ["Your college", (f) => box("college", "College or organisation", f.college, 'maxlength="100" autocomplete="organization"') + box("site", "Its website", f.site, 'maxlength="200" inputmode="url" placeholder="college.ac.in"', "We compare it with your email address.") + pick("team", "How many counsellors?", TEAMS, f.team)],
+  ["Your college", (f) => box("college", "College or organisation", f.college, 'maxlength="100" autocomplete="organization"') + box("site", "Its website", f.site, 'maxlength="200" inputmode="url" placeholder="college.ac.in"', "We compare it with your email address.") + `<div class="nd-ask">${pick("team", "How many counsellors do you need?", TEAMS, f.team)}<p>${f.need ? `You worked out ${esc(f.need)}. ` : "Not sure? "}<button type="button" class="link" id="work">${f.need ? "Work it out again" : "Work it out in 20 seconds"}</button></p></div>`],
   ["Why you want it", (f) => `<label>What will you use the demo for?<textarea name="why" rows="4" required minlength="40" maxlength="600">${esc(f.why || "")}</textarea><small id="left"></small></label><label class="tick"><input type="checkbox" name="agree" required><span>I will not put real students’ data in the demo, and I will report any weakness I find only to EduCRM.</span></label>`],
 ];
 
@@ -43,7 +45,8 @@ function form() {
     $("#card").innerHTML = `<ol class="stepbar" aria-hidden="true">${STEPS.map((_, i) => `<li class="${i <= at ? "on" : ""}"></li>`).join("")}</ol><p class="ap-n">Step ${at + 1} of 3</p><h2>${STEPS[at][0]}</h2><form class="form" novalidate>${STEPS[at][1](f)}<p class="err" role="alert">${esc(err)}</p><div class="ap-go">${at ? `<button type="button" class="btn line" id="prev">Back</button>` : ""}<button class="btn main">${at < 2 ? "Next" : "Send application"}</button></div></form>`;
     const el = $("#card form"), save = () => { Object.assign(f, Object.fromEntries([...new FormData(el)].filter(([k]) => k !== "agree"))); put("educrm:asking", JSON.stringify(f), sessionStorage); };
     const left = () => { const n = (f.why || "").trim().length; if ($("#left")) $("#left").textContent = n < 40 ? `${40 - n} more characters` : "Good"; };
-    el.oninput = () => { save(); left(); }; left();
+    el.oninput = (e) => { if (e.target.name === "team") f.need = undefined; save(); left(); }; left();
+    if ($("#work")) $("#work").onclick = () => { save(); workOut((n) => { f.need = n; f.team = team(n); put("educrm:asking", JSON.stringify(f), sessionStorage); draw(); $("#card .btn.main").focus({ preventScroll: true }); }); };
     if ($("#prev")) $("#prev").onclick = () => { save(); at--; draw(); };
     el.onsubmit = async (e) => {
       e.preventDefault(); save(); const bad = $$("input,select,textarea", el).find((x) => !x.checkValidity());
@@ -83,7 +86,7 @@ export async function review() {
     const wait = data.list.filter((a) => a.status === "waiting"), rest = data.list.filter((a) => a.status !== "waiting"), list = tab === "waiting" ? wait : rest;
     $("#app").innerHTML = `<div class="ap rev"><header class="ap-top"><a class="nav-brand" href="/"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></a></header><main><h1>Applications</h1><nav class="lt"><button data-t="waiting" aria-pressed="${tab === "waiting"}">Waiting<em>${wait.length}</em></button><button data-t="done" aria-pressed="${tab === "done"}">Decided<em>${rest.length}</em></button></nav>
       ${list.map((a) => `<article class="ap-card"><header><div><h2>${esc(a.name)}</h2><p>${esc(a.role)}, ${esc(a.college)}</p></div><span class="tag ${{ waiting: "amber", approved: "fresh", used: "fresh", refused: "red" }[a.status]}">${{ waiting: `Sent ${day(a.ts)}`, approved: "Approved", used: "Office opened", refused: "Refused" }[a.status]}</span></header>
-        <div class="rev-in"><dl><dt>Email</dt><dd>${esc(a.email)}</dd><dt>Website</dt><dd><a class="link" href="https://${esc(a.site)}" target="_blank" rel="noopener noreferrer">${esc(a.site)}</a></dd><dt>Counsellors</dt><dd>${esc(a.team)}</dd><dt>Why</dt><dd>${esc(a.why)}</dd></dl><ul class="rev-c">${a.checks.map(([t, v]) => `<li class="${v === true ? "yes" : "no"}">${icon(v === true ? "check" : "alert")}${esc(t)}${v === null ? " (could not check)" : v ? "" : ": no"}</li>`).join("")}</ul></div>
+        <div class="rev-in"><dl><dt>Email</dt><dd>${esc(a.email)}</dd><dt>Website</dt><dd><a class="link" href="https://${esc(a.site)}" target="_blank" rel="noopener noreferrer">${esc(a.site)}</a></dd><dt>Counsellors</dt><dd>${esc(a.team)}${a.need ? `, worked out as ${esc(a.need)}` : ""}</dd><dt>Why</dt><dd>${esc(a.why)}</dd></dl><ul class="rev-c">${a.checks.map(([t, v]) => `<li class="${v === true ? "yes" : "no"}">${icon(v === true ? "check" : "alert")}${esc(t)}${v === null ? " (could not check)" : v ? "" : ": no"}</li>`).join("")}</ul></div>
         ${a.status === "waiting" ? `<footer><button class="btn main" data-yes="${a.ref}">Approve</button><button class="btn line" data-no="${a.ref}">Refuse</button><a class="btn line" href="mailto:${encodeURIComponent(a.email)}?subject=${encodeURIComponent("Your EduCRM application " + a.ref)}">Write to them first</a></footer>` : a.status === "refused" ? `<p class="fine">${esc(a.no)}</p>` : ""}</article>`).join("") || `<p class="ap-none">${tab === "waiting" ? "Nobody is waiting." : "Nothing decided yet."}</p>`}</main></div>`;
     $$("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; draw(); }));
     $$("[data-yes]").forEach((b) => (b.onclick = () => decide(b.dataset.yes, true)));
