@@ -2,9 +2,10 @@
 import { $, $$, clock } from "./ui.js";
 import { followUps, halfHours } from "./insights.js";
 
-export const times = () => `<div class="wn"><div class="wn-q">${followUps().map(([k, t]) => `<button type="button" class="btn line" data-due="${t}">${k}</button>`).join("")}</div>
+// `fold` keeps the calendar strip out of sight until somebody asks for another day.
+export const times = (fold) => `<div class="wn${fold ? " fold" : ""}"><div class="wn-q">${followUps().map(([k, t]) => `<button type="button" class="btn line" data-due="${t}">${k}</button>`).join("")}${fold ? `<button type="button" class="btn line" data-more aria-expanded="false">Another day</button>` : ""}</div>
   <div class="wn-h"><span>Or pick a day</span><button type="button" data-week="-1" aria-label="Earlier days">‹</button><button type="button" data-week="1" aria-label="Later days">›</button></div><div class="wn-d" role="group" aria-label="Day"></div><div class="wn-t" role="group" aria-label="Time" hidden></div></div>`;
-export const picking = (root) => !!$(".wn-t:not([hidden])", root); // somebody is in the middle of choosing
+export const picking = (root) => !!$(".wn-t:not([hidden]),.wn.fold.open", root); // somebody is in the middle of choosing
 // Only the buttons inside `root`: the same choice can be on the page twice.
 export function pickTime(root, done) {
   const box = $(".wn", root); if (!box) return;
@@ -18,6 +19,7 @@ export function pickTime(root, done) {
   };
   box.onclick = (e) => {
     const b = e.target.closest("button")?.dataset; if (!b) return;
+    if ("more" in b) return e.target.closest("button").setAttribute("aria-expanded", box.classList.toggle("open"));
     if (b.due) return done(+b.due);
     if (b.week) week += +b.week; else if (b.d) chosen = new Date(+b.d).toDateString() === chosen ? null : new Date(+b.d).toDateString();
     draw();
