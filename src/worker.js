@@ -33,7 +33,7 @@ export default {
     // Only this file may give the shared lobby an order, or say that a request opens an office.
     for (const h of ["x-office-create", "x-office-count", "x-office-desk", "x-office-id"]) headers.delete(h);
     const lobby = (path, h, body) => env.OFFICE.get(env.OFFICE.idFromName("lobby")).fetch(new Request(new URL(path, url), { method: "POST", headers: h, body }));
-    const ask = url.pathname.match(/^\/api\/access\/(apply|status|check|decide|list)$/)?.[1];
+    const ask = url.pathname.match(/^\/api\/access\/(apply|status|check|decide|list|door|knock)$/)?.[1];
     if (ask && request.method === (ask === "list" ? "GET" : "POST")) { headers.set("x-office-desk", ask); return lobby(url.pathname, headers, ask === "list" ? "{}" : await request.text()); }
     // The Gmail script introduces itself here, once. The lobby checks the key with that script before it believes it.
     if (url.pathname === "/hooks/key" && request.method === "POST" && env.EMAIL_BOX && env.EMAIL_URL && !env.WEBHOOK_SECRET) { headers.set("x-office-desk", "link"); return lobby(url.pathname, headers, await request.text()); }

@@ -691,3 +691,7 @@ body .toast{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1p
 body:has(.welbox[open]) .pv-note{display:none}
 /* The line is down: said once, on top of every page, until it is back. */
 .offl{position:fixed;z-index:45;top:10px;left:50%;display:flex;align-items:center;gap:9px;width:max-content;max-width:calc(100vw - 24px);margin:0;padding:10px 16px;border:1px solid var(--warn);border-radius:var(--r);background:var(--box);color:var(--text);font-size:13.5px;line-height:1.4;box-shadow:0 18px 40px -20px #000a;translate:-50%;transition:opacity .2s,translate .2s cubic-bezier(.23,1,.32,1);@starting-style{opacity:0;translate:-50% -8px}}.offl[hidden]{display:none}.offl .i{flex:none;width:17px;height:17px;color:var(--warn)}
+
+.rev-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}.rev-top p{margin:4px 0 0;color:var(--dim)}.rev .knocked{animation:knock .7s cubic-bezier(.23,1,.32,1);border-color:var(--act)}@keyframes knock{from{opacity:0;transform:translateY(-22px)}}@media(prefers-reduced-motion:reduce){.rev .knocked{animation:none}}
+.doorqr{display:block;width:210px;height:210px;margin:14px auto 10px;border-radius:8px}.doorlink{margin:0 0 14px;color:var(--dim);font-size:14px;text-align:center;overflow-wrap:anywhere}
+.rev .ap-card header+footer{margin-top:16px}

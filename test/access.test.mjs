@@ -64,6 +64,19 @@ test("an invitation goes straight in, however it is typed", async () => {
   for (const c of [CODE, CODE.toLowerCase(), CODE.replaceAll("-", " ")]) assert.equal((await open(c)).status, 200, c);
   assert.equal((await open(CODE.slice(0, -1) + "Z")).status, 403);
 });
+test("on a live demo a guest knocks with a name, and still waits for a person to say yes", async () => {
+  const door = (body = {}, h = boss) => post("/api/access/door", body, h), knock = (door, extra = {}) => post("/api/access/knock", { door, name: "Rohan Mehta", college: "TAWG Creatology", ...extra });
+  assert.equal((await door({}, {})).status, 403, "only the reviewer opens the door");
+  assert.equal((await knock("0".repeat(16))).status, 403, "no door is open yet");
+  const { code, until } = (await door()).json; assert.match(code, /^[\w-]{16,}$/); assert.ok(until > Date.now() && until < Date.now() + 3 * 36e5);
+  assert.equal((await door()).json.code, code, "asking again shows the same link");
+  assert.equal((await knock(code, { name: "" })).status, 400);
+  const g = (await knock(code)).json; assert.match(g.ref, /^EDU-/);
+  assert.equal((await open(g.token)).status, 403, "a knock alone opens nothing");
+  const row = (await list()).find((x) => x.ref === g.ref); assert.equal(row.name, "Rohan Mehta"); assert.equal(row.guest, true);
+  await decide(g.ref, true); assert.equal((await open(g.token)).status, 200); assert.equal((await open(g.token)).status, 403, "one yes, one office");
+  assert.equal((await door({ shut: true })).status, 200); assert.equal((await knock(code)).status, 403, "a shut door stays shut");
+});
 test("guessing invitations and review keys is stopped", async () => {
   let last; for (let i = 0; i < 40; i++) last = await post("/api/access/check", { pass: "TAWG-AAAA-AAAA-AAAA-" + i });
   assert.equal(last.status, 429);

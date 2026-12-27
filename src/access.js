@@ -36,7 +36,29 @@ export function desk(o, env, Refuse, net) {
   const wrong = (kind, message) => { o.limit(kind + net, 30, HOUR / 6); throw new Refuse(403, message); };
   const boss = (key) => { if (o.recent("key" + net, HOUR / 6).length >= 30) throw new Refuse(429, "Too many wrong keys. Wait ten minutes."); if (!key || !same(env.REVIEW_HASH, key)) wrong("key", "This page is only for the person who reviews applications."); };
 
+  const file = (f, mail, checks) => {
+    const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", ref = "EDU-" + [...nodeCrypto.randomBytes(6)].map((x) => abc[x % 32]).join(""), token = nodeCrypto.randomBytes(24).toString("base64url");
+    o.insert("asks", { ref, hash: sha(token), mail, body: o.seal(JSON.stringify(f)), net: o.index(net), ts: Date.now(), status: "waiting", checks: JSON.stringify(checks) });
+    return { ref, token };
+  };
+  const doorway = () => { try { const d = JSON.parse(o.open(o.meta("door"))); return d.until > Date.now() ? d : null; } catch { return null; } };
+
   return {
+    // A door for a live demo. The reviewer opens it for two hours and shows its link on the call. A guest gives a name and a college
+    // and knocks; the reviewer still says yes to each one. Without that yes a knock opens nothing.
+    door({ shut }, key) {
+      boss(key); if (shut === true) { o.meta("door", ""); note("Shut the live demo door", ""); return {}; }
+      const d = doorway() || { code: nodeCrypto.randomBytes(12).toString("base64url"), until: Date.now() + 2 * HOUR };
+      if (!doorway()) { o.meta("door", o.seal(JSON.stringify(d))); note("Opened a live demo door", ""); } return d;
+    },
+    knock({ door, name, college }) {
+      const d = doorway(); if (!d || typeof door !== "string" || !same(sha(d.code), door)) wrong("door", "This demo link is not open. Ask the person showing you EduCRM for a new one.");
+      const f = { name: text(name, 60), college: text(college, 100), guest: true };
+      if (f.name.length < 2) throw new Refuse(400, "Write your name.", { field: "name" });
+      if (f.college.length < 2) throw new Refuse(400, "Write where you are from.", { field: "college" });
+      o.limit("knock" + net, 20, HOUR); tidy();
+      const r = file(f, "", [["Came through your live demo link", true]]); note("Knocked", r.ref); return r;
+    },
     async apply(b) {
       const f = { name: text(b.name, 60), email: text(b.email, 120).toLowerCase(), college: text(b.college, 100), site: text(b.site, 200).toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#:]/)[0], role: text(b.role, 40), team: text(b.team, 20), why: text(b.why, 600), ...(Number.isInteger(b.need) && b.need > 0 && b.need <= 5000 && { need: b.need }) };
       const domain = f.email.split("@")[1] || "", no = (field, m) => { throw new Refuse(400, m, { field }); };
@@ -55,9 +77,7 @@ export function desk(o, env, Refuse, net) {
       const takes = await takesMail(env, domain); if (takes === false) no("email", "This address cannot receive mail. Check the part after the @.");
       const part = (a, z) => a === z || a.endsWith("." + z), netId = o.index(net);
       const checks = [["Work email, not a free one", true], ["The email belongs to the college's website", part(domain, f.site) || part(f.site, domain)], ["The address can receive mail", takes], ["A school or college domain", /(^|\.)(ac|edu|sch)\.[a-z]{2}$|\.edu$/.test(domain)], ["First application from this network", !o.one("SELECT 1 FROM asks WHERE net=?", netId)]];
-      const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", ref = "EDU-" + [...nodeCrypto.randomBytes(6)].map((x) => abc[x % 32]).join(""), token = nodeCrypto.randomBytes(24).toString("base64url");
-      o.insert("asks", { ref, hash: sha(token), mail, body: o.seal(JSON.stringify(f)), net: netId, ts: Date.now(), status: "waiting", checks: JSON.stringify(checks) }); note("Applied", ref);
-      return { ref, token };
+      const r = file(f, mail, checks); note("Applied", r.ref); return r;
     },
     status({ token }) {
       const a = by(token); if (!a) { o.limit("look" + net, 60, HOUR / 6); throw new Refuse(404, "We could not find this application."); }
