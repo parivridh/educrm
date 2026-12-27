@@ -56,7 +56,7 @@ export function drawInbox(host, isFirst) {
 }
 const row = (l) => {
   const said = l.wait ? l.ask || (l.wch === "walkin" ? "Came to the office" : l.wch === "call" || l.wch === "video" ? "Tried to call" : "Waiting for an answer") : l.stop ? "Asked for no contact" : l.due && !over(l) ? `Follow-up ${until(l.due).replace(" late", " overdue")}` : l.lost || (l.stage === "Enrolled" ? "Enrolled" : "Nothing planned");
-  return `<button title="${esc(l.name)}" class="ib-row ${l.id === open ? "on" : ""} ${l.wait ? "wait" : ""}" data-id="${l.id}">${avatar(l.name)}<b>${esc(l.name)}<i class="rn">${esc(l.roll)}</i></b><time class="${l.wait ? waitLevel(l.wait) : ""}">${here(l) ? "Online" : l.wait ? waited(l.wait) : l.touched ? ago(l.touched).replace(" ago", "") : ""}</time><span class="${!l.wait && isLate(l) && !over(l) ? "bad" : ""}">${esc(said)}</span><small><i class="sd s${app.S.stages.indexOf(l.stage)}"></i>${esc(l.stage)}, ${esc(l.course)}${!over(l) && !l.stop && score(l, app.S.stages).label === "Hot" ? `<i class="hotmark">Hot</i>` : ""}</small></button>`;
+  return `<button title="${esc(l.name)}" class="ib-row ${l.id === open ? "on" : ""} ${l.wait ? "wait" : ""}" data-id="${l.id}">${avatar(l.name)}<b>${esc(l.name)}</b><time class="${l.wait ? waitLevel(l.wait) : ""}">${here(l) ? "Online" : l.wait ? waited(l.wait) : l.touched ? ago(l.touched).replace(" ago", "") : ""}</time><span class="${!l.wait && isLate(l) && !over(l) ? "bad" : ""}">${esc(said)}</span><small>${esc(l.roll)}<i class="st1">${esc(l.stage)}</i></small></button>`;
 };
 function paint(isFirst) {
   const rows = queue(), mine = app.S.leads.filter((l) => l.stage !== app.S.lost); if (!$("#rows")) return;
@@ -92,17 +92,19 @@ function drawThread() {
   const el = $("#thread"), l = open && lead(); if (!el) return;
   el.parentElement.classList.toggle("reading", !!l);
   if (!l) { el.innerHTML = `<div class="ib-empty">${icon("inbox")}<b>Pick a student on the left</b><p>You will see every call, message and visit here.</p></div>`; return; }
-  el.innerHTML = `<header class="ib-head"><button class="ib-back" id="back" aria-label="Back to the list">${icon("back")}</button>${avatar(l.name)}<div><h2 id="nm">${esc(l.name)}</h2><p class="ib-facts"><span>${esc(l.roll)}</span><span class="num">${icon("lock")}<span>${hidden(l)}</span></span><span>${esc(l.course)}</span>${l.city ? `<span>${esc(l.city)}</span>` : ""}${l.lang === "English" ? "" : `<span title="Prefers ${esc(l.lang)}">${esc(l.lang)}</span>`}</p></div>
-      <div class="ib-acts"><button class="btn line" id="call">${icon("call")}<span>Call</span></button><button class="btn line icon1" id="video" title="Video call" aria-label="Video call">${icon("video")}</button><button class="btn line" id="later">${icon("clock")}<span>Follow up</span></button><button type="button" class="btn line icon1" id="untall" title="Show the top again (Esc)" aria-label="Show the top again">${icon("down1")}</button></div></header>
-    <nav class="ib-path" id="path" aria-label="Stage"></nav>
-    <div class="ib-tabs"><div class="lt">${[["chat", "Conversation"], ["details", "Details"]].map(([k, n]) => `<button type="button" data-pane="${k}">${n}</button>`).join("")}</div><select id="only" aria-label="What to show">${[["all", "Show everything"], ["msg", "Messages only"], ["calls", "Calls and visits"], ["notes", "Notes only"]].map(([k, n]) => `<option value="${k}" ${k === only ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+  // The conversation in the middle, the person on the right, the way every shared inbox lays it out.
+  el.innerHTML = `<div class="ib-talk"><header class="ib-head"><button class="ib-back" id="back" aria-label="Back to the list">${icon("back")}</button>${avatar(l.name)}<div><h2 id="nm">${esc(l.name)}</h2><p class="ib-facts"><span>${esc(l.roll)}</span><span class="num">${icon("lock")}<span>${hidden(l)}</span></span></p></div>
+      <div class="ib-acts"><button class="btn line" id="call">${icon("call")}<span>Call</span></button><button class="btn line icon1" id="video" title="Video call" aria-label="Video call">${icon("video")}</button><button class="btn line icon1" id="later" title="Follow up later" aria-label="Follow up later">${icon("clock")}</button><button type="button" class="btn line icon1" id="info" title="Student details" aria-label="Student details">${icon("people")}</button><button type="button" class="btn line icon1" id="untall" title="Show the top again (Esc)" aria-label="Show the top again">${icon("down1")}</button></div></header>
     <div id="notices"></div>
-    <div class="ib-chat"><div id="brief"></div><div class="ib-log"><div class="events" id="events" role="region" aria-label="Conversation" tabindex="0"></div><button type="button" id="latest" class="btn line" hidden>Jump to newest</button><p id="typing" aria-live="polite"></p></div>
-      <form class="ib-send" id="composer"><div id="suggest"></div><div class="byline" id="byline" aria-live="polite"></div><div class="ib-box"><button type="button" class="aiw" id="aiw"></button><textarea id="text" rows="1" maxlength="1000" aria-label="Message"></textarea><button class="btn main send" aria-label="Send">${icon("send")}<span>Send</span></button></div>
-        <div class="ib-by"><div role="radiogroup" aria-label="Send by">${["whatsapp", "sms", "email", "chat", "note"].map((c) => `<label title="${CH[c]}"><input type="radio" name="ch" value="${c}" ${c === channel ? "checked" : ""}><span data-ch="${c}">${icon(c)}<em>${CH[c]}</em></span></label>`).join("")}</div><p id="hint"></p><span id="count"></span></div><p class="err" id="cerr" role="alert"></p><div id="after"></div></form></div>
-    <div class="ib-details" id="side"></div>`;
-  const show = (k) => { pane = k; el.dataset.pane = k; $$("[data-pane]", el).forEach((b) => b.setAttribute("aria-pressed", b.dataset.pane === k)); };
-  show(pane); $$(".ib-tabs [data-pane]", el).forEach((b) => (b.onclick = () => show(b.dataset.pane)));
+    <div class="ib-chat"><div class="ib-log"><div class="events" id="events" role="region" aria-label="Conversation" tabindex="0"></div><button type="button" id="latest" class="btn line" hidden>Jump to newest</button><p id="typing" aria-live="polite"></p></div>
+      <form class="ib-send" id="composer"><div id="suggest"></div>
+        <div class="ib-by" role="radiogroup" aria-label="Send by">${["whatsapp", "sms", "email", "chat", "note"].map((c) => `<label title="${CH[c]}"><input type="radio" name="ch" value="${c}" ${c === channel ? "checked" : ""}><span>${CH[c]}</span></label>`).join("")}</div>
+        <div class="byline" id="byline" aria-live="polite"></div>
+        <div class="ib-box"><textarea id="text" rows="1" maxlength="1000" aria-label="Message"></textarea><div class="ib-bar"><button type="button" class="aiw" id="aiw"></button><p id="hint"></p><span id="count"></span><button class="btn main send" aria-label="Send">${icon("send")}<span>Send</span></button></div></div>
+        <p class="err" id="cerr" role="alert"></p><div id="after"></div></form></div></div>
+    <aside class="ib-info" aria-label="Student details"><button type="button" class="btn line" id="chatback">${icon("back")}Back to the chat</button><nav id="path" aria-label="Stage"></nav><div id="brief"></div><div class="ib-details" id="side"></div><label class="ib-only">Show in the chat<select id="only">${[["all", "Everything"], ["msg", "Messages only"], ["calls", "Calls and visits"], ["notes", "Notes only"]].map(([k, n]) => `<option value="${k}" ${k === only ? "selected" : ""}>${n}</option>`).join("")}</select></label></aside>`;
+  const show = (k) => { pane = k; el.dataset.pane = k; };
+  show(pane); $("#info").onclick = () => show("details"); $("#chatback").onclick = () => show("chat");
   $("#back").onclick = () => { open = null; drawThread(); paint(); };
   $("#call").onclick = () => ring("call"); $("#video").onclick = () => ring("video"); $("#later").onclick = () => later(lead());
   $("#only").onchange = (e) => { only = e.target.value; show("chat"); drawEvents(); };
@@ -125,7 +127,7 @@ function drawThread() {
 export function tall(yes) {
   const a = $(".app"), top = $(".top"); if (!a || a.classList.contains("inchat") === yes) return;
   if (yes) a.style.setProperty("--top", top.offsetHeight + "px");
-  a.classList.toggle("inchat", yes); top.inert = yes; for (const x of $$("#path,.ib-tabs")) x.inert = yes;
+  a.classList.toggle("inchat", yes); top.inert = yes;
 }
 
 // ---------- writing ----------
@@ -194,7 +196,7 @@ function drawSuggest() {
   const draft = !lead()?.stop && drafted().reply, list = [...(draft ? [draft] : []), ...suggestions()].slice(0, 2);
   if (el.dataset.k === list.join()) return;
   el.dataset.k = list.join();
-  el.innerHTML = list.map((t) => `<button type="button" title="${t === draft ? "Written by AI. Check it before you send." : "Press to use this reply. You can change it before you send."}">${t === draft ? "<b>AI</b> " : ""}<span>${esc(t)}</span></button>`).join("");
+  el.innerHTML = list.map((t) => `<button type="button" title="${t === draft ? "Written by AI. Check it before you send." : "Press to use this reply. You can change it before you send."}">${t === draft ? "<b>AI reply</b>" : "<b>Suggested</b>"}<span>${esc(t)}</span></button>`).join("");
   $$("button", el).forEach((b, i) => (b.onclick = () => put(list[i])));
   enter($$("button", el), { y: 6 });
 }
@@ -235,12 +237,14 @@ function drawEvents() {
   const el = $("#events"), l = lead(); if (!el || !l) return;
   const fits = (e) => only === "all" || (only === "msg" ? ![...CALLS, "system", "note"].includes(e.ch) : only === "calls" ? CALLS.includes(e.ch) : e.ch === "note"), asks = l.wait && [...thread].reverse().find((e) => e.dir === "in");
   let d = "", html = "";
-  for (const e of thread.filter(fits)) {
+  const list = thread.filter(fits), said = (e) => e && e.ch !== "system" && !CALLS.includes(e.ch);
+  for (const [i, e] of list.entries()) {
+    const next = list[i + 1], last = !said(next) || next.who !== e.who || next.dir !== e.dir || (next.ch === "note") !== (e.ch === "note") || day(next.ts) !== day(e.ts); // the face is shown once, beside the last of a run
     if (day(e.ts) !== d) html += `<h3>${(d = day(e.ts))}</h3>`;
     const by = esc(e.dir === "in" ? e.who.split(" ")[0] : e.who), foot = `${CH[e.ch]} · ${by} · ${clock(e.ts)}${e.sim ? " · simulated" : ""}`, pin = e.ch === "note" ? `<button type="button" data-pin="${l.pin === e.id ? 0 : e.id}">${l.pin === e.id ? "Unpin" : "Pin to top"}</button>` : "";
     html += e.dir === "sys" && e.ch === "system" ? `<p class="ib-sys">${esc(e.text)} · ${by} · ${clock(e.ts)}</p>`
-      : CALLS.includes(e.ch) ? `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-fact">${icon(e.ch)}<p>${esc(e.text)}</p><footer>${foot}</footer></article>`
-      : `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-ev ${e.ch === "note" ? "note" : e.dir} ${e === asks ? "asks" : ""}"><p>${esc(e.text)}</p><footer>${icon(e.ch)}${foot}${e === asks ? `<b>Waiting ${waited(l.wait).toLowerCase()} for an answer</b>` : ""}${pin}</footer></article>`;
+      : CALLS.includes(e.ch) ? `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-fact" title="${foot}">${icon(e.ch)}<p>${esc(e.text)}</p><footer>${by}, ${clock(e.ts)}</footer></article>`
+      : `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-ev ${e.ch === "note" ? "note" : e.dir} ${last ? "last" : ""}">${last ? avatar(e.dir === "in" ? l.name : e.who) : ""}<div class="bub"><p>${esc(e.text)}</p><footer title="${foot}">${e.ch === "note" ? `Note by ${by}` : CH[e.ch]}, ${clock(e.ts)}${pin}</footer></div>${e === asks ? `<b class="late1">No reply for ${waited(l.wait).toLowerCase()}</b>` : ""}</article>`;
   }
   el.innerHTML = html || `<p class="none">Nothing of this kind yet.</p>`;
   drawBrief(); drawSuggest(); drawNotices(); hint(); el.scrollTop = el.scrollHeight;
@@ -276,11 +280,11 @@ function drawBrief() {
 }
 
 // ---------- stage, follow-up and details ----------
-// Where the student has got to, as a row of arrows. Pressing one moves them there.
+// Where the student has got to, as a short bar. Pressing a part of it moves them there.
 function drawPath() {
   const el = $("#path"), l = open && lead(); if (!el || !l) return;
   const { stages, lost } = app.S, at = stages.indexOf(l.stage), next = stages[at + 1];
-  el.innerHTML = l.stage === lost ? `<p class="bad">Not joining. ${esc(l.lost)}</p>` : `<ol>${stages.map((x, i) => `<li class="s${i} ${i < at ? "past" : i === at ? "now" : ""}"><button type="button" data-to="${esc(x)}"${i === at ? ' aria-current="step"' : ""}>${i < at ? icon("check") : ""}<span>${esc(x)}</span></button></li>`).join("")}</ol>${next ? `<button type="button" class="btn line" data-to="${esc(next)}">Move to ${esc(next)}</button>` : ""}`;
+  el.innerHTML = l.stage === lost ? `<h3>Stage</h3><p class="bad">Not joining. ${esc(l.lost)}</p>` : `<h3>Stage<b>${esc(l.stage)}</b></h3><ol>${stages.map((x, i) => `<li class="${i <= at ? "past" : ""}"><button type="button" data-to="${esc(x)}" title="Move to ${esc(x)}" aria-label="${esc(x)}"${i === at ? ' aria-current="step"' : ""}></button></li>`).join("")}</ol>${next ? `<button type="button" class="btn line" data-to="${esc(next)}">Move to ${esc(next)}</button>` : ""}`;
   $$("[data-to]", el).forEach((b) => (b.onclick = () => app.moveTo(l.id, b.dataset.to)));
 }
 const setDue = (l, t, ok = "Follow-up set") => app.act(() => A.api("POST", `/lead/${l.id}/due`, { due: t }), ok);

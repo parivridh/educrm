@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { raw, post, device, login, signed, BASE } from "./client.mjs";
 const { MOCK } = process.env, hmac = (k, t) => createHmac("sha256", k).update(t).digest("hex");
-const sent = async () => (await fetch(MOCK + "/sent")).json();
+// Other test files use the same stand-in at the same time, so only what this office sent is counted.
+const sent = async () => (await (await fetch(MOCK + "/sent")).json()).filter((x) => x.url === "/gmail" && x.body.includes(o.id));
 const o = (await post("/api/office", {})).json, dev = await device(o.id, o.boot, true);
 const boss = await person("vikram"), ananya = await person("ananya");
 async function person(user) { const { token } = (await login(o.id, dev, user)).json; return (m, p, d) => signed(o.id, dev, token, m, p, d); }

@@ -2,7 +2,7 @@
 // A page writes sash("ib") inside a panel. The listeners sit on the document, so a page can redraw in the middle of a drag.
 export const PANELS = {
   nav: { el: ".nav", name: "menu", usual: 216, min: 176, max: 340, thin: 68, side: 1 },
-  ib: { el: ".ib-list", name: "student list", usual: 320, min: 248, max: 560, thin: 68, side: 1 },
+  ib: { el: ".ib-list", name: "student list", usual: 284, min: 240, max: 560, thin: 68, side: 1 },
   cd: { el: ".cd>aside", name: "day panel", usual: 352, min: 280, max: 560, side: -1 },
   hm: { el: ".hm-side", name: "side panel", usual: 312, min: 270, max: 520, side: -1 },
 };
