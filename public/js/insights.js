@@ -94,6 +94,12 @@ export const flow = (leads, stages) => stages.map((stage, i) => {
   const here = leads.filter((l) => l.stage === stage).length, past = leads.filter((l) => stages.indexOf(l.stage) > i).length, reached = here + past;
   return { stage, here, reached, on: i < stages.length - 1 && reached ? Math.round((past / reached) * 100) : null };
 });
+// How many days a stage should take at most. After that the student is stuck and their card says so.
+export const LIMITS = [1, 3, 7, 7];
+export function stay(l, stages, now = Date.now()) {
+  const limit = LIMITS[stages.indexOf(l.stage)], time = Math.max(0, now - (l.since || l.touched || now));
+  return { limit, days: Math.floor(time / DAY), text: time < 36e5 ? `${Math.max(1, Math.round(time / 6e4))} min` : time < DAY ? `${Math.floor(time / 36e5)} h` : `${Math.floor(time / DAY)} d`, stuck: !!limit && time > limit * DAY };
+}
 // Everyone's chance of joining, added up. A student who has enrolled counts as one.
 export const likely = (leads, stages, lost, now = Date.now()) => Math.round(leads.reduce((sum, l) => sum + (l.stage === lost ? 0 : l.stage === stages.at(-1) ? 1 : score(l, stages, now).points / 100), 0) * 10) / 10;
 // The one most useful thing to do for each student, the most urgent first. It only suggests. A person presses the button.

@@ -1,7 +1,7 @@
 // The rules behind the score, the badges and the small counters.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { score, waitLevel, isCold, noNext, topics, initials, smsParts, whatsappWindow, lateHour, followUps, fill } from "../public/js/insights.js";
+import { score, waitLevel, isCold, noNext, topics, initials, smsParts, whatsappWindow, lateHour, followUps, fill, stay } from "../public/js/insights.js";
 const STAGES = ["New", "Contacted", "Counselling", "Applied", "Enrolled"], now = Date.now(), HOUR = 36e5;
 const lead = (x) => ({ name: "Aarav Das", course: "BCA", stage: "New", touched: now, n: {}, ...x });
 
@@ -108,4 +108,11 @@ test("the pipeline knows how many move on, who is likely to join, and the best n
   ], ST, LOST, now);
   assert.deepEqual(list.map((m) => [m.id, m.kind]), [["rang", "call"], ["asked", "reply"], ["late", "due"], ["met", "stage"], ["spoke", "stage"], ["quiet", "chase"]]);
   assert.deepEqual(list.filter((m) => m.kind === "stage").map((m) => [m.to, m.why]), [["Counselling", "They visited the office"], ["Contacted", "You have already spoken"]]);
+});
+test("a student is stuck once they pass the time a stage should take, and never after they enrol", () => {
+  const at = (stage, d) => stay(lead({ stage, since: now - d * 24 * HOUR }), STAGES, now);
+  assert.deepEqual([at("New", 0.5).stuck, at("New", 2).stuck], [false, true]);
+  assert.deepEqual([at("Counselling", 6).stuck, at("Counselling", 8).stuck], [false, true]);
+  assert.equal(at("Contacted", 5).days, 5); assert.equal(at("Contacted", 5).limit, 3);
+  assert.equal(at("Enrolled", 90).stuck, false); assert.equal(at("Not joining", 90).stuck, false);
 });

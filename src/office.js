@@ -72,6 +72,8 @@ export class Office extends DurableObject {
     this.use = JSON.parse(this.meta("use") || "null");
     // Offices opened before roll numbers get the column once.
     if (this.m.size && !this.m.has("roll")) { try { this.sql.exec("ALTER TABLE leads ADD COLUMN roll TEXT"); } catch { /* already there */ } this.meta("roll", 0); }
+    // The same for the time a student entered their stage.
+    if (this.m.size && !this.m.has("since")) { try { this.sql.exec("ALTER TABLE leads ADD COLUMN since INT"); } catch { /* already there */ } this.meta("since", 1); }
     if (this.m.size) this.sql.exec(`${HISTORY};${DESK}`);
   }
 
@@ -86,7 +88,7 @@ export class Office extends DurableObject {
       CREATE TABLE tickets(hash TEXT PRIMARY KEY, session TEXT, exp INT) WITHOUT ROWID;
       CREATE TABLE leads(id TEXT PRIMARY KEY, name TEXT, phone_enc TEXT, phone_ix TEXT, phone_mask TEXT, email_enc TEXT, email_ix TEXT, email_mask TEXT,
         course TEXT, lang TEXT, city TEXT, source TEXT, stage TEXT, owner TEXT, why TEXT, consent TEXT, pid TEXT, due INT, created INT, touched INT,
-        unread INT, erased INT, wait INT, wch TEXT, ask TEXT, n TEXT, wa INT, em INT, lost TEXT, stop INT, guest INT, roll TEXT) WITHOUT ROWID;
+        unread INT, erased INT, wait INT, wch TEXT, ask TEXT, n TEXT, wa INT, em INT, lost TEXT, stop INT, guest INT, roll TEXT, since INT) WITHOUT ROWID;
       CREATE INDEX lp ON leads(phone_ix); CREATE INDEX le ON leads(email_ix); CREATE INDEX lo ON leads(owner);
       CREATE TABLE events(lead TEXT, ts INT, id INT, ch TEXT, dir TEXT, who TEXT, text TEXT, sim INT, pid TEXT, PRIMARY KEY(lead, ts, id)) WITHOUT ROWID;
       CREATE TABLE portals(hash TEXT PRIMARY KEY, lead TEXT, name TEXT, course TEXT, first INT, gave TEXT, stop INT, created INT) WITHOUT ROWID;
@@ -323,7 +325,7 @@ export class Office extends DurableObject {
       const l = this.newLead({ ...s, consent: { when: s.created, how: "Sample record" } }, s.created), last = s.events.at(-1);
       for (const e of s.events) this.event(l, e.ch, e.dir, e.dir === "out" ? this.user(l.owner).name : l.name, e.text, { sim: !["form", "walkin"].includes(e.ch), ts: e.ts });
       const waiting = last.dir === "in" && s.stage !== "Enrolled";
-      this.change(l, { stage: s.stage, due: s.due, touched: last.ts, unread: waiting ? 1 : 0, wait: waiting ? last.ts : null, wch: waiting ? last.ch : null, ask: waiting ? this.veil(last.text) : null, ...(s.lost && s.stage !== "Enrolled" && { stage: LOST, lost: s.lost, due: null, unread: 0, wait: null, ask: null }) });
+      this.change(l, { stage: s.stage, since: s.stage === "New" ? s.created : s.events[Math.ceil(s.events.length / 2)]?.ts || last.ts, due: s.due, touched: last.ts, unread: waiting ? 1 : 0, wait: waiting ? last.ts : null, wch: waiting ? last.ch : null, ask: waiting ? this.veil(last.text) : null, ...(s.lost && s.stage !== "Enrolled" && { stage: LOST, lost: s.lost, due: null, unread: 0, wait: null, ask: null }) });
     }
     this.news = [];
   }
@@ -354,7 +356,7 @@ export class Office extends DurableObject {
   }
   change(l, set) {
     const before = this.carrier(l);
-    set = { ...set, n: l.n };
+    set = { ...(set.stage && set.stage !== l.stage && { since: Date.now() }), ...set, n: l.n };
     this.run(`UPDATE leads SET ${Object.keys(set).map((k) => k + "=?")} WHERE id=?`, ...Object.values(set), l.id);
     Object.assign(l, set);
     this.carry(before, this.carrier(l));
@@ -389,7 +391,7 @@ export class Office extends DurableObject {
     return this.insert("leads", {
       id: uid(), name: redact(l.name), phone_enc: this.seal(phone), phone_ix: this.index(phone), phone_mask: maskPhone(phone), email_enc: this.seal(email), email_ix: this.index(email), email_mask: maskEmail(email), stop: null, guest: null,
       course: l.course || "Not decided", lang: l.lang || "English", city: l.city || "", source: l.source, stage: "New", owner: a.owner, why: a.why, consent: JSON.stringify(l.consent || {}),
-      roll: this.rollNumber(ts), pid: null, due: l.due ?? ts + 15 * MIN, created: ts, touched: ts, unread: 0, erased: 0, wait: null, wch: null, ask: null, n: "{}", wa: null, em: null, lost: null,
+      roll: this.rollNumber(ts), pid: null, due: l.due ?? ts + 15 * MIN, created: ts, touched: ts, since: ts, unread: 0, erased: 0, wait: null, wch: null, ask: null, n: "{}", wa: null, em: null, lost: null,
     });
   }
   findLead({ phone, email }) {
@@ -600,7 +602,7 @@ export class Office extends DurableObject {
   // roll number: not one digit of the number or one letter of the email is sent, only whether there is one.
   // The student's last message is shown in the list only to their own counsellor.
   safe(l, own) {
-    return { id: l.id, name: l.name, roll: l.roll || l.id.slice(0, 6).toUpperCase(), phone: l.phone_mask ? "Hidden" : "", email: l.email_mask ? "Hidden" : "", course: l.course, lang: l.lang, city: l.city, source: l.source, stage: l.stage, lost: l.lost, pin: Number(this.meta("pin:" + l.id)) || 0, owner: l.owner, why: l.why, due: l.due, created: l.created, touched: l.touched, unread: l.unread, wait: l.wait, wch: l.wch, ask: own ? this.words(l.ask) : "", n: JSON.parse(l.n), chat: !!l.pid, guest: !!l.guest, stop: l.stop, consent: JSON.parse(l.consent), online: this.studentOnline(l.id, l.pid) };
+    return { id: l.id, name: l.name, roll: l.roll || l.id.slice(0, 6).toUpperCase(), phone: l.phone_mask ? "Hidden" : "", email: l.email_mask ? "Hidden" : "", course: l.course, lang: l.lang, city: l.city, source: l.source, stage: l.stage, lost: l.lost, pin: Number(this.meta("pin:" + l.id)) || 0, owner: l.owner, why: l.why, due: l.due, created: l.created, touched: l.touched, since: l.since || l.touched, unread: l.unread, wait: l.wait, wch: l.wch, ask: own ? this.words(l.ask) : "", n: JSON.parse(l.n), chat: !!l.pid, guest: !!l.guest, stop: l.stop, consent: JSON.parse(l.consent), online: this.studentOnline(l.id, l.pid) };
   }
   studentOnline(id, pid) { return this.ctx.getWebSockets("s:" + id).some((w) => w !== this.closing && w.deserializeAttachment()?.pid === pid); }
 

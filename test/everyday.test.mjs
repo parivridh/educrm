@@ -97,3 +97,10 @@ test("the counts for a lead say what students still wait to hear about, without 
   assert.deepEqual((await of(l.id)).open, ["Fees"]); const all = await v("GET", "/stats"); assert.ok(!/zebra|Leela|15555/.test(all.text));
   assert.equal((await (await o.who("ananya"))("GET", "/stats")).status, 403);
 });
+test("the time in a stage starts again when a student moves, and not when they are only written to", async () => {
+  const o = await setup(), a = await o.who("ananya"), find = async (id) => (await a("GET", "/state")).json.leads.find((x) => x.id === id);
+  const l = (await a("GET", "/state")).json.leads.find((x) => x.stage === "Contacted"); assert.ok(l.since > 0 && l.since <= Date.now());
+  await a("POST", `/lead/${l.id}/send`, { channel: "note", text: "Asked about the hostel" }); assert.equal((await find(l.id)).since, l.since);
+  const before = Date.now(); assert.equal((await a("POST", `/lead/${l.id}/stage`, { stage: "Counselling" })).status, 200);
+  assert.ok((await find(l.id)).since >= before - 1000);
+});
