@@ -244,7 +244,7 @@ function drawEvents() {
     const by = esc(e.dir === "in" ? e.who.split(" ")[0] : e.who), sim = e.sim ? ", simulated" : "", foot = `${CH[e.ch]} · ${by} · ${clock(e.ts)}${e.sim ? " · simulated" : ""}`, pin = e.ch === "note" ? `<button type="button" data-pin="${l.pin === e.id ? 0 : e.id}">${l.pin === e.id ? "Unpin" : "Pin to top"}</button>` : "";
     html += e.dir === "sys" && e.ch === "system" ? `<p class="ib-sys">${esc(e.text)} · ${by} · ${clock(e.ts)}</p>`
       : CALLS.includes(e.ch) ? `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-fact" title="${foot}">${icon(e.ch)}<p>${esc(e.text)}</p><footer>${by}, ${clock(e.ts)}${sim}</footer></article>`
-      : `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-ev ${e.ch === "note" ? "note" : e.dir} ${last ? "last" : ""}">${last ? avatar(e.dir === "in" ? l.name : e.who) : ""}<div class="bub"><p>${esc(e.text)}</p><footer title="${foot}">${e.ch === "note" ? `Note by ${by}` : CH[e.ch]}, ${clock(e.ts)}${sim}${pin}</footer></div>${e === asks ? `<b class="late1">No reply for ${waited(l.wait).toLowerCase()}</b>` : ""}</article>`;
+      : `<article data-ev="${e.id}" data-ch="${e.ch}" class="ib-ev ${e.ch === "note" ? "note" : e.dir} ${last ? "last" : ""}">${last ? avatar(e.dir === "in" ? l.name : e.who) : ""}<div class="bub"><p>${esc(e.text)}</p><footer title="${foot}">${e.ch === "note" ? `Note by ${by}` : CH[e.ch]}, ${clock(e.ts)}${sim}${pin}</footer></div>${e === asks ? `<b class="late1">${/now/i.test(waited(l.wait)) ? "Waiting for a reply" : `No reply for ${waited(l.wait).toLowerCase()}`}</b>` : ""}</article>`;
   }
   el.innerHTML = html || `<p class="none">Nothing of this kind yet.</p>`;
   drawBrief(); drawSuggest(); drawNotices(); hint(); el.scrollTop = el.scrollHeight;
