@@ -1,7 +1,7 @@
 // The rules behind the score, the badges and the small counters.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { answers, score, waitLevel, isCold, noNext, topics, initials, smsParts, whatsappWindow, lateHour, followUps, fill, stay, perThousand, halfHours, nextDay, dueToday, nextUp, reach, came, twinOf } from "../public/js/insights.js";
+import { answers, score, waitLevel, isCold, noNext, topics, initials, smsParts, whatsappWindow, lateHour, followUps, fill, stay, perThousand, halfHours, nextDay, dueToday, nextUp, reach, came, twinOf, narrow, week, pivot } from "../public/js/insights.js";
 import { suited } from "../public/js/templates.js";
 const STAGES = ["New", "Contacted", "Counselling", "Applied", "Enrolled"], now = Date.now(), HOUR = 36e5;
 const lead = (x) => ({ name: "Aarav Das", course: "BCA", stage: "New", touched: now, n: {}, ...x });
@@ -168,4 +168,21 @@ test("a question about seats is answered with the real number, and never with a 
   assert.match(answers(q, l, { BBA: 7 })[0], /^There are 7 seats left in BBA\./); assert.match(answers(q, l, { BBA: 1 })[0], /^There is 1 seat left in BBA\./); assert.match(answers(q, l, { BBA: 0 })[0], /BBA is full/);
   for (const none of [{}, undefined, { MBA: 4 }]) assert.match(answers(q, l, none)[0], /^I will check how many seats are left in BBA/);
   assert.match(answers(q, { ...l, course: "Not decided" }, { BBA: 7 })[0], /which course/i);
+});
+test("reports can be narrowed by day, course, counsellor, stage and where a student came from", () => {
+  const day = (n) => new Date(2026, 11, n, 15).getTime(), list = [lead({ course: "BBA", owner: "a", source: "whatsapp", created: day(10) }), lead({ course: "BBA", owner: "b", stage: "Enrolled", source: "form", created: day(12) }), lead({ course: "BCA", owner: "a", source: "form", created: day(14) })];
+  assert.equal(narrow(list, {}).length, 3); assert.equal(narrow(list, { course: "BBA" }).length, 2); assert.equal(narrow(list, { owner: "a", source: "form" }).length, 1);
+  assert.equal(narrow(list, { from: "2026-12-12" }).length, 2, "the first day counts"); assert.equal(narrow(list, { from: "2026-12-12", to: "2026-12-12" }).length, 1, "so does the last"); assert.equal(narrow(list, { stage: "Enrolled" }).length, 1);
+});
+test("this week is set against the week before", () => {
+  const at = (d) => lead({ created: now - d * 24 * HOUR }), r = week([at(1), at(2), at(6), at(8), at(9), at(20)], now);
+  assert.deepEqual([r.now, r.before, r.change], [3, 2, 50]); assert.equal(week([at(1)], now).change, null, "nothing to compare with");
+});
+test("a custom report counts students by any two things, and its totals agree", () => {
+  const list = [lead({ course: "BBA", stage: "Enrolled" }), lead({ course: "BBA", stage: "New", wait: now }), lead({ course: "BCA", stage: "New" })], by = { course: (l) => l.course, stage: (l) => l.stage };
+  const t = pivot(list, by.course, by.stage, ["students", "joined", "rate", "waiting"], STAGES);
+  assert.deepEqual(t.cols, ["New", "Enrolled"], "columns keep the order of the pipeline"); assert.deepEqual(t.rows.map((r) => r.name), ["BBA", "BCA"], "the biggest first");
+  const bba = t.rows[0]; assert.equal(bba.cells[t.cols.indexOf("New")][0], 1); assert.deepEqual(bba.total, [2, 1, 50, 1]); assert.deepEqual(t.total, [3, 1, 33, 1]);
+  const flat = pivot(list, by.course, null, ["students"]); assert.deepEqual(flat.cols, []); assert.deepEqual(flat.rows[0].total, [2]);
+  assert.ok(!JSON.stringify(t).includes("Aarav"), "a report holds counts and never a name");
 });

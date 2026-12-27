@@ -65,6 +65,7 @@ export function show(root) {
   addEventListener("pointermove", (e) => { for (const l of $$(".lk", root)) { const b = l.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) continue; const x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height * 0.6, d = Math.hypot(x, y) || 1, r = Math.min(7, d / 22); l.style.setProperty("--ex", (x / d) * r + "px"); l.style.setProperty("--ey", (y / d) * r + "px"); } }, { passive: true });
   // Things sharpen as they come into view, once.
   const eye = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); eye.unobserve(e.target); } }), { threshold: 0.12 });
+  glide($(".mi-stack", root));
   root.classList.add("moves"); $$(".rise,.mi-stack article", root).forEach((e) => eye.observe(e));
 }
 
@@ -94,4 +95,28 @@ function reel(box) {
   addEventListener("themed", async () => { if (from) { await load(); if (!halted && seen) play(); } });
   new IntersectionObserver(([e]) => e.isIntersecting && load(), { rootMargin: "500px" }).observe(box);
   new IntersectionObserver(async ([e]) => { seen = e.isIntersecting; if (!seen) return v.pause(); await load(); if (seen && !halted) play(); }, { threshold: 0.3 }).observe(v);
+}
+
+// Through the stacked panels the wheel sets the direction and the page sets the pace: one panel a second at most, and it always
+// comes to rest on a whole panel. Before the first and after the last the wheel is the visitor's own again. Keys, the scroll bar and
+// fingers are left alone.
+function glide(stack) {
+  const PACE = 560, PULL = 1900; let goal = null, v = 0, last = 0, rest = 0;
+  const stops = () => { const cards = [...stack.children], step = cards[0].offsetHeight + parseFloat(getComputedStyle(stack).rowGap), top = stack.getBoundingClientRect().top + scrollY; return cards.map((c, i) => Math.round(top + i * step - parseFloat(getComputedStyle(c).top))); };
+  const run = (t) => {
+    if (goal === null) return; const dt = Math.min(0.034, (t - last) / 1000 || 0.016), y = scrollY, far = goal - y, to = Math.sign(far) * Math.min(PACE, Math.sqrt(2 * PULL * Math.abs(far))); last = t;
+    v += Math.max(-PULL * dt, Math.min(PULL * dt, to - v)); if (Math.sign(far) === Math.sign(v) && Math.abs(v) > Math.abs(to)) v = to;
+    if (Math.abs(far) < 1.5) { scrollTo({ top: goal, behavior: "instant" }); goal = null; v = 0; rest = t + 220; return; }
+    const move = v * dt; scrollTo({ top: y + (Math.abs(move) < 1 ? Math.sign(far) : move), behavior: "instant" }); requestAnimationFrame(run);
+  };
+  addEventListener("wheel", (e) => {
+    if (e.ctrlKey || !e.deltaY || innerWidth <= 760 || document.querySelector("dialog[open]")) return;
+    const y = scrollY, at = stops(), down = e.deltaY > 0, by = e.deltaY * (e.deltaMode === 1 ? 32 : 1);
+    if (goal === null && !(down ? y + by > at[0] && y < at.at(-1) - 2 : y + by < at.at(-1) && y > at[0] + 2)) { if (performance.now() < rest) e.preventDefault(); return; }
+    e.preventDefault(); if (goal === null && performance.now() < rest) return;
+    const next = (from) => (down ? at.find((p) => p > from + 40) ?? at.at(-1) : at.findLast((p) => p < from - 40) ?? at[0]);
+    if (goal === null) { goal = next(y); last = performance.now(); requestAnimationFrame(run); }
+    else if (goal > y !== down) goal = next(y);
+    else if (Math.abs(goal - y) < (at[1] - at[0]) * 0.3) goal = next(goal);
+  }, { passive: false });
 }

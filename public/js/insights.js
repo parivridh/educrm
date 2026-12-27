@@ -192,3 +192,23 @@ const ANSWERS = [
 ];
 export const answers = (text, l, left) => ANSWERS.filter(([r]) => r.test(text || "")).map(([, a]) => (typeof a === "function" ? a(l, left) : a.replace("{course}", any(l))));
 export const hello = (l) => `Hi${l.guest ? "" : " " + first(l)}, thanks for reaching out. How can I help you with ${any(l)}?`;
+
+// ---------- Reports: counts, never names ----------
+// "from" and "to" are days as a date box writes them, and both of them count.
+export const narrow = (leads, f) => { const a = f.from ? new Date(f.from + "T00:00").getTime() : 0, z = f.to ? new Date(f.to + "T23:59:59.999").getTime() : Infinity; return leads.filter((l) => l.created >= a && l.created <= z && (!f.course || l.course === f.course) && (!f.owner || l.owner === f.owner) && (!f.stage || l.stage === f.stage) && (!f.source || l.source === f.source)); };
+export function week(leads, now = Date.now()) {
+  const between = (a, z) => leads.filter((l) => l.created > now - a * DAY && l.created <= now - z * DAY).length, n = between(7, 0), before = between(14, 7);
+  return { now: n, before, change: before ? Math.round(((n - before) / before) * 100) : null };
+}
+// What a custom report can count. Each takes a list of students and gives one number.
+export const COUNTS = {
+  students: ["Students", (a) => a.length], joined: ["Enrolled", (a) => a.filter((l) => l.stage === "Enrolled").length],
+  rate: ["Enrolled %", (a) => (a.length ? Math.round((a.filter((l) => l.stage === "Enrolled").length / a.length) * 100) : 0)],
+  waiting: ["Waiting", (a) => a.filter((l) => l.wait).length], late: ["Overdue", (a) => a.filter((l) => isLate(l)).length],
+};
+// Rows by one thing, columns by another or by nothing, and in every box the counts that were asked for.
+export function pivot(leads, by, across, want, order = []) {
+  const count = (a) => want.map((k) => COUNTS[k][1](a)), group = (key) => { const m = new Map(); for (const l of leads) { const k = key(l) || "Not known"; m.has(k) ? m.get(k).push(l) : m.set(k, [l]); } return [...m].sort((a, b) => b[1].length - a[1].length || String(a[0]).localeCompare(b[0])); };
+  const place = (k) => (order.indexOf(k) + 1 || 99), cols = across ? group(across).map(([k]) => k).sort((a, b) => place(a) - place(b)) : [];
+  return { cols, rows: group(by).map(([name, a]) => ({ name, cells: cols.map((c) => count(a.filter((l) => (across(l) || "Not known") === c))), total: count(a) })), cells: cols.map((c) => count(leads.filter((l) => (across(l) || "Not known") === c))), total: count(leads) };
+}
