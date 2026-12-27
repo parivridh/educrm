@@ -13,14 +13,15 @@ export async function start() {
   if (A.signedIn()) { try { await A.door(); return await desk(); } catch {} }
   show();
 }
-const desk = async () => (await import("./desk.js")).start(() => { A.forget(); history.replaceState(null, "", location.pathname); show(); });
+const ahead = () => dispatchEvent(new Event("door")); // ahead.js fetches the rest of the office
+const desk = async () => (ahead(), await import("./desk.js")).start(() => { A.forget(); history.replaceState(null, "", location.pathname); show(); });
 
 // Every page before the app: the logo, one short column in the middle, and what has been checked so far at the bottom.
 function page(inner, checks = [], more = "") {
   $("#app").innerHTML = `<main class="vault"><canvas class="tiles" aria-hidden="true"></canvas>
     <section class="door"><a class="door-brand" href="/" target="_top" title="Back to the home page"><img src="/icon.svg" alt="" width="36" height="36">EduCRM</a><div class="door-in">${inner}</div></section>
     <footer class="door-foot"><ul>${checks.map(([ok, text]) => `<li class="${ok ? "ok" : "no"}">${text}</li>`).join("")}</ul><nav>${more}<button class="link" id="help">Help</button><button class="link" id="priv">Privacy</button></nav></footer></main>`;
-  wall = tiles($(".tiles")); rise($(".door-in"));
+  wall = tiles($(".tiles")); rise($(".door-in")); ahead();
   $("#help").onclick = () => modal(`<h2>Cannot sign in?</h2><p><b>Forgot your PIN?</b> Your manager can set a new one: Security, then People.</p><p><b>Page will not open?</b> It only works on computers the manager has registered, on the office network.</p>`);
   $("#priv").onclick = () => modal(`<h2>What we keep</h2><p>Each sign-in saves your name, this computer and the time. The manager can see it in the activity log.</p><p>Students’ phone numbers and emails never reach this screen.</p>`);
 }
