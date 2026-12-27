@@ -37,7 +37,7 @@ function record(l, events, staff, now) {
   const clean = (t, max = 300) => swap(swap(redact(String(t)), names, "[name]"), staff, "the counsellor").replace(/\s+/g, " ").replace(/(\[name\] ?){2,}/g, "[name] ").trim().slice(0, max);
   const ago = (ts) => { const d = Math.floor((now - ts) / 864e5); return d ? `${d} day${d === 1 ? "" : "s"} ago` : "today"; };
   const lines = events.filter((e) => e.dir !== "sys").slice(-40).map((e) => `${ago(e.ts)}, ${e.dir === "in" ? "student" : "college"} by ${CHANNEL[e.ch] || e.ch}: ${clean(e.text)}`);
-  return { clean, text: `Course: ${l.course}. Stage: ${l.stage}. Speaks: ${l.lang}.\nRecord:\n${lines.join("\n")}` };
+  return { clean, text: `Course: ${l.course}. Stage: ${l.stage}. Speaks: ${l.lang}.${l.left == null ? "" : ` Seats left in ${l.course}: ${l.left}.`}\nRecord:\n${lines.join("\n")}` };
 }
 export const question = (l, events, staff, now = Date.now()) => [{ role: "system", content: RULES }, { role: "user", content: record(l, events, staff, now).text }];
 // With rough words, the message says what the counsellor meant and no more. Without them, it answers the student's last question.

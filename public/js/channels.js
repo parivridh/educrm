@@ -6,7 +6,7 @@ import { span } from "./boss.js";
 import { topics } from "./insights.js";
 import { sound } from "./sound.js";
 import { enter } from "./anim.js";
-import { TEMPLATES, PRICE, PLACES, REPLIES } from "./templates.js";
+import { TEMPLATES, BLANKS, PRICE, PLACES, REPLIES } from "./templates.js";
 import * as A from "./api.js";
 import qrcode from "./qrcode.mjs";
 
@@ -184,7 +184,7 @@ function messages(el, S, first) {
     <section class="bx"><header><h2>When nobody is at the desk</h2><label class="cn-on"><input type="checkbox" class="switch" id="auto" ${on ? "checked" : ""} ${data ? "" : "disabled"}><span>${on ? "On" : "Off"}</span></label></header>
       <blockquote>${esc(REPLIES.closed.en)}</blockquote><p class="fine">In English, Hindi or Kannada, whichever the student chose. Once in 12 hours, and they still wait first in line for a person.</p></section>
     <section class="bx"><header><h2>Words that stop everything</h2></header><dl class="cn-words"><dt>STOP</dt><dd>also बंद करो and ನಿಲ್ಲಿಸಿ</dd><dd>Nobody can write to them or call them again</dd><dt>START</dt><dd>also शुरू करो and ಪ್ರಾರಂಭಿಸಿ</dd><dd>They hear from you again</dd></dl><p class="fine">On every channel. Both are written in the activity log.</p></section>
-    <section class="bx wide"><header><h2>Ready WhatsApp messages</h2><span>WhatsApp allows only these when a student has not written for 24 hours</span></header><table class="cn-tpl"><tbody>${TEMPLATES.map((t) => `<tr><td><b>${t.name}</b></td><td>${esc(t.text).replace(/\{(\w+)\}/g, (_, k) => `<mark>${{ name: "name", who: "counsellor", course: "course" }[k]}</mark>`)}</td><td class="num">₹${PRICE[t.kind].toFixed(2)}</td></tr>`).join("")}</tbody></table></section>`;
+    <section class="bx wide"><header><h2>Ready WhatsApp messages</h2><span>WhatsApp allows only these when a student has not written for 24 hours</span></header><table class="cn-tpl"><tbody>${TEMPLATES.map((t) => `<tr><td><b>${t.name}</b></td><td>${esc(t.text).replace(/\{(\w+)\}/g, (_, k) => `<mark>${BLANKS[k]}</mark>`)}</td><td class="num">₹${PRICE[t.kind].toFixed(2)}</td></tr>`).join("")}</tbody></table></section>`;
   rules(el);
   $("#auto", el).onchange = async (e) => { const want = e.target.checked, r = await app.act(() => A.api("POST", "/auto", { on: want }), want ? "Students now get an answer at night" : "Switched off"); if (r) data.auto = r.auto; messages(el, S); };
   if (first) enter($$(":scope>*", el), { y: 8, step: 40 });

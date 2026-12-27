@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { setup, line, socket, post, raw } from "./client.mjs";
 import { stopWord, startWord } from "../src/gateway.js";
-import { template, TEMPLATES } from "../public/js/templates.js";
+import { template, TEMPLATES, BLANKS } from "../public/js/templates.js";
 
 const CHANNELS = ["call", "whatsapp", "sms", "email", "chat", "video", "walkin", "form"];
 const o = await setup(), boss = await o.who("vikram"), lead = await o.who("kavita"), ananya = await o.who("ananya"), money = await o.who("meera");
@@ -124,4 +124,8 @@ test("whoever writes again under the same full name goes to the counsellor who a
   await enquire(o, { name: name.toUpperCase(), course: "B.Tech", lang: "Urdu" }); const b = (await all()).find((l) => l.name === name.toUpperCase());
   assert.notEqual(a.id, b.id); assert.equal(b.owner, a.owner); assert.match(b.why, new RegExp(a.roll));
   await enquire(o, { name: "Farah", course: "BBA" }); assert.ok(!/same name/i.test((await all()).find((l) => l.name === "Farah").why), "a first name alone says nothing");
+});
+
+test("every blank in a ready message has a plain word to show the manager", () => {
+  for (const t of TEMPLATES) for (const [, k] of t.text.matchAll(/\{(\w+)\}/g)) assert.ok(BLANKS[k], `${t.name}: {${k}}`);
 });

@@ -164,3 +164,27 @@ export function perThousand({ wa, sms }) {
   ], total = rows.reduce((n, r) => n + r[2], 0);
   return { rows, total, each: Math.round(total / 10) / 100 };
 }
+
+// Ready answers for the questions students ask most. The counsellor can edit before sending.
+export const first = (l) => l.name.split(" ")[0];
+const any = (l) => (l.course === "Not decided" ? "your course" : l.course);
+// Seats are never guessed: the real number is used when the manager has set it, and otherwise the counsellor offers to check.
+const seatsLeft = (l, left) => { const n = left?.[l.course];
+  if (l.course === "Not decided") return "Seats are different for each course. Which course are you thinking about?";
+  if (n == null) return `I will check how many seats are left in ${l.course} and tell you today. Shall I help you with the form meanwhile?`;
+  return n > 0 ? `There ${n === 1 ? "is 1 seat" : `are ${n} seats`} left in ${l.course}. Shall I help you apply today?` : `${l.course} is full right now. Would you like to hear about a course that still has seats?`; };
+const ANSWERS = [
+  [/\bseats?\b|vacan/i, seatsLeft],
+  [/hostel/i, "Hostel is optional and billed separately from tuition. Shall I send you the room options?"],
+  [/last date|deadline|apply/i, "I can check the last date for {course} and help you apply today. Shall we start?"],
+  [/two parts|instal|pay|fee/i, "I can explain the fees and the payment options. Would you like a quick call?"],
+  [/scholar|90%|marks/i, "Your marks may qualify for a scholarship. Can you share your Class 12 percentage?"],
+  [/visit|campus|tour/i, "You are welcome to visit. Does a morning or an afternoon suit you better?"],
+  [/placement|job/i, "Happy to talk about placements, and your parents can join too. When is a good time to call?"],
+  [/document|need for/i, "Usually we need your marksheets, an ID proof and a photo. I will send the exact list for {course}."],
+  [/\bcall|\bring\b|phone/i, "Sure. I can call you right here on this page, for free. Is now a good time?"],
+  [/thank/i, "You are welcome. Shall I help you start the {course} application?"],
+  [/test|exam|entrance/i, "I will confirm the test format for {course} and send you the details today."],
+];
+export const answers = (text, l, left) => ANSWERS.filter(([r]) => r.test(text || "")).map(([, a]) => (typeof a === "function" ? a(l, left) : a.replace("{course}", any(l))));
+export const hello = (l) => `Hi${l.guest ? "" : " " + first(l)}, thanks for reaching out. How can I help you with ${any(l)}?`;

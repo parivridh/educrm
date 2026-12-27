@@ -1,7 +1,7 @@
 // The rules behind the score, the badges and the small counters.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { score, waitLevel, isCold, noNext, topics, initials, smsParts, whatsappWindow, lateHour, followUps, fill, stay, perThousand, halfHours, nextDay, dueToday, nextUp, reach, came, twinOf } from "../public/js/insights.js";
+import { answers, score, waitLevel, isCold, noNext, topics, initials, smsParts, whatsappWindow, lateHour, followUps, fill, stay, perThousand, halfHours, nextDay, dueToday, nextUp, reach, came, twinOf } from "../public/js/insights.js";
 import { suited } from "../public/js/templates.js";
 const STAGES = ["New", "Contacted", "Counselling", "Applied", "Enrolled"], now = Date.now(), HOUR = 36e5;
 const lead = (x) => ({ name: "Aarav Das", course: "BCA", stage: "New", touched: now, n: {}, ...x });
@@ -160,4 +160,11 @@ test("the cost of a thousand applicants adds up from what each message costs", (
 });
 test("a student who is waiting for a reply is counted as waiting, not as a follow-up for today too", () => {
   assert.equal(dueToday(lead({ due: now }), now), true); assert.equal(dueToday(lead({ due: now, wait: now - HOUR }), now), false);
+});
+
+test("a question about seats is answered with the real number, and never with a guess", () => {
+  const l = { name: "Riya Nair", course: "BBA" }, q = "How many seats are left in this course?";
+  assert.match(answers(q, l, { BBA: 7 })[0], /^There are 7 seats left in BBA\./); assert.match(answers(q, l, { BBA: 1 })[0], /^There is 1 seat left in BBA\./); assert.match(answers(q, l, { BBA: 0 })[0], /BBA is full/);
+  for (const none of [{}, undefined, { MBA: 4 }]) assert.match(answers(q, l, none)[0], /^I will check how many seats are left in BBA/);
+  assert.match(answers(q, { ...l, course: "Not decided" }, { BBA: 7 })[0], /which course/i);
 });

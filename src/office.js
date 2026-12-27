@@ -372,6 +372,13 @@ export class Office extends DurableObject {
 
   // ---------- what the office does by itself ----------
   get seats() { return JSON.parse(this.meta("seats") || "{}"); }
+  // Seats nobody has taken yet, for each course whose seats the manager has set. Counted over the whole office, so a counsellor
+  // who sees only their own students can still answer the question.
+  left(seats = this.seats) {
+    if (!Object.keys(seats).length) return {};
+    const won = Object.fromEntries(this.all("SELECT course, COUNT(*) n FROM leads WHERE erased=0 AND stage='Enrolled' GROUP BY course").map((r) => [r.course, r.n]));
+    return Object.fromEntries(Object.entries(seats).map(([c, n]) => [c, Math.max(0, n - (won[c] || 0))]));
+  }
   get rules() { return JSON.parse(this.meta("rules") || "{}"); } // an office that opened before there were rules has none switched on
   get marks() { return JSON.parse(this.meta("marks") || "{}"); }
   mark(kind, id, v = Date.now()) { const m = this.marks, old = Date.now() - 60 * DAY; m[kind] = Object.fromEntries([...Object.entries(m[kind] || {}).filter(([, x]) => (x.at || x) > old), ...(v ? [[id, v]] : [])]); this.meta("marks", JSON.stringify(m)); }
@@ -778,7 +785,7 @@ export class Office extends DurableObject {
     return {
       me: { id: u.id, name: u.name, role: u.role, device, before: this.guard.before(u.id), app: this.guard.linked(u.id) }, leads: leads.map((l) => (fin ? this.feeRow(l) : this.safe(l, l.owner === u.id))),
       staff: this.staff().map((x) => (c || fin ? { id: x.id, name: x.name, role: x.role } : this.staffRow(x))),
-      stages: STAGES, lost: LOST, reasons: REASONS, courses: COURSES, seats: this.seats, langs: LANGS, now: Date.now(), demo: this.demo, real: this.real, mail: fin ? "" : providers.mailbox(this.env, this.meta("id")), ai: this.ai,
+      stages: STAGES, lost: LOST, reasons: REASONS, courses: COURSES, seats: this.seats, left: this.left(), langs: LANGS, now: Date.now(), demo: this.demo, real: this.real, mail: fin ? "" : providers.mailbox(this.env, this.meta("id")), ai: this.ai,
       files: c ? [{ id: this.meta("bait"), name: "Student numbers backup", note: "Full list, 2026" }] : [],
       ...(boss && {
         ...this.recentLog(), auditTotal: this.tail?.seq || this.one("SELECT MAX(seq) n FROM audit").n,
@@ -1062,7 +1069,7 @@ export class Office extends DurableObject {
       this.need(me, "manager");
       const set = {}; for (const c of COURSES) { const n = Math.floor(Number(b.seats?.[c])); if (n > 0 && n < 100000) set[c] = n; }
       this.meta("seats", JSON.stringify(set)); this.log(me, "Changed the number of seats", "", Object.entries(set).map(([c, n]) => `${c} ${n}`).join(", ") || "None set");
-      this.push((a) => !!a.role, { t: "seats", seats: set }); return { seats: set };
+      this.push((a) => !!a.role, { t: "seats", seats: set, left: this.left(set) }); return { seats: set };
     }
     if (method === "POST" && path === "/rules") {
       this.need(me, "lead", "manager");
@@ -1331,7 +1338,7 @@ export class Office extends DurableObject {
       // this screen. Nothing is saved. Each office stops at the free daily allowance, and on Cloudflare's free plan that is where it ends.
       const off = this.askable(me, id); if (off) return off;
       this.log(me, "Asked the AI to catch up", ref, "Number and email left out, names swapped");
-      const ask = question(l, this.said("SELECT ts,ch,dir,who,text FROM events WHERE lead=? ORDER BY ts, id", id), this.all("SELECT name FROM users").map((u) => u.name));
+      const ask = question({ ...l, left: this.left()[l.course] }, this.said("SELECT ts,ch,dir,who,text FROM events WHERE lead=? ORDER BY ts, id", id), this.all("SELECT name FROM users").map((u) => u.name));
       const draft = !l.guest; // somebody else may have opened this chat
       if (this.env.WHERE === "box") return { ask, name: l.name, draft }; // the door in front of this app asks the model: see office-box/start.mjs
       const a = answer(await this.model(ask), l.name, draft);
@@ -1345,7 +1352,7 @@ export class Office extends DurableObject {
       const off = this.askable(me, id); if (off) return off;
       this.log(me, rough ? "Asked the AI to improve a message" : "Asked the AI to write a reply", ref, "Nothing was sent. Number and email left out, names swapped");
       const said = l.guest ? [] : this.said("SELECT ts,ch,dir,who,text FROM events WHERE lead=? ORDER BY ts, id", id);
-      const ask = writing(l, said, this.all("SELECT name FROM users").map((u) => u.name), { rough, how: str(b.how, 10), native: b.native === true, note });
+      const ask = writing({ ...l, left: this.left()[l.course] }, said, this.all("SELECT name FROM users").map((u) => u.name), { rough, how: str(b.how, 10), native: b.native === true, note });
       if (this.env.WHERE === "box") return { ask, name: l.name, write: true };
       return written(await this.model(ask), l.name) || { off: "none" };
     }
@@ -1393,11 +1400,13 @@ export class Office extends DurableObject {
       this.log(me, "Moved a student", ref, `${from} to ${b.stage}${lost ? `: ${lost}` : ""}`);
       this.push((a) => a.student === l.id, { t: "you" }); // the student's own page shows how far they have got
       if (b.stage === "Enrolled") this.push((a) => !!a.role, { t: "enrolled", name: l.name, course: l.course, by: me.name });
+      if ([b.stage, from].includes("Enrolled")) this.push((a) => !!a.role, { t: "seats", seats: this.seats, left: this.left() });
     } else if (act === "back") {
       // Undo, for whoever just moved them. Everything the move cleared comes back with it.
       const s = this.steps.get(id); if (!s || s.by !== me.id || now - s.ts > MIN || l.stage !== s.to) throw new Refuse(400, "It is too late to undo this. Move the student by hand.");
       this.steps.delete(id); this.event(l, "system", "sys", me.name, `Undone. Back to ${s.was.stage}`); this.trace(l, me.name, { stage: s.was.stage, lost: s.was.lost });
       this.change(l, s.was); this.log(me, "Undid a move", ref, `${s.to} to ${s.was.stage}`); this.push((a) => a.student === l.id, { t: "you" });
+      if (s.to === "Enrolled") this.push((a) => !!a.role, { t: "seats", seats: this.seats, left: this.left() });
     } else if (act === "due") {
       const due = Number(b.due);
       if (b.due === 0) { // done, with nothing next

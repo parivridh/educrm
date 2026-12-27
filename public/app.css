@@ -668,3 +668,5 @@ body .toast{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1p
 #toasts[popover]{right:auto;bottom:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:inherit}
 .sent1{max-height:46vh;overflow:auto;margin:12px 0 0;padding:12px 14px;border:1px solid var(--rule);border-radius:var(--r2);background:var(--in);color:var(--text);font:400 13px/1.55 UI,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
 #aisent{padding:0;border:0;background:none;color:var(--act);font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+/* A very short page, such as the phone in the guided demo: the chat comes first. */
+@media(max-height:470px){.stu .way,.stu .paprow:not(.need){display:none}.stu .quick{padding-block:6px}}@media(max-width:350px){.way span{font-size:11px}}

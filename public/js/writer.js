@@ -3,29 +3,11 @@
 import { $, $$, esc, icon, toast, modal, CH, calm } from "./ui.js";
 import * as A from "./api.js";
 import { avatar, waited } from "./today.js";
-import { tidy, lateHour } from "./insights.js";
-
-const first = (l) => l.name.split(" ")[0];
-// Ready answers for the questions students ask most. The counsellor can edit before sending.
-const ANSWERS = [
-  [/hostel/i, "Hostel is optional and billed separately from tuition. Shall I send you the room options?"],
-  [/last date|deadline|apply/i, "I can check the last date for {course} and help you apply today. Shall we start?"],
-  [/two parts|instal|pay|fee/i, "I can explain the fees and the payment options. Would you like a quick call?"],
-  [/scholar|90%|marks/i, "Your marks may qualify for a scholarship. Can you share your Class 12 percentage?"],
-  [/visit|campus|tour/i, "You are welcome to visit. Does a morning or an afternoon suit you better?"],
-  [/placement|job/i, "Happy to talk about placements, and your parents can join too. When is a good time to call?"],
-  [/document|need for/i, "Usually we need your marksheets, an ID proof and a photo. I will send the exact list for {course}."],
-  [/\bcall|\bring\b|phone/i, "Sure. I can call you right here on this page, for free. Is now a good time?"],
-  [/thank/i, "You are welcome. Shall I help you start the {course} application?"],
-  [/test|exam|entrance/i, "I will confirm the test format for {course} and send you the details today."],
-];
-const course = (l) => (l.course === "Not decided" ? "your course" : l.course);
-export const ready = (text, l) => ANSWERS.filter(([r]) => r.test(text || "")).map((a) => a[1].replace("{course}", course(l)));
-export const hello = (l) => `Hi${l.guest ? "" : " " + first(l)}, thanks for reaching out. How can I help you with ${course(l)}?`;
+import { tidy, lateHour, first, hello, answers } from "./insights.js";
 
 // The words, and whether an AI wrote them.
 export async function write(app, l, { rough = "", ...how } = {}) {
-  const plain = () => ({ text: rough ? tidy(rough, l.guest ? "" : first(l), how.channel === "note") : ready(l.ask, l)[0] || hello(l), ai: false });
+  const plain = () => ({ text: rough ? tidy(rough, l.guest ? "" : first(l), how.channel === "note") : answers(l.ask, l, app.S.left)[0] || hello(l), ai: false });
   if (!app.S.ai) return plain();
   let r; try { r = await A.api("POST", `/lead/${l.id}/write`, { rough, ...how }); } catch (e) { app.trouble(e); return null; }
   return r.text ? { text: r.text, ai: true } : { ...plain(), off: r.off };

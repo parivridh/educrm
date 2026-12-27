@@ -27,3 +27,5 @@ export const REPLIES = {
   start: { en: "Welcome back. We may write to you again. Write STOP at any time to end it.", hi: "फिर से स्वागत है। अब हम आपको लिख सकते हैं। रोकने के लिए कभी भी STOP लिखें।", kn: "ಮತ್ತೆ ಸ್ವಾಗತ. ಈಗ ನಾವು ನಿಮಗೆ ಬರೆಯಬಹುದು. ನಿಲ್ಲಿಸಲು ಯಾವಾಗ ಬೇಕಾದರೂ STOP ಎಂದು ಬರೆಯಿರಿ." },
   closed: { en: "Thank you for writing. We have your message. Nobody is at the desk right now, and a counsellor will answer you as soon as the office opens.", hi: "लिखने के लिए धन्यवाद। आपका संदेश हमें मिल गया है। अभी डेस्क पर कोई नहीं है। ऑफ़िस खुलते ही काउंसलर आपको जवाब देंगे।", kn: "ಬರೆದಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು. ನಿಮ್ಮ ಸಂದೇಶ ನಮಗೆ ತಲುಪಿದೆ. ಈಗ ಡೆಸ್ಕ್‌ನಲ್ಲಿ ಯಾರೂ ಇಲ್ಲ. ಕಚೇರಿ ತೆರೆದ ಕೂಡಲೇ ಸಲಹೆಗಾರರು ಉತ್ತರಿಸುತ್ತಾರೆ." },
 };
+// What each blank is called on the manager's list.
+export const BLANKS = { name: "name", who: "counsellor", course: "course", link: "private link" };

@@ -5,14 +5,14 @@ import { flip, enter, shutter, wipe } from "./anim.js";
 import { startCall } from "./call.js";
 import { gist } from "./brief.js";
 import * as A from "./api.js";
-import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, SAVED, fill, readyFor, nextUp, twinOf, pair, young } from "./insights.js";
+import { score, waitLevel, isLate, dueToday, topics, smsParts, whatsappWindow, lateHour, SAVED, fill, readyFor, nextUp, twinOf, pair, young, answers, hello } from "./insights.js";
 import { papersBox, bindPapers, view, kindOf } from "./paperdesk.js";
 import { TEMPLATES, PRICE, PLACES, template, suited } from "./templates.js";
 import { times, pickTime, picking } from "./when.js";
 import { minds, parents } from "./minds.js";
 import { outcome, visit, undoable, tally } from "./counsel.js";
 import { avatar, waited } from "./today.js";
-import { ready, hello, writer } from "./writer.js";
+import { writer } from "./writer.js";
 
 const SHOWN = 120; // rows on screen at once
 let app, open = null, thread = [], shelf = "all", only = "all", find = "", pane = "chat", seeking = false, pending = null, peeks = {}, channel = "whatsapp", busy = false, loadSeq = 0, seen = new Set(), typer, told = 0, ai = {}, pen = null, chosen = "";
@@ -195,7 +195,7 @@ function letters() {
 }
 function suggestions() {
   const l = lead(), last = l?.wait && l.wch !== "file" && [...thread].reverse().find((e) => e.dir === "in");
-  const hit = last ? ready(last.text, l) : [];
+  const hit = last ? answers(last.text, l, app.S.left) : [];
   return last && !hit.length && !thread.some((e) => e.dir === "out") ? [hello(l)] : hit.slice(0, 2);
 }
 // What the AI wrote is used only while the conversation is still the one it read.

@@ -16,7 +16,7 @@ Open the live link and press **Watch it stop a data thief**. The app runs itself
 
 Use the **invitation link** that came with this entry. It opens a private demo office filled with sample data, and your browser becomes its first registered device. Without an invitation a visitor has to apply, and a person approves them.
 
-Sign in with one press: **Vikram** (manager), **Ananya** (counsellor), **Kavita** (team lead) or **Meera** (accounts). Home then shows **Five things to try**, one for each part of the score:
+Pick a person and press **Sign in**: **Vikram** (manager), **Ananya** (counsellor), **Kavita** (team lead) or **Meera** (accounts). Home then shows **Five things to try**, one for each part of the score:
 
 | Marks | Where to look |
 |---|---|
@@ -43,7 +43,7 @@ Sign in with one press: **Vikram** (manager), **Ananya** (counsellor), **Kavita*
 
 ## What we added
 
-![Security overview, the attack results, the forged message being refused, and the changed log](docs/extras.png)
+![Left: the security page with its safety check. Right: 18 attacks on the office, all refused](docs/extras.png)
 
 | | |
 |---|---|

@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setup, raw, post } from "./client.mjs";
+import { writing } from "../src/brief.js";
 
 const o = await setup(), boss = await o.who("vikram"), list = async (who = boss) => (await who("GET", "/state")).json.leads;
 test("nobody writes to a student under 18 before a parent has agreed, on their own phone", async () => {
@@ -28,4 +29,12 @@ test("a student corrects their own details, and the old ones stay in the history
   const l = (await list()).find((x) => x.name === "Right Spelling"); assert.equal(l.course, "MBA"); assert.equal(l.lang, "Hindi"); assert.equal(l.city, "Mysuru"); assert.equal(l.stage, "New", "only their own details");
   const about = (await page("GET", "/me/about")).json; assert.equal(about.name, "Right Spelling"); assert.equal(about.course, "MBA"); assert.match(about.phone, /66$/, "a number is not changed here");
   const { rows } = (await boss("GET", `/lead/${l.id}/history`)).json; assert.ok(rows.some((r) => r.was === "Rong Spelling" && r.now === "Right Spelling" && /student/i.test(r.who)));
+});
+
+test("everybody knows how many seats are left, also a counsellor who sees only their own students, and so does the AI", async () => {
+  await boss("POST", "/seats", { seats: { BBA: 30 } }); const all = (await list()).filter((l) => l.course === "BBA"), won = all.filter((l) => l.stage === "Enrolled").length, a = await o.who("ananya"), left = async (who) => (await who("GET", "/state")).json.left;
+  assert.deepEqual(await left(a), { BBA: 30 - won }); assert.deepEqual(await left(boss), { BBA: 30 - won });
+  const l = all.find((x) => x.stage === "Applied" || x.stage === "Counselling" || x.stage === "New"); await boss("POST", `/lead/${l.id}/stage`, { stage: "Enrolled" }); assert.equal((await left(a)).BBA, 29 - won);
+  const asked = writing({ name: "Riya Nair", course: "BBA", stage: "New", lang: "English", left: 7 }, [], []).at(-1).content; assert.match(asked, /Seats left in BBA: 7\./);
+  assert.ok(!/Seats left/.test(writing({ name: "Riya Nair", course: "BBA", stage: "New", lang: "English" }, [], []).at(-1).content), "nothing is said when nobody has set the seats");
 });
