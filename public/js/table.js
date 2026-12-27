@@ -4,7 +4,7 @@ import { $, esc, icon, CH, ago, day, clock, until, cameBy, toast, modal } from "
 import * as A from "./api.js";
 import { score, isLate, waitLevel, dueToday, noNext, followUps, savedOf, fill, reach, held } from "./insights.js";
 import { TEMPLATES, PRICE, template, suited, offered } from "./templates.js";
-import { avatar, waited } from "./today.js";
+import { avatar, waited, stars } from "./today.js";
 
 const keep = (k, d) => { try { return JSON.parse(localStorage.getItem("tb-" + k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem("tb-" + k, JSON.stringify(v)); } catch { /* private window */ } };
@@ -16,13 +16,13 @@ export const show = (how) => { if (how.view || how.stage || how.ids) f = { ...bl
 const owner = (l) => S.staff.find((s) => s.id === l.owner)?.name || "Nobody";
 const pts = (l) => score(l, S.stages).points;
 const COLS = [
-  ["stage", "Stage", (l) => `<span class="stg"><i class="sd s${S.stages.indexOf(l.stage)}"></i>${esc(l.stage)}</span>`, (l) => S.stages.indexOf(l.stage)],
-  ["score", "Chance", (l) => { const h = score(l, S.stages); return `<span class="heat1 ${h.label.toLowerCase()}" title="${esc(h.why.join(", "))}">${h.label}</span>${h.points}`; }, pts],
+  ["stage", "Stage", (l) => `<span class="tg1 s${S.stages.indexOf(l.stage)}">${esc(l.stage)}</span>`, (l) => S.stages.indexOf(l.stage)],
+  ["score", "Chance", (l) => stars(l, S), pts],
   ["rank", "Rank", (l, rank) => `Top ${rank.get(l.id)}%`, pts],
   ["course", "Course", (l) => esc(l.course), (l) => l.course],
   ["source", "Came by", (l) => esc(cameBy(l.source)), (l) => l.source],
   ["city", "City", (l) => esc(l.city || "–"), (l) => l.city || ""],
-  ["owner", "Counsellor", (l) => esc(owner(l)), owner],
+  ["owner", "Counsellor", (l) => `<span class="ow1">${avatar(owner(l))}${esc(owner(l))}</span>`, owner],
   ["touched", "Last activity", (l) => (l.wait ? `<span class="tag ${waitLevel(l.wait)}">Waiting ${waited(l.wait).toLowerCase()}</span>` : l.touched ? ago(l.touched) : "–"), (l) => l.touched || 0],
   ["created", "Added", (l) => day(l.created), (l) => l.created],
   ["due", "Follow-up", (l) => (!l.due ? "–" : isLate(l) ? `<span class="bad">${until(l.due).replace(" late", " overdue")}</span>` : `${day(l.due)}, ${clock(l.due)}`), (l) => l.due || 9e15],
@@ -63,8 +63,10 @@ export function drawTable(host, state, tools) {
   picked = new Set([...picked].filter((id) => S.leads.some((l) => l.id === id)));
   const by = [...S.leads].sort((a, b) => pts(b) - pts(a)), rank = new Map(by.map((l, i) => [l.id, Math.max(1, Math.ceil(((i + 1) / by.length) * 100))]));
   const use = COLS.filter((c) => cols.includes(c[0]) && (boss || c[0] !== "owner"));
+  const pager = () => `<span class="tb-p"><button type="button" data-do="prev" aria-label="The page before" ${page ? "" : "disabled"}>${icon("back")}</button><b>${all.length ? page * per + 1 : 0}-${Math.min(all.length, (page + 1) * per)}</b> of ${all.length}<button type="button" data-do="next" aria-label="The next page" ${page < pages - 1 ? "" : "disabled"}>${icon("back")}</button></span>${mine[f.view] ? `<button class="link" data-do="drop">Delete this view</button>` : ""}`;
   const at = document.activeElement?.dataset?.k, caret = at ? document.activeElement.selectionStart : null;
   $(".tbl", host).innerHTML = `
+    <div class="tb-h"><h2>${f.ids ? esc(f.name || "Picked students") : esc(f.view)}</h2><button type="button" class="tb-r" data-do="clear" title="Show everyone again" aria-label="Show everyone again">${icon("undo")}</button><div class="tb-sw" role="group" aria-label="Show as">${S.me.role === "counsellor" ? "" : `<button type="button" data-do="charts" title="As a chart" aria-label="As a chart">${icon("chart")}</button><button type="button" aria-pressed="true" title="As a list" aria-label="As a list">${icon("list")}</button>`}</div></div>
     <nav class="lt" aria-label="Views">${[...Object.keys(VIEWS), ...Object.keys(mine)].map((v) => `<button data-view="${esc(v)}" aria-pressed="${v === f.view && !f.ids}">${esc(v)}<em>${VIEWS[v] ? S.leads.filter(VIEWS[v]).length : ""}</em></button>`).join("")}</nav>
     ${picked.size ? `<div class="tools1 tb-bulk"><b>${picked.size} ticked</b>
       <button class="btn main" data-do="send">Send a message</button>
@@ -77,16 +79,15 @@ export function drawTable(host, state, tools) {
       <select data-k="stage" aria-label="Stage">${opts(S.stages.concat(S.lost).map((s) => [s, s]), f.stage, "Any stage")}</select>
       <select data-k="course" aria-label="Course">${opts(uniq((l) => l.course), f.course, "Any course")}</select>
       ${boss ? `<select data-k="owner" aria-label="Counsellor">${opts(S.staff.filter((s) => s.role === "counsellor").map((s) => [s.id, s.name]), f.owner, "Any counsellor")}</select>` : `<select data-k="source" aria-label="Came by">${opts(pairs((l) => l.source, cameBy), f.source, "Came by any way")}</select>`}
-      <button class="btn line" data-do="filters" aria-expanded="${panel === "filters"}">More filters${f.rules.length ? ` (${f.rules.length})` : ""}</button>
+</div><div class="tb-2">${pager()}<button class="btn line" data-do="filters" aria-expanded="${panel === "filters"}">More filters${f.rules.length ? ` (${f.rules.length})` : ""}</button>
       <button class="btn line" data-do="cols" aria-expanded="${panel === "cols"}">Columns</button>
-      <button class="btn line" id="exp" data-do="export">Export</button></div>`}
+      <button class="btn line" id="exp" data-do="export">Export</button><label class="tb-n">Rows <select data-k="per" aria-label="Rows on a page">${[10, 25, 50, 100].map((n) => `<option ${n === per ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>`}
     ${panel === "cols" ? `<div class="tb-panel"><p>Show these columns</p>${COLS.filter((c) => boss || c[0] !== "owner").map((c) => `<label><input type="checkbox" data-col="${c[0]}" ${cols.includes(c[0]) ? "checked" : ""}>${c[1]}</label>`).join("")}</div>` : ""}
     ${panel === "filters" ? `<div class="tb-panel rules"><p>Show students where <select data-k="any" aria-label="Match"><option value="">all</option><option value="1" ${f.any ? "selected" : ""}>any</option></select> of these fit</p>${f.rules.map((r, i) => `<div><select data-rule="${i}" data-part="0" aria-label="Field">${FIELDS.map((x) => `<option value="${x[0]}" ${x[0] === r[0] ? "selected" : ""}>${x[1]}</option>`).join("")}</select><select data-rule="${i}" data-part="1" aria-label="Test">${[["is", "is"], ["not", "is not"], ["has", "contains"]].map(([v, n]) => `<option value="${v}" ${v === r[1] ? "selected" : ""}>${n}</option>`).join("")}</select><input data-rule="${i}" data-part="2" data-k="rule${i}" list="vals${i}" value="${esc(r[2])}" placeholder="Type or choose" aria-label="Value"><datalist id="vals${i}">${uniq(FIELDS.find((x) => x[0] === r[0])[2]).map(([v]) => `<option value="${esc(v)}">`).join("")}</datalist><button class="btn line" data-cut="${i}" aria-label="Remove this line">✕</button></div>`).join("")}
       <div><button class="btn line" data-do="add">Add a line</button><button class="btn line" data-do="save">Save as a view</button><button class="btn line" data-do="clear">Clear all</button></div></div>` : ""}
     <div class="scroll"><table><thead><tr><th><input type="checkbox" data-do="all" aria-label="Tick this page" ${shown.length && shown.every((l) => picked.has(l.id)) ? "checked" : ""}></th><th><button data-sort="name">Student${arrow("name")}</button></th>${use.map((c) => `<th><button data-sort="${c[0]}">${c[1]}${arrow(c[0])}</button></th>`).join("")}</tr></thead>
     <tbody>${shown.map((l) => `<tr data-open="${l.id}" class="${picked.has(l.id) ? "on" : ""}"><td><input type="checkbox" data-tick="${l.id}" aria-label="Tick ${esc(l.name)}" ${picked.has(l.id) ? "checked" : ""}></td><td><button class="person" data-open="${l.id}">${avatar(l.name)}<span><b>${esc(l.name)}</b><em>${esc(l.roll)}</em></span></button></td>${use.map((c) => `<td>${c[2](l, rank)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${use.length + 2}" class="none">Nobody fits. Clear a filter to see more.</td></tr>`}</tbody></table></div>
-    <footer class="tb-foot"><span>${all.length} student${all.length === 1 ? "" : "s"}${mine[f.view] ? `. <button data-do="drop">Delete this view</button>` : ""}</span><label>Show <select data-k="per" aria-label="Rows on a page">${[10, 25, 50, 100].map((n) => `<option ${n === per ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-      ${pages > 1 ? `<button class="btn line" data-do="prev" ${page ? "" : "disabled"}>Back</button><span>${page + 1} of ${pages}</span><button class="btn line" data-do="next" ${page < pages - 1 ? "" : "disabled"}>Next</button>` : ""}</footer>`;
+    `;
   if (at) { const e = $(`[data-k="${at}"]`, host); e?.focus(); if (caret != null) e?.setSelectionRange?.(caret, caret); }
   wire(host);
 }
@@ -113,7 +114,7 @@ function wire(host) {
   };
   root.onclick = (e) => {
     const b = e.target.closest("button"), line = !b && !e.target.closest("input,select,label") && e.target.closest("tr[data-open]");
-    if (line || b?.dataset.open) return app.pick((line || b).dataset.open);
+    if (line || b?.dataset.open) return app.pick((line || b).dataset.open, false, rows().map((l) => l.id));
     if (!b) return;
     const d = b.dataset;
     if (d.view) { const m = keep("views", {})[d.view]; f = m ? { ...blank(), ...m, view: d.view } : { ...blank(), view: d.view }; page = 0; }
@@ -127,7 +128,7 @@ function wire(host) {
     else if (d.do === "nudge") return choose(app, S.leads.filter((l) => picked.has(l.id) && l.wait).map((l) => l.id));
     else if (d.do === "none") picked.clear();
     else if (d.do === "send") return compose(again);
-    else if (d.do === "export") return app.takeAll();
+    else if (d.do === "export") return app.takeAll(); else if (d.do === "charts") return app.go("reports", { part: "charts" });
     else if (d.do === "drop") { const m = keep("views", {}); delete m[f.view]; save("views", m); f = blank(); }
     else if (d.do === "save") return modal(`<h2>Save this view</h2><form class="form"><label>Name<input name="n" required maxlength="24" autocomplete="off"></label><button class="btn main">Save</button></form>`, (dlg, close) => {
       $("form", dlg).onsubmit = (ev) => { ev.preventDefault(); const n = ev.target.n.value.trim(); if (!n || VIEWS[n]) return toast("Pick another name.", "bad"); const m = keep("views", {}); m[n] = { ...f, view: n }; save("views", m); f.view = n; close(); again(); };

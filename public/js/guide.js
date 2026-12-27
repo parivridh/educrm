@@ -21,10 +21,11 @@ const name = (n) => (n === 5 ? "You have seen it all" : "Five things to try");
 export function guide(S, app) {
   if (!wanted(S)) return "";
   const done = read(), list = steps(S, app);
-  return `<section class="gd" aria-label="Five things to try"><b>${name(list.filter(([k]) => done[k]).length)}</b><ol>${list.map(([k, pic, text, part]) => `<li><button type="button" data-gd="${k}" class="${done[k] ? "done" : ""}" title="${part}">${icon(done[k] ? "check" : pic)}${text}</button></li>`).join("")}</ol><button type="button" class="gd-x" aria-label="Hide this line" title="Hide this line">${icon("close")}</button></section>`;
+  const n = list.filter(([k]) => done[k]).length;
+  return `<section class="gd" aria-label="Five things to try"><header><i>${icon("play")}</i><div><b>${name(n)}</b><p>Each one opens the right screen. It gets a tick when you have seen it.</p></div><span class="gd-n"><u><i style="width:${n * 20}%"></i></u><em>${n}/5</em></span></header><ol>${list.map(([k, pic, text, part]) => `<li><button type="button" data-gd="${k}" class="${done[k] ? "done" : ""}"><i>${icon("check")}</i><span>${text}</span><em class="g-${k}">${part}</em></button></li>`).join("")}</ol><button type="button" class="gd-x" aria-label="Hide this line" title="Hide this line">${icon("close")}</button></section>`;
 }
 const tick = (host, b) => { // Home may stay open behind what was pressed, so the tick shows at once
-  b.classList.add("done"); $("svg", b).outerHTML = icon("check"); $(".gd>b", host).textContent = name($$("[data-gd].done", host).length);
+  b.classList.add("done"); const n = $$("[data-gd].done", host).length; $(".gd header b", host).textContent = name(n); $(".gd-n i", host).style.width = n * 20 + "%"; $(".gd-n em", host).textContent = n + "/5";
 };
 export function wireGuide(host, S, app) {
   $$("[data-gd]", host).forEach((b) => (b.onclick = () => { save({ ...read(), [b.dataset.gd]: 1 }); tick(host, b); steps(S, app).find(([k]) => k === b.dataset.gd)[4](); }));

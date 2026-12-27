@@ -5,6 +5,7 @@ import { enter } from "./anim.js";
 import { pins } from "./pins.js";
 import { isLate, came, narrow, week } from "./insights.js";
 import { custom } from "./custom.js";
+import { charts, team as board } from "./charts.js";
 import { yearly, fresh } from "./yearly.js";
 import { findings } from "./minds.js";
 import { lost, whatif } from "./lost.js";
@@ -20,7 +21,7 @@ const column = (list, label) => { const top = Math.max(1, ...list.map((x) => x[1
 const middle = (list) => (list.length ? [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] : null);
 
 // One row of filters over every page that counts students. Nothing is fetched again: the list is already here.
-let F = {}; const FILTERED = ["overview", "lost", "where", "team", "custom"];
+let F = {}; const FILTERED = ["overview", "charts", "lost", "where", "team", "custom"];
 function filters(host, S, app) {
   const bar = $(".rp-f", host); if (!bar) return; const pick = (k, name, list) => `<label><span>${name}</span><select data-f="${k}"><option value="">All</option>${list.map(([v, n]) => `<option value="${esc(v)}" ${F[k] === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
   bar.innerHTML = `<label><span>From</span><input type="date" data-f="from" value="${F.from || ""}"></label><label><span>To</span><input type="date" data-f="to" value="${F.to || ""}"></label>${pick("course", "Course", S.courses.map((c) => [c, c]))}${pick("owner", "Counsellor", S.staff.filter((x) => x.role === "counsellor").map((c) => [c.id, c.name]))}${pick("stage", "Stage", [...S.stages, S.lost].map((x) => [x, x]))}${pick("source", "Came by", [...new Set(S.leads.map((l) => l.source))].map((x) => [x, cameBy(x)]))}<button class="btn line" ${Object.values(F).some(Boolean) ? "" : "disabled"}>Reset</button>`;
@@ -31,14 +32,14 @@ export const open = (p) => (part = p);
 // The charts draw themselves when a page opens and when a filter changes, not each time a message arrives.
 let drawn; const draws = (host) => { const el = $(".rp-in", host); if (!el) return; clearTimeout(drawn); el.classList.add("draws"); drawn = setTimeout(() => el.classList.remove("draws"), 1500); };
 export function drawReports(host, S, app, first) {
-  const parts = [["overview", "Overview"], ["lost", "Why they left"], ["whatif", "What if"], ["where", "Where from"], ["team", "Team"], ["custom", "Custom report"], ...(S.me.role === "manager" ? [["cost", "Cost"], ["yearly", "Yearly check"]] : [])];
+  const parts = [["overview", "Overview"], ["charts", "Charts"], ["team", "Team"], ["lost", "Why they left"], ["whatif", "What if"], ["where", "Where from"], ["custom", "Custom report"], ...(S.me.role === "manager" ? [["cost", "Cost"], ["yearly", "Yearly check"]] : [])];
   if ($("input:active", host)) return;
   if ($(".rp", host)?.dataset.part !== part) host.innerHTML = `<div class="rp" data-part="${part}"><nav class="lt" aria-label="Reports">${parts.map(([k, n]) => `<button data-part="${k}" aria-current="${k === part ? "page" : "false"}">${n}</button>`).join("")}</nav>${FILTERED.includes(part) ? `<div class="rp-f" role="group" aria-label="Filters"></div>` : ""}<div class="rp-in"></div></div>`, filters(host, S, app), (first = true);
   $$(".lt button", host).forEach((b) => (b.onclick = () => { part = b.dataset.part; if (part === "yearly") fresh(); app.redraw(); host.scrollTop = 0; }));
   if (first) { draws(host); again(); }
   const el = $(".rp-in", host), seats = +($("#money input")?.value || Math.max(20, S.staff.filter((s) => s.role === "counsellor").length));
   if (FILTERED.includes(part)) S = { ...S, leads: narrow(S.leads, F), all: S.leads };
-  ({ overview, lost, whatif, where, team, cost, custom, yearly })[part](el, S, B.stats(app.redraw), part === "cost" ? seats : app);
+  ({ overview, charts, lost, whatif, where, team, cost, custom, yearly })[part](el, S, B.stats(app.redraw), part === "cost" ? seats : app);
   if (first) { enter($$(":scope > *", el), { y: 10, step: 40 }); roll($$(".kp b", el)); }
 }
 
@@ -93,14 +94,15 @@ function where(el, S) {
     + box("Courses", "Enrolled, out of everyone who asked", B.bars(Object.entries(course).sort((a, b) => b[1][0] - a[1][0]).map(([k, [all, won]]) => [k, won / all, `${won} of ${all}`, "good"])));
   pins($("#pins"), S.leads, S.staff);
 }
-function team(el, S, st) {
+function team(el, S, st, app) {
   const cs = S.staff.filter((s) => s.role === "counsellor"), sum = {}, slow = Math.max(1, ...cs.map((c) => st?.reply[c.id] || 0));
   for (const l of S.leads) for (const [c, k] of Object.entries(l.n)) if (c !== "note" && c !== "system") { const ch = c === "missed" ? "call" : c; sum[ch] = (sum[ch] || 0) + k; }
   const chans = Object.entries(sum).sort((a, b) => b[1] - a[1]), hours = st ? st.hours.map((v, h) => [h % 3 ? "" : `${h % 12 || 12}${h < 12 ? "am" : "pm"}`, v, `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`]).slice(7, 23) : [];
-  el.innerHTML = box("Counsellors", "", `<div class="scroll"><table><thead><tr><th>Name</th><th>Students</th><th>Applied</th><th>Enrolled</th><th>Overdue follow-ups</th><th>Uses most</th></tr></thead><tbody>${cs.map((c) => { const m = S.leads.filter((l) => l.owner === c.id), late = m.filter((l) => isLate(l)).length, most = Object.entries(st?.used[c.id] || {}).sort((a, b) => b[1] - a[1])[0]; return `<tr><td><b>${esc(c.name)}</b></td><td>${m.length}</td><td>${m.filter((l) => l.stage === "Applied").length}</td><td>${m.filter((l) => l.stage === "Enrolled").length}</td><td class="${late ? "bad" : ""}">${late}</td><td>${most ? `${CH[most[0]]}, ${most[1]} sent` : "–"}</td></tr>`; }).join("")}</tbody></table></div>`, "wide")
+  el.innerHTML = `<div id="board" class="wide"></div>`
     + box("How fast they reply", "The usual wait for a first answer", st ? B.bars(cs.map((c) => [c.name, (st.reply[c.id] || 0) / slow, B.span(st.reply[c.id])])) : `<p class="fine">Counting…</p>`)
     + box("Messages and calls", "By channel", B.bars(chans.map(([c, k]) => [CH[c], k / chans[0][1], k])))
     + box("When students write in", "Have people on when the bars are tall. India time", st ? column(hours, "Messages from students by hour of the day") : `<p class="fine">Counting…</p>`, "wide");
+  board($("#board"), S, st, app);
 }
 function cost(el, S, st, seats) {
   el.innerHTML = box("What this costs a year", "Slide to your number of counsellors", `<div id="money"></div>`, "wide") + box("What 1,000 applicants cost", "Slide to how much you write to each one", `<div id="thou"></div>`, "wide")

@@ -1,6 +1,6 @@
 // The inbox: everyone on the left, the longest wait first, and one student on the right with every call, message and visit in one place.
 import { arrive, LETTER } from "./lively.js";
-import { $, $$, esc, icon, CH, cameBy, ago, until, clock, day, toast, modal } from "./ui.js";
+import { $, $$, esc, icon, CH, cameBy, ago, until, clock, day, toast, modal, calm } from "./ui.js";
 import { sash } from "./sash.js";
 import { flip, enter, shutter, wipe } from "./anim.js";
 import { startCall } from "./call.js";
@@ -12,8 +12,9 @@ import { PRICE, PLACES, template, suited, offered } from "./templates.js";
 import { times, pickTime, picking } from "./when.js";
 import { minds, parents } from "./minds.js";
 import { outcome, visit, undoable, tally } from "./counsel.js";
-import { avatar, waited } from "./today.js";
+import { avatar, waited, stars } from "./today.js";
 import { writer } from "./writer.js";
+import { iq } from "./iq.js";
 import * as queueing from "./queue.js";
 
 const SHOWN = 120; // rows on screen at once
@@ -24,14 +25,14 @@ const SHELVES = [["all", "All", () => true], ["waiting", "Waiting", (l) => !!l.w
 
 export const setup = (tools) => { app = tools; queueing.reads(() => thread); };
 export const current = () => open;
-export function forget() { pending?.now(); drafts.clear(); peeks = {}; open = null; thread = []; shelf = only = "all"; find = ""; seeking = false; pane = "chat"; ai = {}; }
+export function forget() { shut(); past = {}; pending?.now(); drafts.clear(); peeks = {}; open = null; thread = []; shelf = only = "all"; find = ""; seeking = false; pane = "chat"; ai = {}; }
 export const drop = () => { pending?.drop(); pending = null; };
 
 // ---------- what the server says while the page is open ----------
 export function heard(m, old) {
   if (m.t === "peek") { peeks[m.id] = m.names; if (m.id === open) drawNotices(); return; }
   if (m.t === "type") return m.id === open && typing(true);
-  if (m.t === "gone") { if (open === m.id) { open = null; drawThread(); } return; }
+  if (m.t === "gone") { if (open === m.id) { if (sheet) shut(); open = null; drawThread(); } return; }
   if (m.t === "leads") { if (m.leads.some((l) => l.id === open)) load(open); return; }
   if (m.t === "seen") { if (m.id === open) { for (const e of thread) if (m.ids.includes(e.id)) e.st = m.st; ticks(); } return; }
   if (m.t === "state") { if (open && lead()?.touched !== old) load(open); return; }
@@ -53,6 +54,7 @@ export function queue() {
     .sort((a, b) => nextUp(a, b) || over(a) - over(b) || (a.due || 9e15) - (b.due || 9e15));
 }
 export function drawInbox(host, isFirst) {
+  if (sheet) return drawSide();
   if (!$(".ib", host)) {
     host.innerHTML = `<div class="ib"><section class="ib-list" aria-label="Students"><div id="shelves" class="lt" role="group" aria-label="Which students"></div><div id="rows"></div>${sash("ib")}</section><section class="ib-one" id="thread"></section></div>`;
     $("#rows").onclick = (e) => { const r = e.target.closest("[data-id]"); if (r) pick(r.dataset.id); };
@@ -70,7 +72,8 @@ const row = (l) => {
   return `<button title="${esc(l.name)}, ${esc(l.roll)}${who ? `, with ${esc(who)}` : ""}" class="ib-row ${l.id === open ? "on" : ""} ${l.wait ? "wait" : ""}" data-id="${l.id}">${avatar(l.name)}<b>${esc(l.name)}</b><time class="${l.wait ? waitLevel(l.wait) : ""}">${here(l) ? "Online" : l.wait ? waited(l.wait) : l.touched ? ago(l.touched).replace(" ago", "") : ""}</time><span class="${late ? "bad" : ""}" ${l.wait ? `data-ch="${l.wch}"` : ""}>${pic ? icon(pic) : ""}<span>${esc(said)}</span></span><i class="st1 s${app.S.stages.indexOf(l.stage)}">${esc(l.stage)}</i></button>`;
 };
 function paint(isFirst) {
-  const rows = queue(), mine = app.S.leads.filter((l) => l.stage !== app.S.lost); if (!$("#rows")) return;
+  if (!$("#rows")) return drawSide(); // the card is open over another page
+  const rows = queue(), mine = app.S.leads.filter((l) => l.stage !== app.S.lost);
   $("#shelves").innerHTML = SHELVES.map(([k, n, on]) => `<button data-shelf="${k}" aria-pressed="${k === shelf}">${n}<em>${mine.filter(on).length}</em></button>`).join("");
   const head = (l, i) => (shelf !== "all" || (i && !l.wait === !rows[i - 1].wait) ? "" : `<h2>${l.wait ? "Waiting for a reply" : "Everyone else"}</h2>`);
   flip($("#thread").parentElement, ".ib-row", () => ($("#rows").innerHTML = rows.slice(0, SHOWN).map((l, i) => head(l, i) + row(l)).join("") + (rows.length > SHOWN ? `<p class="none">These are the first ${SHOWN} of ${rows.length}. Press Ctrl K to find anyone.</p>` : "") || `<p class="none">${shelf === "all" ? "No students yet. New enquiries appear here by themselves." : "Nobody here. Good."}</p>`), isFirst);
@@ -83,11 +86,29 @@ const hidden = (l) => (l.phone && l.email ? "contacts hidden" : l.phone ? "numbe
 const can = (l, ch) => (ch === "note" ? true : ch === "chat" ? l.chat : l.stop || young(l) ? false : !!(ch === "email" ? l.email : l.phone));
 // Answer where the student is: their open page first, then the channel they last wrote on.
 export const channelFor = (l) => (l.online || l.stop ? ["chat"] : [l.wch === "chat" ? "" : l.wch, "whatsapp", "email", "chat"]).find((ch) => ["whatsapp", "sms", "email", "chat"].includes(ch) && can(l, ch)) || "note";
-export async function pick(id, focus) {
+// The student card slides in from the right over any other page, so nobody loses their place in a list. A phone and the guided tour open the inbox.
+let sheet = null, order = null, wise = false, past = {}, wide = false;
+export const card = () => (sheet ? open : null);
+export function shut() {
+  if (!sheet) return; const el = sheet; sheet = null; order = null; pending?.now();
+  for (const x of $$(".app>.page,.app>.nav")) x.inert = false;
+  $("#thread", el).removeAttribute("id"); $$("[id]", el).forEach((x) => x.removeAttribute("id")); el.classList.add("bye"); el.inert = true; setTimeout(() => el.remove(), calm ? 0 : 220);
+}
+function slide() {
+  if (sheet) return; sheet = document.createElement("div"); sheet.className = "dw";
+  sheet.innerHTML = `<div class="dw-bg"></div><button type="button" class="dw-x" aria-label="Close" title="Close (Esc)">${icon("close")}</button><section class="ib-one" id="thread" role="dialog" aria-modal="true" aria-label="Student"></section>`;
+  $(".app").append(sheet); for (const x of $$(".app>.page,.app>.nav")) x.inert = true;
+  const away = () => { shut(); app.been(); }; $(".dw-bg", sheet).onclick = away; $(".dw-x", sheet).onclick = away; $(".dw-x", sheet).focus({ preventScroll: true });
+}
+const line1 = () => (sheet && order?.includes(open) ? order : queue().map((l) => l.id)).filter((id) => app.lead(id));
+function step(n) { const ids = line1(), to = ids[ids.indexOf(open) + n]; if (to) pick(to, false, order); }
+export async function pick(id, focus, list) {
   if (!id || !app.lead(id)) return;
-  if (id !== open) { pending?.now(); only = "all"; find = ""; seeking = false; pane = "chat"; chosen = ""; }
+  if (id !== open) { wise = false; if (only === "changes") only = "all"; pending?.now(); only = "all"; find = ""; seeking = false; pane = "chat"; chosen = ""; }
   open = id; thread = []; seen = new Set(); channel = channelFor(lead());
-  if (app.tab() !== "inbox") app.go("inbox"); else { paint(); drawThread(); app.been(); }
+  if (app.tab() === "inbox") { paint(); drawThread(); app.been(); }
+  else if (app.embedded || innerWidth <= 880) app.go("inbox");
+  else { slide(); order = list || order; drawThread(); app.been(); }
   if (await load(id)) { shutter($(".ib-facts .num")); if (focus) $("#text")?.focus({ preventScroll: true }); }
 }
 // The list alone, on a small screen.
@@ -106,19 +127,27 @@ function drawThread() {
   el.parentElement.classList.toggle("reading", !!l);
   if (!l) { el.innerHTML = `<div class="ib-empty">${LETTER}<b>Pick a student on the left</b><p>You will see every call, message and visit here.</p></div>`; return; }
   // The conversation in the middle, the person on the right, the way every shared inbox lays it out.
-  el.innerHTML = `<div class="ib-talk"><header class="ib-head"><button class="ib-back" id="back" aria-label="Back to the list">${icon("back")}</button>${avatar(l.name)}<div><h2 id="nm">${esc(l.name)}</h2><p class="ib-facts"><span>${esc(l.roll)}</span><span class="num">${icon("lock")}<span>${hidden(l)}</span></span></p></div>
-      <div class="ib-acts"><button class="btn line" id="call" aria-label="Call">${icon("call")}<span>Call</span></button><button class="btn line icon1" id="video" title="Video call" aria-label="Video call">${icon("video")}</button><button class="btn line icon1" id="later" title="Follow up later" aria-label="Follow up later">${icon("clock")}</button><button type="button" class="btn line icon1" id="info" title="Student details" aria-label="Student details">${icon("people")}</button><button type="button" class="btn line icon1" id="untall" title="Show the top again (Esc)" aria-label="Show the top again">${icon("down1")}</button></div></header>
-    <div class="ib-kinds" id="kinds" role="toolbar" aria-label="Show in the chat"></div><div id="notices"></div>
+  el.innerHTML = `<header class="lc"><div class="lc-nav"><button type="button" id="prev1">${icon("back")}Prev</button><span id="nth"></span><button type="button" id="next1">Next${icon("back")}</button><button type="button" id="more1" aria-expanded="${wide}" aria-controls="fields">${wide ? "Show less" : "Show more"}</button></div>
+    <div class="lc-top"><div class="ib-head"><button class="ib-back" id="back" aria-label="Back to the list">${icon("back")}</button>${avatar(l.name)}<div class="lc-who"><h2 id="nm">${esc(l.name)}</h2><p class="lc-rate"><select id="stg1" aria-label="Stage"></select><span id="rate1"></span></p><p class="ib-facts"><span>${esc(l.roll)}</span><span class="num">${icon("lock")}<span>${hidden(l)}</span></span></p></div></div><p class="lc-own">${avatar(app.staffName(l.owner))}<span>${esc(app.staffName(l.owner))}</span></p></div>
+      <dl class="lc-f" id="fields"></dl>
+      <div class="ib-acts" role="toolbar" aria-label="What to do"><button type="button" id="call">${icon("call")}<span>Call</span></button><button type="button" id="video">${icon("video")}<span>Video</span></button><button type="button" id="later">${icon("clock")}<span>Call later</span></button><button type="button" id="wa1">${icon("whatsapp")}<span>WhatsApp</span></button><button type="button" id="note1">${icon("note")}<span>Add note</span></button><button type="button" id="docs1">${icon("file")}<span>Files</span></button><button type="button" id="iqb">${icon("spark")}<span>Ask AI</span></button><button type="button" id="info">${icon("people")}<span>Details</span></button><button type="button" id="untall" title="Show the top again (Esc)">${icon("down1")}<span>Show top</span></button></div></header>
+    <div class="lc-body"><div class="ib-talk"><section class="iq" id="iq" aria-label="Student summary" hidden></section><div class="ib-kinds" id="kinds" role="toolbar" aria-label="Show in the chat"></div><div id="notices"></div>
     <div class="ib-chat"><div class="ib-log"><div class="events" id="events" role="region" aria-label="Conversation" tabindex="0"></div><button type="button" id="latest" class="btn line" hidden>Jump to newest</button><p id="typing" aria-live="polite"></p></div>
       <form class="ib-send" id="composer"><div id="suggest"></div>
         <div class="ib-way"><div class="ib-by" role="radiogroup" aria-label="Send by">${["whatsapp", "sms", "email", "chat", "note"].map((c) => `<label title="${CH[c]}" data-ch="${c}"><input type="radio" name="ch" value="${c}" ${c === channel ? "checked" : ""}><span>${icon(c)}<i>${CH[c]}</i></span></label>`).join("")}</div><p id="hint"></p></div>
         <p class="ib-rule" id="rule" hidden></p><div class="byline" id="byline" aria-live="polite"></div><div class="ib-ready" id="ready" hidden></div>
         <div class="ib-box"><textarea id="text" rows="1" maxlength="1000" aria-label="Message"></textarea><div class="ib-bar"><button type="button" class="aiw" id="aiw"></button><button type="button" class="savedb" id="saved" title="Saved replies. You can also type /">${icon("note")}<span>Saved replies</span></button><span id="count"></span><button class="btn main send" aria-label="Send">${icon("send")}<span>Send</span></button></div></div>
         <p class="err" id="cerr" role="alert"></p><div id="after"></div></form></div></div>
-    <aside class="ib-info" aria-label="Student details"><button type="button" class="btn line" id="chatback">${icon("back")}Back to the chat</button><nav id="path" aria-label="Stage"></nav><div id="brief"></div><div class="ib-details" id="side"></div></aside>`;
+    <aside class="ib-info" aria-label="Student details"><button type="button" class="btn line" id="chatback">${icon("back")}Back to the chat</button><nav id="path" aria-label="Stage"></nav><div id="brief"></div><div class="ib-details" id="side"></div></aside></div>`;
   const show = (k) => { pane = k; el.dataset.pane = k; };
   show(pane); $("#info").onclick = () => show("details"); $("#chatback").onclick = () => show("chat");
   $("#back").onclick = () => { list(); app.been(); };
+  $("#prev1").onclick = () => step(-1); $("#next1").onclick = () => step(1);
+  $("#more1").onclick = (e) => { wide = !wide; e.target.textContent = wide ? "Show less" : "Show more"; e.target.setAttribute("aria-expanded", wide); drawTop(); };
+  $("#stg1").onchange = (e) => { const to = e.target.value; e.target.value = lead().stage; e.target.blur(); app.moveTo(l.id, to); };
+  const by = (ch) => { talkOn(ch); $("#text").focus(); };
+  $("#wa1").onclick = () => by("whatsapp"); $("#note1").onclick = () => by("note"); $("#iqb").onclick = () => { wise = !wise; show("chat"); drawIq(); };
+  $("#docs1").onclick = () => { show("details"); const p = $("#side .pp", el); if (!p) return toast("No documents are needed here.", "look"); p.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" }); p.classList.remove("ping"); void p.offsetWidth; p.classList.add("ping"); };
   $("#call").onclick = () => ring("call"); $("#video").onclick = () => ring("video"); $("#later").onclick = () => later(lead());
   $$("[name=ch]", el).forEach((r) => (r.onchange = () => { channel = r.value; hint(); }));
   const ev = $("#events"), latest = $("#latest"), away = () => ev.scrollHeight - ev.scrollTop - ev.clientHeight;
@@ -233,8 +262,9 @@ function hint() {
   const was = form.classList.contains("quiet"), box = $("#text"), rule = $("#rule"), say = (t, warn) => { el.textContent = el.title = warn ? "" : t; rule.hidden = !warn; rule.innerHTML = warn ? icon("alert") + `<span>${esc(t)}</span>` : ""; };
   form.classList.toggle("quiet", !!l.stop); $$("[name=ch]", form).forEach((r) => (r.disabled = !can(l, r.value)));
   for (const b of $$("#call,#video")) b.disabled = young(l) || (!!l.stop && !(l.chat && l.online));
-  $("#later").disabled = !!l.stop || young(l);
+  $("#later").disabled = !!l.stop || young(l); $("#wa1").disabled = !can(l, "whatsapp");
   if ($("[name=ch]:checked", form)?.disabled || (was && !l.stop)) { channel = channelFor(l); $$("[name=ch]", form).find((r) => r.value === channel).checked = true; }
+  for (const [id, ch] of [["#wa1", "whatsapp"], ["#note1", "note"]]) $(id).setAttribute("aria-pressed", !wise && channel === ch);
   box.placeholder = channel === "note" ? "Write a note that only staff can see" : `Write to ${first(l)}, rough words are fine`; pen?.face();
   if (l.guest && channel === "chat") return say(`Someone typed this number on the website. Make sure it is ${first(l)} before you share anything.`, true);
   if (young(l)) return say(`Under 18. A parent has to agree first.${l.chat ? " You may answer their chat." : ""}`);
@@ -272,17 +302,17 @@ const CALLS = ["call", "video", "walkin", "file"], kind = (ch) => (["call", "vid
 const KINDS = [["whatsapp", "WhatsApp"], ["sms", "SMS"], ["email", "Email"], ["chat", "Website"], ["call", "Calls"], ["walkin", "Visits"], ["file", "Documents"], ["note", "Notes"]];
 function drawKinds() {
   const el = $("#kinds"); if (!el) return;
-  const has = KINDS.map(([k, n]) => [k, n, thread.filter((e) => e.ch !== "system" && kind(e.ch) === k).length]).filter(([, , n]) => n), k = JSON.stringify([has, only, seeking, open]); if (el.dataset.k === k) return;
-  el.dataset.k = k; el.hidden = has.length < 2 && !seeking;
+  const log = !!thread.length, has = KINDS.map(([k, n]) => [k, n, thread.filter((e) => e.ch !== "system" && kind(e.ch) === k).length]).filter(([, , n]) => n), k = JSON.stringify([has, only, seeking, open]); if (el.dataset.k === k) return;
+  el.dataset.k = k; el.hidden = !log && !seeking;
   el.innerHTML = seeking ? `<label>${icon("search")}<input type="search" id="look1" placeholder="Find a word in this conversation" aria-label="Find a word in this conversation" value="${esc(find)}"></label><button type="button" data-seek title="Close" aria-label="Close the search">${icon("close")}</button>`
-    : `<button type="button" data-kind="all" aria-pressed="${only === "all"}">Everything</button>${has.map(([id, name, n]) => `<button type="button" data-kind="${id}" data-ch="${id}" aria-pressed="${only === id}">${icon(id)}${name}<em>${n}</em></button>`).join("")}<button type="button" data-seek title="Find a word in this conversation" aria-label="Find a word in this conversation">${icon("search")}</button>`;
+    : `<button type="button" data-kind="all" aria-pressed="${only === "all"}">Activity</button>${has.map(([id, name, n]) => `<button type="button" data-kind="${id}" data-ch="${id}" aria-pressed="${only === id}">${icon(id)}${name}<em>${n}</em></button>`).join("")}<button type="button" data-kind="changes" aria-pressed="${only === "changes"}">${icon("pulse")}Changes</button><button type="button" data-seek title="Find a word in this conversation" aria-label="Find a word in this conversation">${icon("search")}</button>`;
   $$("[data-kind]", el).forEach((b) => (b.onclick = () => { only = b.dataset.kind; seen.clear(); drawEvents(); }));
-  $("[data-seek]", el).onclick = () => { seeking = !seeking; find = ""; drawEvents(); $("#look1")?.focus(); };
+  $("[data-seek]", el).onclick = () => { seeking = !seeking; find = ""; if (only === "changes") only = "all"; drawEvents(); $("#look1")?.focus(); };
   const box = $("#look1", el); if (box) { box.oninput = () => { find = box.value.trim().toLowerCase(); drawEvents(); }; box.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); $("[data-seek]", el).click(); } }; }
 }
 function drawEvents() {
   const el = $("#events"), l = lead(); if (!el || !l) return;
-  drawKinds();
+  drawKinds(); $("#thread").toggleAttribute("data-log", only === "changes"); if (only === "changes") return changes(el, l);
   const fits = (e) => (only === "all" || kind(e.ch) === only) && (!find || e.text.toLowerCase().includes(find)), asks = l.wait && [...thread].reverse().find((e) => e.dir === "in");
   let d = "", html = "";
   const list = thread.filter(fits), said = (e) => e && e.ch !== "system" && !CALLS.includes(e.ch);
@@ -300,6 +330,28 @@ function drawEvents() {
   const news = $$("[data-ev]", el).filter((x) => !seen.has(x.dataset.ev));
   enter(news.slice(-6), { y: 12, step: 35 });
   news.forEach((x) => seen.add(x.dataset.ev));
+}
+// Every change to the record, one line each: what it was, what it is now, who and when.
+async function changes(el, l) {
+  const say = (x, v) => (!v ? "empty" : x.field === "Follow-up" || x.field === "Contact stopped" ? `${day(+v)}, ${clock(+v)}` : v), draw = () => {
+    if (only !== "changes" || open !== l.id || !$("#events")) return;
+    $("#events").innerHTML = `<ul class="chg">${past[l.id].map((x) => `<li>${icon("pulse")}<span>${esc(x.field)}</span><p>${x.was === "Hidden" ? "<em>changed, never shown</em>" : `<em>${esc(say(x, x.was))}</em>${icon("arrow")}<b>${esc(say(x, x.now))}</b>`}</p><time>${ago(x.ts)}</time>${avatar(x.who)}</li>`).join("")}<li>${icon("plus")}<span>Added</span><p><em>${esc(cameBy(l.source))}</em>${icon("arrow")}<b>${esc(app.S.stages[0])}</b></p><time>${ago(l.created)}</time>${avatar(l.name)}</li></ul>`;
+  };
+  if (past[l.id]) draw(); else el.innerHTML = `<p class="none">Looking up the changes…</p>`;
+  const r = await app.act(() => A.api("GET", `/lead/${l.id}/history`)); if (r) { past[l.id] = r.rows; draw(); }
+}
+// Back to the conversation, with this way of writing picked.
+function talkOn(ch) {
+  wise = false; drawIq(); $("#chatback").click(); if (only === "changes") { only = "all"; seen.clear(); drawEvents(); }
+  const r = $(`#thread [name=ch][value=${ch}]`); if (r && !r.disabled) r.click();
+}
+// The summary takes the place of the conversation while it is open.
+function drawIq() {
+  const el = $("#iq"), l = lead(); if (!el || !l) return; el.hidden = !wise; $("#thread").toggleAttribute("data-iq", wise); $("#iqb").setAttribute("aria-pressed", wise); hint(); if (!wise) return;
+  // Puts a reply in the box, on a way of writing that takes free words: never in a note, and not on a WhatsApp that is closed.
+  const put1 = (t) => { for (const ch of [channel === "note" ? channelFor(l) : channel, "chat", "email", "sms"]) if (ch !== "note" && can(l, ch)) { talkOn(ch); if ($("#ready").hidden) break; } put(t); };
+  iq(el, { l, thread, S: app.S, summary: drafted().summary, words: gist(l, thread), talk: talkAbout(l), reply: l.stop ? "" : drafted().reply || suggestions()[0], ask: async () => { await readIt(); drawIq(); }, close: () => { wise = false; drawIq(); $("#iqb").focus(); }, use: put1,
+    act: (k) => (k === "call" ? ring("call") : k === "later" ? later(l) : k === "move" ? app.moveTo(l.id, app.S.stages[app.S.stages.indexOf(l.stage) + 1]) : put1(suggestions()[0] || "")) });
 }
 // Anything to know before answering: a pinned note, or a colleague on the same student.
 function drawNotices() {
@@ -325,13 +377,14 @@ function drawBrief() {
   if (a.summary) wipe($("#brief p"));
   if ($("#aisent")) $("#aisent").onclick = () => modal(`<h2>What the AI was sent</h2><p>This, and nothing else. Names, numbers and emails were taken out first.</p><pre class="sent1" tabindex="0">${esc(a.sent)}</pre>`);
   $$("[data-mind]", el).forEach((b) => (b.onclick = () => put(readyFor(b.dataset.mind, l))));
-  if ($("#askai")) $("#askai").onclick = async (e) => {
-    const id = open, at = thread.length; e.target.disabled = true; e.target.textContent = "Reading…";
+  if ($("#askai")) $("#askai").onclick = (e) => { e.target.disabled = true; e.target.textContent = "Reading…"; readIt(); };
+}
+async function readIt() {
+    const id = open, at = thread.length;
     const r = await app.act(() => A.api("POST", `/lead/${id}/brief`));
     if (r?.summary) ai = { id, at, ...r };
     else if (r) { if (r.off === "none") S.ai = false; toast(r.off === "used" ? "Today’s free AI is used up. This summary follows plain rules." : "The AI did not answer. This summary follows plain rules."); }
-    if (open === id) { el.dataset.k = ""; drawBrief(); drawSuggest(); }
-  };
+    if (open === id && $("#brief")) { $("#brief").dataset.k = ""; drawBrief(); drawSuggest(); }
 }
 
 // ---------- stage, follow-up and details ----------
@@ -345,15 +398,24 @@ function drawPath() {
 const setDue = (l, t, ok = "Follow-up set", visit) => app.act(() => A.api("POST", `/lead/${l.id}/due`, { due: t, ...(visit && { visit }) }), ok);
 function later(l) { modal(`<h2>When will you get back to ${esc(first(l))}?</h2><p>They come back to the top of your Home page at that time.</p>${times()}`, (d, close) => pickTime(d, (t) => { close(); setDue(l, t); })); }
 const date = (t) => new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+// Under the name: the stage, the chance of joining, and the first things to know. Contact details are said to be there, and never shown.
+function drawTop() {
+  const l = open && lead(), S = app.S, pick1 = $("#stg1"); if (!l || !pick1) return;
+  if (document.activeElement !== pick1) { pick1.innerHTML = [...S.stages, S.lost].map((x) => `<option ${x === l.stage ? "selected" : ""}>${esc(x)}</option>`).join(""); pick1.className = `s${S.stages.indexOf(l.stage)}`; }
+  $("#rate1").innerHTML = over(l) ? "" : stars(l, S);
+  const safe = (v) => (v ? `<span class="hid1">${icon("lock")}Hidden</span>` : "<i>Not given yet</i>"), when = l.due ? `${day(l.due)}, ${clock(l.due)}` : "";
+  $("#fields").innerHTML = [["call", "Phone", safe(l.phone)], ["email", "Email", safe(l.email)], ["file", "Roll number", esc(l.roll)], ["cap", "Course", `<mark>${esc(l.course)}</mark>`], ["home", "City", esc(l.city || "")], ["chat", "Language", esc(l.lang)], ["hub", "Came by", esc(cameBy(l.source))], ["clock", "Next follow-up", esc(when)]].slice(0, wide ? 8 : 4).map(([p, k, v]) => `<div><dt>${icon(p)}${k}</dt><dd>${v || "<i>Empty</i>"}</dd></div>`).join("");
+  const ids = line1(), at = ids.indexOf(open); $("#nth").textContent = at < 0 ? "" : `${at + 1} of ${ids.length}`; $("#prev1").disabled = at < 1; $("#next1").disabled = at < 0 || at === ids.length - 1;
+}
 function drawSide() {
-  drawPath(); hint();
+  drawPath(); drawTop(); hint();
   const el = $("#side"), l = open && lead(), S = app.S, boss = S.me.role === "manager"; if (!el || !l) return;
   if ((el.contains(document.activeElement) && document.activeElement.matches("select,input")) || (el.dataset.of === l.id && picking(el))) return; // do not redraw under their hands
   el.dataset.of = l.id;
   const h = score(l, S.stages), asked = topics(thread.filter((e) => e.dir === "in" && e.ch !== "file").map((e) => e.text).join(" "));
   el.innerHTML = `<section class="due1"><h3>${icon("clock")}Next follow-up</h3>${l.stop ? `<p>None. They asked for no contact.</p>` : `<p class="lead1 ${isLate(l) ? "bad" : ""}">${l.due ? `${day(l.due) === "Today" ? "Today" : new Date(l.due).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, ${clock(l.due)}` : "Not planned"}</p>${queueing.box(l)}${times(true)}${over(l) ? "" : `<button class="btn line" id="visit">${icon("walkin")}Book a campus visit</button>`}`}</section>
     ${l.stage === S.lost ? "" : papersBox(l)}
-    <section class="who1"><h3>${icon("people")}Student</h3><dl><dt>Course</dt><dd>${esc(l.course)}</dd><dt>Language</dt><dd>${esc(l.lang)}</dd>${l.city ? `<dt>City</dt><dd>${esc(l.city)}</dd>` : ""}<dt>Came by</dt><dd>${esc(cameBy(l.source))}${l.via ? `<small>${esc(PLACES[l.via])}</small>` : ""}</dd>${asked.length ? `<dt>Asked about</dt><dd>${esc(asked.join(", "))}</dd>` : ""}
+    <section class="who1"><h3>${icon("people")}Student</h3><dl><dt class="dup">Course</dt><dd class="dup">${esc(l.course)}</dd><dt class="dup">Language</dt><dd class="dup">${esc(l.lang)}</dd>${l.city ? `<dt class="dup">City</dt><dd class="dup">${esc(l.city)}</dd>` : ""}<dt>Came by</dt><dd>${esc(cameBy(l.source))}${l.via ? `<small>${esc(PLACES[l.via])}</small>` : ""}</dd>${asked.length ? `<dt>Asked about</dt><dd>${esc(asked.join(", "))}</dd>` : ""}
       ${["Applied", "Enrolled"].includes(l.stage) ? `<dt>Fee</dt><dd>${l.fee ? `Received ${day(l.fee).toLowerCase()}` : "Not received yet"}</dd>` : ""}<dt>Counsellor</dt><dd>${S.me.role === "counsellor" ? esc(app.staffName(l.owner)) : `<select id="own" aria-label="Counsellor, with the students each one has" title="The number is how many students each one has">${S.staff.filter((s) => s.role === "counsellor").map((s) => `<option value="${s.id}" ${s.id === l.owner ? "selected" : ""}>${esc(s.name)} (${held(S, s.id)})</option>`).join("")}</select>`}<small>${esc(l.why)}</small></dd>
       <dt>Agreed to contact</dt><dd>${l.stop ? `<span class="bad">Withdrawn on ${date(l.stop)}</span>` : l.consent?.when ? `${date(l.consent.when)}<small>${esc(l.consent.how)}${l.consent.words ? `: “${esc(l.consent.words)}”` : ""}</small>` : "Not recorded"}</dd>${l.consent?.minor ? `<dt>Under 18</dt><dd>${l.consent.parent ? `Their ${l.consent.parent.rel} agreed<small>${date(l.consent.parent.when)}</small>` : `<span class="warn">Waiting for a parent</span>`}</dd>` : ""}</dl><button class="btn line" id="edit">Edit details</button></section>
     ${over(l) ? "" : `<section class="odds1"><h3>${icon("chart")}Chance of joining</h3><p class="lead1"><span class="heat1 ${h.label.toLowerCase()}">${h.label}</span>${h.points} out of 100</p><ul class="why1">${h.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></section>`}

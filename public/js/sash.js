@@ -12,10 +12,10 @@ export function fit(k, want) {
   return p.thin && w < (p.min + p.thin) / 2 ? p.thin : Math.min(p.max, Math.max(p.min, w));
 }
 
-// What a panel starts with. On a small laptop the menu begins as a strip of icons, which leaves more room for the work.
-export const first = (k, saved, screen) => fit(k, saved ?? (k === "nav" && screen > 880 && screen < 1150 ? PANELS.nav.thin : null));
+// What a panel starts with. The menu begins as a slim strip, which leaves more room for the work.
+export const first = (k, saved, screen) => fit(k, saved ?? (k === "nav" && screen > 880 ? PANELS.nav.thin : null));
 
-const read = (k) => { try { return localStorage.getItem("w-" + k); } catch { return null; } };
+const slot = (k) => (k === "nav" ? "w-rail" : "w-" + k), read = (k) => { try { return localStorage.getItem(slot(k)); } catch { return null; } };
 const width = {}, wide = {}; // now, and the last width that was not the thin strip
 function set(k, want, keep = true) {
   const p = PANELS[k], root = document.documentElement, w = fit(k, want), was = width[k] === p.thin, thin = w === p.thin;
@@ -24,7 +24,7 @@ function set(k, want, keep = true) {
   root.style.setProperty("--w-" + k, w + "px"); root.toggleAttribute(`data-thin-${k}`, thin);
   document.querySelectorAll(`[data-sash=${k}]`).forEach((s) => s.setAttribute("aria-valuenow", w));
   document.querySelectorAll(`[data-fold=${k}]`).forEach((b) => b.setAttribute("aria-expanded", !thin));
-  if (keep) try { localStorage.setItem("w-" + k, w); } catch { /* private window */ }
+  if (keep) try { localStorage.setItem(slot(k), w); } catch { /* private window */ }
 }
 // Opening and shutting slides. Following the hand does not, or the edge would lag behind it.
 let gliding;

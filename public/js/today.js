@@ -3,7 +3,7 @@ import { findings } from "./minds.js";
 import { $, $$, esc, icon, until, clock, ago } from "./ui.js";
 import { sash } from "./sash.js";
 import { enter } from "./anim.js";
-import { initials, tone, isLate, dueToday, waitLevel, noNext, nextUp } from "./insights.js";
+import { score, initials, tone, isLate, dueToday, waitLevel, noNext, nextUp } from "./insights.js";
 import { tally } from "./counsel.js";
 import { canWrite } from "./writer.js";
 import { guide, wireGuide } from "./guide.js";
@@ -17,6 +17,8 @@ const HOUR = 36e5, SENT = "Sent documents for you to check", RANG = { call: "Tri
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const active = (S) => S.leads.filter((l) => l.stage !== "Enrolled" && l.stage !== S.lost && (!l.stop || l.wait));
 export const avatar = (name) => `<span class="av t${tone(name)}" aria-hidden="true">${esc(initials(name))}</span>`;
+// The chance of joining as one to five stars, the way sales teams rate a lead.
+export const stars = (l, S) => { const h = score(l, S.stages), n = Math.max(1, Math.round(h.points / 20)); return `<span class="st5" role="img" aria-label="Chance of joining: ${n} of 5 stars" title="Chance of joining: ${h.points} out of 100. ${esc(h.why.join(", "))}">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? "on" : ""}">${icon("star")}</i>`).join("")}</span>`; };
 export const waited = (ts) => (Date.now() - ts < 6e4 ? "Just now" : ago(ts).replace(" ago", ""));
 
 // The order anyone can check: on their page right now, then whoever tried to call, then the longest wait, then late follow-ups, then what is due today.
@@ -40,7 +42,7 @@ export function drawHome(host, S, app, first) {
 }
 
 // The coloured welcome, one line high: how the day stands, and the one thing to press.
-const welcome = (S, press) => { const [hi, say] = greeting(S); return `<section class="hi1"><div><h2>${esc(hi)}</h2><p>${esc(say)}</p></div>${press}</section>`; };
+const welcome = (S, press) => { const [, say] = greeting(S); return `<section class="hi1"><div><h2>Hi ${esc(S.me.name.split(" ")[0])}, <span>Happy ${new Date().toLocaleDateString("en-IN", { weekday: "long" })}!</span></h2><p>${esc(say)}</p></div>${press}</section>`; };
 export const tiles = (list) => `<div class="tl">${list.map(([name, n, sub, pic, hue, view, tone = ""]) => { const t = view ? "button" : "div"; return `<${t} ${view ? `data-view="${view}"` : ""} class="${tone}"><i class="ico ${hue}">${icon(pic)}</i><b>${n}</b><span>${name}</span><em>${sub}</em></${t}>`; }).join("")}</div>`;
 const head = (pic, hue, name, sub = "", press = "") => `<header><h2><i class="hi ${hue}">${icon(pic)}</i>${name}</h2>${sub ? `<span>${sub}</span>` : ""}${press}</header>`;
 const wide = (attr, text, cls = "") => `<button class="btn wide2 ${cls}" ${attr}>${text}${icon("arrow")}</button>`;
@@ -85,7 +87,7 @@ function team(host, S, app, first) {
   host.innerHTML = `<div class="hm boss">${welcome(S, wait.length ? `<button class="btn" data-view="Waiting">See who is waiting${icon("arrow")}</button>` : "")}${guide(S, app)}${tiles(four)}
     <section class="hm-need">${head("alert", "h-red", "Needs you")}<ul>${need.map(([c, i, t, p, b]) => `<li class="${c}">${icon(i)}<div><b>${esc(t)}</b><p>${esc(p)}</p></div>${b}</li>`).join("") || `<li class="none">${icon("check")}<div><b>Nothing needs you right now</b><p>${boss ? "Nobody is locked out and no unknown device is waiting." : "Everyone is being looked after."}</p></div></li>`}</ul></section>
     <section class="hm-fix glow">${head("bulb", "h-cyan", "What to fix first", "Found by counting, not by guessing")}<ul>${st ? fix.map((f, i) => `<li><div><b>${esc(f.title)}</b><p>${esc(f.why)}</p></div><button class="btn line" data-fix="${i}">See them</button></li>`).join("") || `<li class="none">${icon("check")}<div><b>Nothing stands out</b><p>Everyone was answered and nobody was forgotten.</p></div></li>` : `<li class="fine">Counting…</li>`}</ul>${wide('data-to="reports"', "Open reports")}</section>
-    <section class="hm-team">${head("people", "h-blue", "Your team", "Press a name to see their students")}<div class="scroll"><table><thead><tr><th>Counsellor</th><th>Open students</th><th>Waiting</th><th>Overdue</th><th>Enrolled</th><th>First reply</th></tr></thead><tbody>${cs.map((c) => { const o = of(c.id), w = o.filter((l) => l.wait).length, d = o.filter((l) => isLate(l)).length; return `<tr data-who="${c.id}"><td><button class="person">${avatar(c.name)}<span><b>${esc(c.name)}</b><em class="${c.locked ? "bad" : c.online ? "good" : ""}">${c.locked ? "Locked" : c.online ? "Online" : "Offline"}</em></span></button></td><td><span class="load"><b class="track"><i style="width:${(o.length / most) * 100}%"></i></b>${o.length}</span></td><td><span class="wt1">${w || "–"}${bell(S, c)}</span></td><td class="${d ? "bad" : ""}">${d || "–"}</td><td>${S.leads.filter((l) => l.owner === c.id && l.stage === "Enrolled").length}</td><td>${st ? (st.reply[c.id] == null ? "–" : B.span(st.reply[c.id])) : "…"}</td></tr>`; }).join("")}</tbody></table></div></section>
+    <section class="hm-team">${head("people", "h-blue", "Your team", "Press a name to see their students", `<button class="btn line" data-board>${icon("chart")}Leaderboard</button>`)}<div class="scroll"><table><thead><tr><th>Counsellor</th><th>Open students</th><th>Waiting</th><th>Overdue</th><th>Enrolled</th><th>First reply</th></tr></thead><tbody>${cs.map((c) => { const o = of(c.id), w = o.filter((l) => l.wait).length, d = o.filter((l) => isLate(l)).length; return `<tr data-who="${c.id}"><td><button class="person">${avatar(c.name)}<span><b>${esc(c.name)}</b><em class="${c.locked ? "bad" : c.online ? "good" : ""}">${c.locked ? "Locked" : c.online ? "Online" : "Offline"}</em></span></button></td><td><span class="load"><b class="track"><i style="width:${(o.length / most) * 100}%"></i></b>${o.length}</span></td><td><span class="wt1">${w || "–"}${bell(S, c)}</span></td><td class="${d ? "bad" : ""}">${d || "–"}</td><td>${S.leads.filter((l) => l.owner === c.id && l.stage === "Enrolled").length}</td><td>${st ? (st.reply[c.id] == null ? "–" : B.span(st.reply[c.id])) : "…"}</td></tr>`; }).join("")}</tbody></table></div></section>
     ${longest.length ? `<section class="hm-long">${head("clock", "h-violet", "Waiting longest", "Change the name to give a student to someone else")}<div class="scroll"><table><thead><tr><th>Student</th><th>Why</th><th>Counsellor</th></tr></thead><tbody>${longest.map((l) => `<tr><td><button class="person" data-open="${l.id}">${avatar(l.name)}<span><b>${esc(l.name)}</b><em>${esc(l.roll)}, ${esc(l.course)}</em></span></button></td><td><span class="tag ${l.wait ? waitLevel(l.wait) : "red"}">${l.wait ? `Waiting ${waited(l.wait)}` : until(l.due).replace(" late", " overdue")}</span></td><td class="own1"><select data-own="${l.id}" aria-label="Counsellor for ${esc(l.name)}">${cs.map((s) => `<option value="${s.id}" ${s.id === l.owner ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>${bellOne(S, l)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}</div>`;
   $$("[data-unlock]", host).forEach((b) => (b.onclick = () => app.act(() => A.api("POST", "/unlock", { user: b.dataset.unlock }), `${app.staffName(b.dataset.unlock)} is unlocked`)));
   $$("[data-dev]", host).forEach((b) => (b.onclick = () => app.act(() => A.api("POST", "/devices", { id: b.dataset.dev, status: "approved" }), "Approved")));
@@ -93,6 +95,7 @@ function team(host, S, app, first) {
   $$("[data-own]", host).forEach((s) => (s.onchange = () => app.act(() => A.api("POST", "/assign", { lead: s.dataset.own, to: s.value }), `Moved to ${app.staffName(s.value)}`)));
   $$("[data-view]", host).forEach((b) => (b.onclick = () => show(app, b.dataset.view)));
   $$("[data-fix]", host).forEach((b) => (b.onclick = () => app.go("students", { ids: fix[b.dataset.fix].ids, name: fix[b.dataset.fix].title })));
+  const bd = $("[data-board]", host); if (bd) bd.onclick = () => app.go("reports", { part: "team" });
   wireBells(host, app); const all1 = $("[data-nudgeall]", host); if (all1) all1.onclick = () => choose(app, hour.map((l) => l.id), all1);
   const year = $("[data-year]", host); if (year) year.onclick = () => app.go("reports", { part: "yearly" });
   const even = $("[data-even]", host); if (even) even.onclick = () => B.shareEvenly(S, app.sure);

@@ -50,7 +50,7 @@ const lead = (id) => S.leads.find((l) => l.id === id), staffName = (id) => S.sta
 // What every page may use.
 const app = {
   get S() { return S; }, been: () => been(), tab: () => tab, open: () => lead(inbox.current()), line: () => line, embedded, lead, staffName, merge: (l) => merge(l), act: (...a) => act(...a), trouble: (e) => trouble(e), soon: () => soon(), redraw: () => paint(),
-  go, title, sure, moveTo, tomorrow: (id) => act(() => A.api("POST", `/lead/${id}/due`, { due: nextDay(new Date().setHours(11, 0, 0, 0)) }), "Follow-up set for tomorrow, 11 am"), takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus) => inbox.pick(id, focus), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
+  go, title, sure, moveTo, tomorrow: (id) => act(() => A.api("POST", `/lead/${id}/due`, { due: nextDay(new Date().setHours(11, 0, 0, 0)) }), "Follow-up set for tomorrow, 11 am"), takeAll: () => act(() => A.api("POST", "/export")), askNumber: desk.askNumber, approve: (list) => approve(app, list, inbox.channelFor), sent: (id) => inbox.answered(id), pick: (id, focus, order) => inbox.pick(id, focus, order), ring: (ch) => inbox.ring(ch), write: (id, text) => inbox.write(id, text),
 };
 inbox.setup(app); desk.setup(app); queueing.setup(app);
 
@@ -136,12 +136,12 @@ const hear = (m) => S && Object.hasOwn(ON, m.t) && ON[m.t](m);
 
 // ---------- the menu, the title and the page ----------
 function frame() {
-  const item = (id, pic, text) => `<button class="nav-item" ${id} title="${text}">${icon(pic)}<span>${text}</span><em></em></button>`;
+  const item = (id, pic, text, tip = text) => `<button class="nav-item" ${id} title="${tip}">${icon(pic)}<span>${text}</span><em></em></button>`;
   $("#app").innerHTML = `<div class="app"><aside class="nav" aria-label="Menu"><a class="nav-brand" href="/" target="_top" title="Back to the home page"><img src="/icon.svg" alt="" width="26" height="26"><span>EduCRM</span></a>
       <nav aria-label="Pages">${MENU[S.me.role].map((k) => item(`data-tab="${k}"`, PAGES[k][1], PAGES[k][0])).join("")}</nav>
-      <div class="nav-more">${S.demo && !accounts() ? `<h2>Try the demo</h2>${S.me.role === "counsellor" ? item('id="sim"', "hub", "Test channels") : ""}${item('id="five"', "check", "Five things to try")}` : ""}</div>
+      <div class="nav-more">${S.demo && !accounts() ? `<h2>Try the demo</h2>${S.me.role === "counsellor" ? item('id="sim"', "hub", "Test", "Test channels") : ""}${item('id="five"', "play", "Guide", "Five things to try")}` : ""}</div>
       <div class="nav-foot"><button class="me" id="who" title="Your settings">${avatar(S.me.name)}<span><b>${esc(S.me.name)}</b><em><i id="net" title="Live connection"></i>${ROLE[S.me.role]}</em></span></button></div></aside>${sash("nav")}
-    <div class="page"><header class="top">${embedded ? "" : `<span class="top-go"><button type="button" id="goback" title="Back" aria-label="Back" disabled>${icon("left")}</button><button type="button" id="goon" title="Forward" aria-label="Forward" hidden>${icon("arrow")}</button></span>`}<button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><div><h1 id="ttl"></h1><p id="sub"></p></div><button class="top-find" id="seek" aria-label="Find a student, Ctrl K">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" || accounts() ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button></header>
+    <div class="page"><header class="top">${embedded ? "" : `<span class="top-go"><button type="button" id="goback" title="Back" aria-label="Back" disabled>${icon("left")}</button><button type="button" id="goon" title="Forward" aria-label="Forward" hidden>${icon("arrow")}</button></span>`}<button class="top-fold" data-fold="nav" aria-label="Menu" aria-expanded="${!folded("nav")}" title="Make the menu smaller or bigger">${icon("panel")}</button><button type="button" class="ws" id="ws" title="Your settings"><img src="/icon.svg" alt="" width="20" height="20"><b>Admissions</b>${icon("down1")}</button><div class="top-t"><h1 id="ttl"></h1><p id="sub"></p></div><div class="al1" id="al1" hidden></div><button class="top-find" id="seek" aria-label="Find a student, Ctrl K">${icon("search")}<span>Find a student</span><kbd>Ctrl K</kbd></button>${S.me.role === "counsellor" || accounts() ? "" : `<button class="btn line" id="imp" title="Import a list">${icon("up")}<span>Import a list</span></button>`}<button class="btn main" id="walk" title="Add a student">${icon("plus")}<span>Add student</span></button><button type="button" class="top-me" id="who2" title="${esc(S.me.name)}, ${ROLE[S.me.role]}. Your settings">${avatar(S.me.name)}<span class="sr">Your settings</span></button></header>
       <p class="offl" id="offl" role="status" hidden>${icon("alert")}<span><b>No connection.</b> Keep typing, your words stay here. This screen reconnects by itself.</span></p>
       <section class="ndg" id="ndg" aria-live="polite" hidden></section>
       <main id="view" tabindex="0"></main></div></div>`;
@@ -151,7 +151,7 @@ function frame() {
   if (q.has("learn")) { q.delete("learn"); history.replaceState(null, "", location.pathname + (q.size ? "?" + q : "")); setTimeout(tour, 900); }
   $$("[data-tab]").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
   const on = (id, fn) => { const b = $("#" + id); if (b) b.onclick = fn; };
-  on("imp", () => bringIn(S, trouble)); on("walk", desk.addStudent); on("sim", () => go("channels")); on("five", () => { again(); go("home"); }); on("who", profile); on("seek", jump);
+  on("imp", () => bringIn(S, trouble)); on("walk", desk.addStudent); on("sim", () => go("channels")); on("five", () => { again(); go("home"); }); on("who", profile); on("who2", profile); on("ws", profile); on("seek", jump);
   view();
 }
 // Opens a page. The second part says what to show on it, such as { view: "Overdue" } or { part: "log" }.
@@ -168,16 +168,18 @@ let way = null, quiet = 0;
 // What is on the screen now, in the few words needed to open it again.
 function spot(how = {}) {
   const part = ["reports", "security", "channels"].includes(tab) && $("#view .lt [data-part][aria-current=page]")?.dataset.part;
-  return { tab, ...(tab === "inbox" && { lead: inbox.current() || "" }), ...(part && { part }), ...(["students", "pipeline"].includes(tab) && Object.keys(how).length && { how }) };
+  return { tab, ...(tab === "inbox" ? { lead: inbox.current() || "" } : inbox.card() && { card: inbox.card() }), ...(part && { part }), ...(["students", "pipeline"].includes(tab) && Object.keys(how).length && { how }) };
 }
 function been(how) { if (!way || quiet) return; way.visit(spot(how)); arrows(); }
 function arrows() { const b = $("#goback"), f = $("#goon"); if (!b || !way) return; b.disabled = !way.back; f.hidden = !way.forward; }
 function reopen(p) {
   quiet++; $$("dialog").forEach((d) => { d.close(); d.remove(); });
+  // Only the student card came or went: the page under it stays as it is.
+  if (p.tab === tab && tab !== "inbox" && (p.card || inbox.card())) { p.card && lead(p.card) ? inbox.pick(p.card) : inbox.shut(); quiet--; return arrows(); }
   if (!MENU[S.me.role].includes(p.tab)) go(MENU[S.me.role][0]);
   else if (p.tab === "inbox" && lead(p.lead)) inbox.pick(p.lead);
   else if (p.tab === "inbox") { go("inbox"); if (!p.lead) inbox.list(); }
-  else go(p.tab, { ...p.how, ...(p.part && { part: p.part }) });
+  else { go(p.tab, { ...p.how, ...(p.part && { part: p.part }) }); if (p.card && lead(p.card)) inbox.pick(p.card); }
   quiet--; arrows();
 }
 function steps() {
@@ -191,7 +193,7 @@ addEventListener("popstate", () => { if (S && way?.place && $("#view")) reopen(w
 const PLACE = () => `educrm:at:${A.office}:${S.me.id}`, kept = () => { try { return sessionStorage.getItem(PLACE()); } catch { return ""; } };
 function title(name, sub) { const t = $("#ttl"), s = $("#sub"); if (t && t.textContent !== name) t.textContent = name; if (s && s.textContent !== sub) s.textContent = s.title = sub; }
 function view() {
-  inbox.tall(false); const v = $("#view"), all = $$(".nav [data-tab]"), old1 = all.find((b) => b.getAttribute("aria-current") === "page"); all.forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
+  inbox.shut(); inbox.tall(false); const v = $("#view"), all = $$(".nav [data-tab]"), old1 = all.find((b) => b.getAttribute("aria-current") === "page"); all.forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
   v.className = "pg-" + tab; v.onclick = null; v.innerHTML = ""; v.scrollTop = 0;
   if (tab !== "home") title(PAGES[tab][0], PAGES[tab][2]);
   // One filled button to a page: on Home and in the Inbox that is Reply or Send.
@@ -203,13 +205,26 @@ function paint(first = false) {
   const v = $("#view"); if (!S || !v) return;
   counts(); nudges.draw(app);
   ({ fees: () => drawFees(v, S, app), channels: () => channels.drawChannels(v, S, app, first), home: () => drawHome(v, S, app, first), inbox: () => inbox.drawInbox(v, first), students: () => drawTable(v, S, app), calendar: () => drawCalendar(v, S, app), pipeline: () => drawPipeline(v, S, app, first), reports: () => drawReports(v, S, app, first), security: () => secure.drawSecurity(v, S, app, first) })[tab]();
+  if (tab !== "inbox" && inbox.card()) inbox.drawInbox(); // the card lying over the page
 }
 // The numbers beside the menu: who is waiting, what is due, and who is at the door.
 function counts() {
   const live = S.leads.filter((l) => l.stage !== "Enrolled" && l.stage !== S.lost), n = { inbox: live.filter((l) => l.wait).length, calendar: live.filter((l) => !l.stop && (isLate(l) || dueToday(l))).length };
   document.title = `${n.inbox && !accounts() ? `(${n.inbox}) ` : ""}EduCRM, ${S.me.name}`; // the number shows on the browser tab too
+  alert1(live);
   if (manager()) n.security = S.devices.filter((d) => d.status === "pending").length + S.staff.filter((s) => s.locked).length;
   $$("[data-tab]").forEach((b) => { const e = $("em", b), k = b.dataset.tab; e.textContent = n[k] || ""; e.className = k === "security" ? "alert" : ""; });
+}
+
+// The one line at the top that never waits for somebody to look: who has waited too long. It can be put away until the number grows.
+let shushed = 0;
+function alert1(live) {
+  const el = $("#al1"); if (!el) return;
+  const late = accounts() ? [] : live.filter((l) => l.wait && Date.now() - l.wait > 36e5), n = late.length, k = n + tab; if (n < shushed) shushed = n;
+  el.hidden = !n || n <= shushed || tab === "home"; if (el.hidden || el.dataset.k === k) return; el.dataset.k = k;
+  const mine = S.me.role === "counsellor";
+  el.innerHTML = `${icon("alert")}<span><b>${n} waiting</b> over an hour</span><button type="button" data-a="see">${mine ? "Reply now" : "See them"}</button>${mine ? "" : `<button type="button" data-a="nudge">Nudge</button>`}<button type="button" data-a="x" aria-label="Hide this">${icon("close")}</button>`;
+  el.onclick = (e) => { const a = e.target.closest("[data-a]")?.dataset.a; if (a === "x") { shushed = n; el.hidden = true; } else if (a === "nudge") nudges.choose(app, late.map((l) => l.id)); else if (a) mine ? inbox.pick([...late].sort((x, y) => x.wait - y.wait)[0].id, true) : go("students", { view: "Waiting" }); };
 }
 
 // ---------- small windows ----------
@@ -284,7 +299,7 @@ const alarmOff = () => { $(".alarm")?.remove(); sound("hush"); };
 function guard() {
   controller?.abort(); controller = new AbortController();
   const o = { signal: controller.signal, capture: true };
-  const tell = (kind) => act(() => A.api("POST", "/incident", { kind, where: (tab === "inbox" && inbox.current()) || tab }));
+  const tell = (kind) => act(() => A.api("POST", "/incident", { kind, where: ((tab === "inbox" || inbox.card()) && inbox.current()) || tab }));
   // Someone who walks away is signed out. Any EduCRM window on this computer counts as being here.
   const active = () => { try { const n = Date.now(); if (n - (localStorage.getItem("educrm:here") || 0) > 5000) localStorage.setItem("educrm:here", n); } catch {} };
   sign(S.me, () => { toast("Your name stays on this screen. Your manager was told.", "bad"); tell("mark"); });
@@ -311,11 +326,12 @@ function guard() {
   let esc1 = 0;
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (!$("dialog[open]") && !$(".locked")) jump(); return; }
+    if (e.key === "Escape" && !$("dialog[open]") && !$(".callbox") && inbox.card()) { inbox.shut(); return been(); }
     if (e.key === "Escape" && !$("dialog[open]")) { if (Date.now() - esc1 < 600) hide(); esc1 = Date.now(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || $("dialog[open]") || $(".locked") || $(".hidden-screen") || e.target.closest?.("input,textarea,select")) return;
     const k = e.key.toLowerCase();
     if (k === "?" || k === "/") { e.preventDefault(); k === "?" ? help() : jump(); }
-    else if (tab === "inbox" && inbox.key(k)) e.preventDefault();
+    else if ((tab === "inbox" || inbox.card()) && inbox.key(k)) e.preventDefault();
   }, o);
   const typed = (e) => e.target.closest?.("input,textarea");
   for (const t of ["copy", "cut"]) document.addEventListener(t, (e) => { if (!typed(e)) { e.preventDefault(); toast("Copying is blocked and recorded.", "bad"); tell("copy"); } }, o);

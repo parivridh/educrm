@@ -58,6 +58,7 @@ const STEPS = [
   ["[data-tab=students]", "Students", "Everyone in one list. Filter it, or tick several and act on them together."],
   ["[data-tab=pipeline]", "Pipeline", "How close each student is to joining. Drag a card to move it."],
   ["[data-tab=security]", "Security", "Who can get in, and everything anyone has done."],
+  ["#who2", "You", "Light or dark, bigger text, shortcuts and sign out."],
   ["#who", "You", "Light or dark, bigger text, shortcuts and sign out."],
 ];
 export function tour() {
