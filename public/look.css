@@ -102,7 +102,7 @@ input,select,textarea{caret-color:var(--violet2)}
 .locked h1{color:#fff}
 .alarm .corners{border:0;box-shadow:none}
 .alarm:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(rgba(190,255,225,.24) 1px,transparent 1.6px) 0 0/15px 15px;-webkit-mask-image:radial-gradient(48% 56% at 50% 46%,#000,transparent 76%);mask-image:radial-gradient(48% 56% at 50% 46%,#000,transparent 76%)}
-.alarm:after{content:"";position:absolute;left:50%;top:50%;width:66vmax;height:66vmax;margin:-33vmax;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,rgba(63,230,160,.34),transparent 72%);animation:breathe 1.7s ease-in-out infinite alternate}
+.alarm:after{content:"";position:absolute;left:50%;top:50%;width:66vmax;height:66vmax;margin:-33vmax;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,rgba(47,217,230,.26),rgba(63,230,160,.12) 55%,transparent 74%);animation:breathe 1.7s ease-in-out infinite alternate}
 @keyframes breathe{from{transform:scale(.82);opacity:.55}to{transform:scale(1.12)}}
 .drill{background:var(--page)}.drill::backdrop{background:var(--page)}
 .d-stage{background:radial-gradient(circle at 50% 50%,rgba(139,108,255,.3),transparent 64%)}
