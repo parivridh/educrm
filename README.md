@@ -4,7 +4,7 @@ An admissions CRM where counsellors can call, message and enrol a student withou
 
 Built for the TAWG Creatology case, NOVA '26 AI Hackathon, IIM Bangalore.
 
-![Left: a counsellor presses Export and her screen empties and locks. Right: her manager's screen turns red with her name](docs/heist.gif)
+![Left: a counsellor presses Export and her screen empties and locks. Right: her manager's screen lights up with her name](docs/heist.gif)
 
 *Left, the counsellor. Right, her manager. Recorded from the running app, with sample data.*
 

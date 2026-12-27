@@ -149,9 +149,11 @@ test("a manager can nudge a counsellor about the students who are waiting, and s
   screen.close();
 });
 test("things to cover are queued on the next follow-up, tick themselves off, and what is left waits for the one after", async () => {
-  const o = await setup(), a = await o.who("ananya"), r = await o.who("rohan"), v = await o.who("vikram");
-  const all = (await a("GET", "/state")).json.leads, l = all.find((x) => Object.values(x.docs || {}).some((d) => d.s === 1)), kind = Object.keys(l.docs).find((k) => l.docs[k].s === 1);
-  const now = async () => (await a("GET", "/lead/" + l.id)).json, put = (d, who = a) => who("POST", `/lead/${l.id}/plan`, d), theirs = (await now()).events.find((e) => e.dir === "in" && !["file", "call", "form"].includes(e.ch));
+  // The sample students are drawn at random, so find the one with a document to check and a message of their own, and use their counsellor.
+  const wrote = (e) => e.dir === "in" && !["file", "call", "form"].includes(e.ch); let o, v, l;
+  for (let i = 0; i < 12 && !l; i++) { o = await setup(); v = await o.who("vikram"); for (const x of (await v("GET", "/state")).json.leads.filter((x) => Object.values(x.docs || {}).some((d) => d.s === 1))) if (!l && (await v("GET", "/lead/" + x.id)).json.events.some(wrote)) l = x; }
+  const a = await o.who(l.owner), r = await o.who(["ananya", "rohan"].find((x) => x !== l.owner)), kind = Object.keys(l.docs).find((k) => l.docs[k].s === 1);
+  const now = async () => (await a("GET", "/lead/" + l.id)).json, put = (d, who = a) => who("POST", `/lead/${l.id}/plan`, d), theirs = (await now()).events.find(wrote);
   assert.deepEqual((await now()).lead.plan, []);
   assert.equal((await r("POST", `/lead/${l.id}/plan`, { k: "mind:Fees", on: true })).status, 403); // somebody else's student
   for (const k of ["paper:passport", "mind:Weather", "say:999999", "call 98765 43210", 7]) assert.equal((await put({ k, on: true })).status, 400); // only what is really there, never free text

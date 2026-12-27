@@ -13,9 +13,9 @@ const DEMO = [
   [4.5, "One timeline, one reply", "Every channel reaches one student timeline", "Lakshmi’s WhatsApp, emails and calls sit in one list. One press drafts the answer, and Ananya approves it.", "Ananya Rao", "counsellor"],
   [15.7, "A call with no number", "Contacts stay masked", "Ananya rings Lakshmi. Both of them see only the college’s number.", "Ananya Rao", "counsellor"],
   [20.9, "One step closer to joining", "A counselling pipeline", "Drag the card, and every screen in the office follows.", "Ananya Rao", "counsellor"],
-  [25.7, "She tries to take the list", "Bulk export is blocked", "No file is made. Her screen locks on the spot.", "Ananya Rao", "counsellor"],
-  [31.1, "The manager already knows", "Every view is logged", "The alarm rings on Vikram’s screen, and the log shows each step that led to it.", "Vikram Sethi", "manager"],
-  [39.2, "What it costs", "The lowest cost for each counsellor", "₹0 for 20 counsellors, beside the published prices of the others.", "Vikram Sethi", "manager"],
+  [25.5, "She tries to take the list", "Bulk export is blocked", "No file is made. Her screen locks on the spot.", "Ananya Rao", "counsellor"],
+  [30.9, "The manager already knows", "Every view is logged", "The alarm rings on Vikram’s screen, and the log shows each step that led to it.", "Vikram Sethi", "manager"],
+  [39, "What it costs", "The lowest cost for each counsellor", "₹0 for 20 counsellors, beside the published prices of the others.", "Vikram Sethi", "manager"],
 ];
 const END = 45;
 export const screens = () => `<div class="mi-demo"><ol class="mi-steps">${DEMO.map(([, h, ask, p], i) => `<li><button type="button" data-step="${i}"${i ? "" : ' aria-current="step"'}><b>${h}</b><span><em>The brief: ${ask}</em>${p}</span><i aria-hidden="true"></i></button></li>`).join("")}</ol>
