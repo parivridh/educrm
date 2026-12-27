@@ -34,10 +34,12 @@ let drawn; const draws = (host) => { const el = $(".rp-in", host); if (!el) retu
 export function drawReports(host, S, app, first) {
   const parts = [["overview", "Overview"], ["charts", "Charts"], ["team", "Team"], ["lost", "Why they left"], ["whatif", "What if"], ["where", "Where from"], ["custom", "Custom report"], ...(S.me.role === "manager" ? [["cost", "Cost"], ["yearly", "Yearly check"]] : [])];
   if ($("input:active", host)) return;
-  if ($(".rp", host)?.dataset.part !== part) host.innerHTML = `<div class="rp" data-part="${part}"><nav class="lt" aria-label="Reports">${parts.map(([k, n]) => `<button data-part="${k}" aria-current="${k === part ? "page" : "false"}">${n}</button>`).join("")}</nav>${FILTERED.includes(part) ? `<div class="rp-f" role="group" aria-label="Filters"></div>` : ""}<div class="rp-in"></div></div>`, filters(host, S, app), (first = true);
+  if ($(".rp", host)?.dataset.part !== part) host.innerHTML = `<div class="rp" data-part="${part}"><nav class="lt" aria-label="Reports">${parts.map(([k, n]) => `<button data-part="${k}" aria-current="${k === part ? "page" : "false"}">${n}</button>`).join("")}</nav><header class="rp-h"></header>${FILTERED.includes(part) ? `<div class="rp-f" role="group" aria-label="Filters"></div>` : ""}<div class="rp-in"></div></div>`, filters(host, S, app), (first = true);
   $$(".lt button", host).forEach((b) => (b.onclick = () => { part = b.dataset.part; if (part === "yearly") fresh(); app.redraw(); host.scrollTop = 0; }));
   if (first) { draws(host); again(); }
   const el = $(".rp-in", host), seats = +($("#money input")?.value || Math.max(20, S.staff.filter((s) => s.role === "counsellor").length));
+  const week = S.leads.filter((l) => Date.now() - l.created < 6048e5).length, joined = S.leads.filter((l) => l.stage === S.stages.at(-1)).length;
+  $(".rp-h", host).innerHTML = `<h2>${week} new ${week === 1 ? "enquiry" : "enquiries"} this week</h2><p>${S.leads.length} students in all, and ${joined} ${joined === 1 ? "has" : "have"} joined.</p>`;
   if (FILTERED.includes(part)) S = { ...S, leads: narrow(S.leads, F), all: S.leads };
   ({ overview, charts, lost, whatif, where, team, cost, custom, yearly })[part](el, S, B.stats(app.redraw), part === "cost" ? seats : app);
   if (first) { enter($$(":scope > *", el), { y: 10, step: 40 }); roll($$(".kp b", el)); }

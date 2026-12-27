@@ -36,7 +36,7 @@ export function iq(el, c) {
   const body = {
     facts: () => `<dl>${[["Course", l.course], ["City", l.city], ["Came by", cameBy(l.source)], ["Language", l.lang], ["Asked about", asked.join(", ")], ["Parents", parents(thread) ? "Part of the talk" : ""], ["Chance of joining", `${h.points} out of 100. ${h.why.join(", ")}`]].filter((x) => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`,
     say: () => c.talk || `<p>Nothing is open. Ask how their plans are going.</p>`,
-    reply: () => (c.reply ? `<div class="iq-go"><b>Ready to send</b><button type="button" class="link" data-use>Use this reply</button><p>${esc(c.reply)}</p></div>` : `<p>They are not waiting for an answer, so there is no reply to write.</p>`),
+    reply: () => (c.reply ? `<div class="iq-go"><b>Ready to send</b><button type="button" class="link" data-use>Use this reply</button><p>${esc(c.reply)}</p></div>` : `<p>They have not asked a question that is still open, so there is no reply to write.</p>`),
     risk: () => { const r = risks(l, thread, S); return r.length ? `<ul class="iq-risk">${r.map((x) => `<li>${icon("alert")}${esc(x)}</li>`).join("")}</ul>` : `<p class="iq-ok">${icon("check")}No risk seen.</p>`; },
     next: () => { const [say, act, text] = nextStep(l, S); return `<p>${esc(say)}</p>${act ? `<button type="button" class="btn main" data-iqact="${act}">${esc(text)}</button>` : ""}`; },
   };

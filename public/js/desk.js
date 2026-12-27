@@ -29,6 +29,7 @@ import * as desk from "./frontdesk.js";
 import { drawFees } from "./fees.js";
 import { again } from "./guide.js";
 import * as channels from "./channels.js";
+import { scene } from "./scenes.js";
 import * as secure from "./secure.js";
 import * as B from "./boss.js";
 sashes();
@@ -198,7 +199,7 @@ function view() {
   if (tab !== "home") title(PAGES[tab][0], PAGES[tab][2]);
   // One filled button to a page: on Home and in the Inbox that is Reply or Send.
   const add = $("#walk"), old = $("#imp"); add.hidden = accounts() || ["reports", "security"].includes(tab); add.classList.toggle("line", ["home", "inbox", "channels"].includes(tab)); add.classList.toggle("main", !add.classList.contains("line")); if (old) old.hidden = tab !== "students";
-  paint(true);
+  paint(true); scene(app, tab);
   if (old1) { const way = Math.sign(all.findIndex((b) => b.dataset.tab === tab) - all.indexOf(old1)); if (way) turn(v, way); glideTo($(".nav nav"), old1); }
 }
 function paint(first = false) {

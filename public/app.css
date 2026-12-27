@@ -1069,3 +1069,27 @@ dialog.ngbox{width:min(440px,calc(100vw - 24px))}.ng1{display:grid;gap:14px}.ng1
 @media(max-width:880px){.app .ib .lc .lc-own{display:none}}
 @media(max-height:520px){.app .ib .lc-rate,.app .ib-kinds,.app #suggest button+button{display:none}.ib .lc-top{padding-block:4px}.ib .lc-who{display:block}}
 @media(min-width:561px) and (max-height:520px){.app .nav nav .nav-item{height:41px}.app .nav .nav-more{display:none}.app .nav-brand{height:44px;margin:0}.app .nav-foot{margin-top:auto;padding:4px 5px}}
+
+/* ---------- the moving picture behind each page (scenes.js) ---------- */
+#scene{position:absolute;z-index:0;top:0;left:0;pointer-events:none;opacity:0;transition:opacity .25s ease-out}
+.page>.top{position:relative;z-index:3}.page>.ndg{position:relative;z-index:2}.page>#view{position:relative;z-index:1}
+/* Home */
+.page:is([data-scene=home],[data-scene=reports])>#scene{-webkit-mask:linear-gradient(#000 58%,transparent);mask:linear-gradient(#000 58%,transparent)}
+.app .hm .hi1{padding:38px 0 30px;color:#fff}.app .hi1 h2{color:#fff;font-size:34px;font-weight:680;letter-spacing:-.025em;line-height:1.15}.app .hi1 h2 span{color:#ffc4ea}.app .hi1 p{color:#e9e1ff;font-size:14.5px}
+.app .hi1 .btn.line{border-color:#ffffff4d;background:#1a0f45b3;color:#fff}.app .hi1 .btn.line:hover{background:#2b1b66}
+/* Students */
+.app .tbl .tb-h{align-items:flex-end;min-height:178px;padding:18px 24px 16px;color:#fff}.app .tb-h h2{color:#fff;font-size:34px;font-weight:680;letter-spacing:-.025em;line-height:1.1}.app .tb-say{max-width:250px;margin:7px 0 0;color:#ded6ff;font-size:13px;font-weight:400;letter-spacing:0;line-height:1.4}
+#view[data-low] .tbl .tb-h{align-items:center;min-height:54px;padding-block:8px}#view[data-low] .tb-h h2{font-size:22px}#view[data-low] .tb-say{display:none}
+.app .tb-h .tb-r{margin-left:auto;color:#d9d0ff}.app .tb-h .tb-sw{margin-left:0}.app .tb-h .tb-r:hover{background:#ffffff24;color:#fff}
+/* Reports */
+.app .rp-h{padding:26px 24px 44px;color:#fff}.app .rp-h h2{margin:0;color:#fff;font-size:34px;font-weight:680;letter-spacing:-.025em;line-height:1.12}.app .rp-h p{max-width:430px;margin:8px 0 0;color:#ddd5ff;font-size:13.5px;line-height:1.45}
+/* Pages the picture fills: what lies on it is glass, never clear, so that every word stays readable. */
+.page[data-scene=inbox] :is(.ib-list,.ib-info){background:color-mix(in srgb,var(--side) 88%,transparent)}.page[data-scene=inbox] #view :is(.ib,.ib-one,.ib-log){background:none}.page[data-scene=inbox] #view .ib-one .ib-talk{background:color-mix(in srgb,var(--box) 48%,transparent)}.page[data-scene=inbox] #view :is(.lc,.ib-kinds){background:color-mix(in srgb,var(--box) 90%,transparent)}.page[data-scene=inbox] #view .lc .ib-acts{background:none}.page[data-scene=inbox] #view .ib-send{background:var(--box)}
+.page[data-scene=pipeline] .pl .tools1,.page[data-scene=pipeline] .pl-lost{background:color-mix(in srgb,var(--bg) 82%,transparent)}.page[data-scene=pipeline] .pl-wide{padding-top:12px}.page[data-scene=pipeline] .pl-cols section{border-style:solid;background:color-mix(in srgb,color-mix(in srgb,var(--c) 10%,var(--bg)) 34%,transparent)}.page[data-scene=pipeline] .pl-cols section.over{background:color-mix(in srgb,var(--c) 34%,transparent)}.page[data-scene=pipeline] .pl-cols section>header{margin-bottom:9px;border-radius:17px 17px 0 0;background:color-mix(in srgb,color-mix(in srgb,var(--c) 14%,var(--bg)) 90%,transparent)}.page[data-scene=pipeline] .pl-cols .shut>header{border-radius:17px}
+.page[data-scene=channels] .hub{border-color:transparent;background:none}
+/* Security */
+.page[data-scene=security] .sc-in>.sc-now.cr1{column-gap:62px;border:0;background:none;box-shadow:none}
+@media(max-width:700px){.app .hi1 h2,.app .tb-h h2,.app .rp-h h2{font-size:26px}.app .tbl .tb-h{min-height:150px;padding:14px 16px}.app .rp-h{padding:20px 16px 38px}.app .tb-say{display:none}}
+@media(prefers-reduced-motion:reduce){#scene{transition:none}}:root[data-still] #scene{transition:none}
+@media print{#scene{display:none}}
+.page[data-scene=inbox] #view .events h3{align-self:center;width:max-content;margin-inline:auto;padding:2px 10px;border-radius:10px;background:var(--box)}.page[data-scene=inbox] #view :is(.ib-sys,.ib-fact){padding:2px 10px;border-radius:10px;background:var(--box)}
