@@ -19,7 +19,10 @@
 |---|---|
 | Encrypted messages | Message and note text is stored with AES-256-GCM, like the numbers. |
 | Office hours | The manager sets when counsellors can get in. The server refuses them outside it. |
-| Second steps at sign-in | In demo offices, a manager's yes and a one-time code, shown on drawn phones. A real college still needs these wired to real phones. |
+| Second step at sign-in | A six-digit code from any authenticator app (Google, Microsoft and others). Easy PINs are refused. |
+| Student documents | Mark sheets and ID proofs are taken on the student's phone, encrypted, and opened one at a time. Every look is logged, and the student sees who looked. |
+| Breach report | One press lists who was affected, tells them, and writes the report the Data Protection Board wants within 72 hours. |
+| Old files | Records that go quiet are erased after the time the college chooses, with two days' notice. |
 
 ## What else a thief might try
 
@@ -31,16 +34,14 @@
 | Guessing numbers | After 30 wrong guesses in an hour the search stops answering, and the manager is told. |
 | Opening every file | More than 15 students in a minute locks the account. Eight in half an hour, with hardly any of them helped, is reported. |
 | Taking a photo of the screen | It shows the person's name, computer and time. |
-| Looking for a list to steal | A fake file called "Student numbers backup" is a trap. Opening it locks the account. |
-| Hiding tracks in a full log | Alerts are kept apart, so other entries cannot push them out of sight. |
 | Typing a known number into the enquiry form | The page never says that the number is known. Each enquiry gets its own private chat, and staff are warned. |
 
 **Encryption:** numbers and emails are stored with AES-256-GCM. The key is kept outside the database. All traffic uses HTTPS.
 
-**DPDP Act:** consent is asked for one stated purpose and stored with its time. On their own page, in three languages, students see what they shared, stop contact or erase it. Where a number was already on file, staff check with the student first. The log keeps a record number, never a name.
+**DPDP Act:** consent is asked for one stated purpose and stored with its time. For a student under 18, nobody can call or write until a parent agrees on their own phone. On their own page, in three languages, students see what they shared, correct it, stop contact or erase it. Where a number was already on file, staff check with the student first. The log keeps a record number, never a name.
 
-**AI is optional:** it sums up a chat or drafts a reply when asked, and a person approves it. It gets what was said, without numbers, emails, staff notes or the names we know. It cannot send or change anything. It runs where the app runs: on Cloudflare, or on one PC inside the college with no cloud at all (`npm run office`).
+**AI is optional:** it sums up a chat or drafts a reply when asked, and a person approves it. It gets what was said, without numbers, emails, staff notes or the names we know, and staff can read exactly what it was sent. It cannot send or change anything. It runs where the app runs: on Cloudflare, or on one PC inside the college with no cloud at all (`npm run office`).
 
-**Tested:** More than 110 automated tests. The 29 break-in tests also pass on the office PC version. Two AI security reviews of all the code found 8 and then 14 weak spots. All are fixed and were checked again. A manager can press "Attack this office" to send 13 real attacks and watch each one be refused.
+**Tested:** More than 180 automated tests (`npm test`). The 29 break-in tests also pass on the office PC version. Two AI security reviews of all the code found 8 and then 14 weak spots. All are fixed and were checked again. A manager can press "Attack this office" to send 18 real attacks and watch each one be refused.
 
-**Limits:** the demo uses sample data and a shared PIN, and a demo office opens only with an invitation or after approval. Names are not separately encrypted. A photo cannot be prevented, only traced. An expert can get past the print and copy blocks, which is why numbers never reach the screen. Before real use: single sign-on, provider contracts and an outside security test.
+**Limits:** the demo uses sample data and a shared PIN. Names are not separately encrypted. A photo cannot be prevented, only traced. An expert can get past the print and copy blocks, which is why numbers never reach the screen. Before real use: single sign-on, provider contracts and an outside security test.

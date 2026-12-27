@@ -13,11 +13,12 @@
 | Contacts | AES-256-GCM encryption | A copied database shows no number or email |
 | Activity log | SHA-256 chain | The check names the entry that was changed or deleted |
 | AI summaries and drafts, optional | Gemma on Cloudflare Workers AI, or any model on the college's own PC (`AI_URL`) | Free up to a daily limit. It never gets a full number or email |
+| Second step at sign-in | TOTP, the open standard behind authenticator apps | Works with any of them, free, and needs no SMS |
 | Email | A Gmail inbox and a short Google Apps Script | Free, both ways, with a separate address for each office |
 | WhatsApp | Meta's Cloud API | Written and tested. It switches on when a college connects its account |
 | Incoming messages | HMAC-SHA256 signatures | A forged message is refused before it is read |
 | No cloud, if preferred | workerd, Cloudflare's open-source engine | The same app runs on one PC inside the office |
-| Tests | Node's own test runner | More than 110 tests, 29 of them break-in attempts |
+| Tests | Node's own test runner | More than 180 tests, 29 of them break-in attempts |
 
 **Simulated in this demo, and labelled on screen:** SMS and phone-line calls. WhatsApp is also simulated until an account is connected.
 

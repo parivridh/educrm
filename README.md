@@ -21,7 +21,7 @@ Sign in with one press: **Vikram** (manager), **Ananya** (counsellor), **Kavita*
 | Marks | Where to look |
 |---|---|
 | Security, 30 | As Vikram: **Security**, then **Attack this office**. It sends 18 real attacks and shows the server's answer to each. In **Activity log**, press **Try to cheat it** and change the record yourself. As Ananya: **Students**, then **Export**. |
-| Omnichannel, 25 | **Test channels** sends a WhatsApp, a call with its transcript, an email, an SMS, a web chat and a forged message, and shows each step it goes through. Or email the office from your own phone and answer it from the CRM. |
+| Omnichannel, 25 | **Channels**, then **Send a test**, sends a WhatsApp, a call with its transcript, an email, an SMS, a web chat and a forged message, and shows each step it goes through. Or email the office from your own phone and answer it from the CRM. **Works by itself**, then **Try it**, follows up quiet students on its own. |
 | Screen design, 15 | **Pipeline**: move a student along. Switch between Light and Dark at the top right, then open it on a phone. |
 | Ease of use, 15 | **Home** says who to answer first, and why. Type rough words in the chat, press **Write it for me**, and check the draft before it goes. Press **Ctrl K** to find anything. |
 | Cost, 15 | **Reports**, then **Cost**: move the slider for your team, and see what 1,000 applicants cost in messages. |
@@ -48,12 +48,17 @@ Sign in with one press: **Vikram** (manager), **Ananya** (counsellor), **Kavita*
 | | |
 |---|---|
 | **A name on every screen** | The person's name, the computer and the time lie faintly over everything, so a photo can be traced. Taking them off brings them back and tells the manager. The third time locks the account. |
+| **Authenticator app sign-in** | A second step with any authenticator app. Easy PINs are refused, and a lost phone is sorted out by the manager. |
+| **Documents** | Mark sheets and ID proofs, taken on the student's own phone, checked one by one. The student sees who looked at them. |
+| **A parent's yes** | For a student under 18, nobody can call or write until a mother, father or guardian agrees on their own phone. |
+| **Rules that work by themselves** | An unanswered student moves to somebody who is free, a quiet one gets a friendly word, and a campus visit gets a reminder. |
+| **A breach report in one press** | Who was affected, a message to each of them, and the report for the Data Protection Board, against a 72-hour clock. |
 | **Slow snooping is noticed** | Whoever opens eight students in half an hour and helps hardly any of them is reported. Notes and reminders do not count as help. |
 | **Lock every screen** | One press by the manager locks the whole office, and one press opens it again. |
 | **A live picture of the office network** | Who is inside, who is asking to join, and who was turned away today. |
-| **The student's own page** | In English, Hindi and Kannada: see what I shared, stop contacting me, erase it. If the number was already on file, staff check with the student first, because anyone can type a number. |
-| **AI that drafts, people who send** | It can sum up a chat, turn rough words into a polite reply, or draft an answer for everyone waiting. A person approves each one. It never gets a number or an email. |
-| **What to fix first** | Reports count why students leave, which questions nobody answered and what one more counsellor would change. |
+| **The student's own page** | In English, Hindi and Kannada: see what I shared, correct it, stop contacting me, erase it. If the number was already on file, staff check with the student first, because anyone can type a number. |
+| **AI that drafts, people who send** | It can sum up a chat, turn rough words into a polite reply, or draft an answer for everyone waiting. A person approves each one. It never gets a number or an email, and staff can read exactly what it was sent. |
+| **What to fix first** | Reports count why students leave, which questions nobody answered what one more counsellor would change, and how full each course is. |
 | **No tracking** | The site sets no cookies at all. `/privacy` explains what is kept, in plain words. |
 
 ## What is real and what is simulated
@@ -74,6 +79,9 @@ Sign in with one press: **Vikram** (manager), **Ananya** (counsellor), **Kavita*
 |---|---|
 | Front door, network address | `src/worker.js` |
 | Security gate, database, allocation, live updates | `src/office.js` |
+| Authenticator codes, breach report, erasing old files | `src/totp.js`, `src/guard.js` |
+| Documents | `src/papers.js` |
+| Rules that work by themselves | `src/rules.js` |
 | Channel adapters, masking, leak detection | `src/gateway.js` |
 | WhatsApp, Gmail and call relay | `src/providers.js`, `integrations/gmail.gs` |
 | What the AI is given, and what is done with its answer | `src/brief.js` |
@@ -90,7 +98,7 @@ You need [Node.js](https://nodejs.org) 22 or later.
 ```
 npm install
 npm run dev      # http://127.0.0.1:8799
-npm test         # more than 120 tests: break-ins, channels, email, roles, AI, daily work and the office PC
+npm test         # more than 180 tests: break-ins, channels, email, roles, AI, daily work and the office PC
 npm run cost     # measures what one action costs (needs npm run dev in another window)
 npm run load     # 2,000 students and 60 screens at once (same)
 npm run deploy   # to your own Cloudflare account
@@ -99,7 +107,7 @@ npm run office   # the whole app on this PC, for the office network only
 
 Every new office loads the sample data by itself. All of it is invented: phone numbers start with 1, which no Indian mobile number does.
 
-Sixteen screens, each in Light and Dark, were also put through an automatic accessibility check (axe-core, WCAG 2.1 levels A and AA). It finds nothing to fix.
+Twenty-three screens, each in Light and Dark, were also put through an automatic accessibility check (axe-core, WCAG 2.1 levels A and AA). It finds nothing to fix.
 
 ### Without any cloud
 
@@ -135,6 +143,7 @@ Set them with `npx wrangler secret put NAME`. All are optional except the first.
 | Counsellors the free plan can carry | about 240 (100 actions and 10 new enquiries each a day) |
 | 2,000 students, 60 screens, 480 messages in a few seconds | none failed; 95% saved within 0.05 second |
 | Changing pages with 2,000 students | under 0.05 second |
+| Student page on a slow phone (1.6 Mbit/s, a processor slowed four times) | words on screen in 2.2 seconds, about 200 KB in all |
 
 All on one computer, so internet travel time comes on top.
 
@@ -142,6 +151,7 @@ All on one computer, so internet travel time comes on top.
 
 - [Security note](docs/security-note.md) ([PDF](docs/security-note.pdf))
 - [Tech-stack note](docs/tech-stack.md)
+- [Going live at a real college](docs/going-live.md): the two-week plan, a page for the IT person, and what comes next
 - [Cost per counsellor seat](docs/cost-per-user.xlsx)
 
 ## Use of AI
