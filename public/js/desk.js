@@ -1,6 +1,6 @@
 // The staff app: the menu and the line to the server around every page. Each page is a file of its own.
 import { helpers, tour } from "./learn.js";
-import { $, $$, esc, icon, CH, clockS, toast, modal, burst, calm } from "./ui.js";
+import { $, $$, esc, icon, CH, clock, clockS, day, toast, modal, burst, calm } from "./ui.js";
 import { sash, sashes, folded } from "./sash.js";
 import { dissolve } from "./anim.js";
 import * as A from "./api.js";
@@ -9,6 +9,7 @@ import { onSignal, dropCall } from "./call.js";
 import { confetti } from "./road.js";
 import { drilling } from "./drill.js";
 import { bringIn, myPin } from "./manage.js";
+import { linkApp } from "./shield.js";
 import { sign, unsign, remember, forged } from "./watch.js";
 import { help, palette } from "./counsel.js";
 import { isLate, dueToday } from "./insights.js";
@@ -181,11 +182,11 @@ function why(id) {
 function profile() {
   const root = document.documentElement, day = root.dataset.theme === "quartz";
   modal(`<h2>${esc(S.me.name)}</h2><p>${ROLE[S.me.role]}, on ${esc(S.me.device)}</p><div class="set"><h3>Look</h3><div class="stack2"><button class="btn line" id="look">${day ? "Dark mode" : "Light mode"}</button><button class="btn line" id="big">${root.hasAttribute("data-big") ? "Normal text" : "Bigger text"}</button><button class="btn line" id="still">${root.hasAttribute("data-still") ? "Animations on" : "Animations off"}</button><button class="btn line" id="snd">${muted() ? "Sound on" : "Sound off"}</button></div>
-    <h3>Help</h3><div class="stack2">${accounts() ? "" : `<button class="btn line" id="around">Show me around</button>`}<button class="btn line" id="keys">Keyboard shortcuts</button>${S.demo && S.me.role === "manager" ? `<a class="btn line" href="/stage/${A.office}">See two screens at once</a>` : ""}<button class="btn line" id="mypin">Change my PIN</button></div>${S.demo && !accounts() ? `<div class="on-phone"><h3>Try the demo</h3><div class="stack2"><button class="btn line" id="sim2">Test channels</button><button class="btn line" id="five2">Five things to try</button></div></div>` : ""}</div><button class="btn line wide" id="bye">Sign out</button><p class="fine">Your name, this computer and the time are printed faintly over every screen, so a photo can be traced.</p>`, (d, close) => {
+    <h3>Help</h3><div class="stack2">${accounts() ? "" : `<button class="btn line" id="around">Show me around</button>`}<button class="btn line" id="keys">Keyboard shortcuts</button>${S.demo && S.me.role === "manager" ? `<a class="btn line" href="/stage/${A.office}">See two screens at once</a>` : ""}</div><h3>Signing in</h3><div class="stack2"><button class="btn line" id="mypin">Change my PIN</button><button class="btn line" id="myapp" ${S.me.app ? "disabled" : ""}>${S.me.app ? "Authenticator app linked" : "Link an authenticator app"}</button></div>${S.me.before ? `<p class="fine">Your last sign-in before this one: ${day(S.me.before.ts)}, ${clock(S.me.before.ts)}, on ${esc(S.me.before.where)}. Not you? Change your PIN and tell your manager.</p>` : ""}${S.demo && !accounts() ? `<div class="on-phone"><h3>Try the demo</h3><div class="stack2"><button class="btn line" id="sim2">Test channels</button><button class="btn line" id="five2">Five things to try</button></div></div>` : ""}</div><button class="btn line wide" id="bye">Sign out</button><p class="fine">Your name, this computer and the time are printed faintly over every screen, so a photo can be traced.</p>`, (d, close) => {
     const set = (k, attr, off, yes) => (e) => { const now = !root.hasAttribute(attr); try { localStorage.setItem(k, now ? "1" : "0"); } catch {} dispatchEvent(new Event("comfort")); e.target.textContent = now ? yes : off; };
     $("#look", d).onclick = () => { dispatchEvent(new CustomEvent("theme:pick", { detail: root.dataset.theme === "quartz" ? "night" : "quartz" })); close(); };
     $("#big", d).onclick = set("big", "data-big", "Bigger text", "Normal text"); $("#still", d).onclick = set("still", "data-still", "Animations off", "Animations on");
-    if ($("#around", d)) $("#around", d).onclick = () => { close(); go("home"); tour(); }; $("#keys", d).onclick = () => { close(); help(); }; if ($("#sim2", d)) { $("#sim2", d).onclick = () => { close(); go("channels"); }; $("#five2", d).onclick = () => { close(); again(); go("home"); }; } $("#mypin", d).onclick = () => { close(); myPin(); };
+    if ($("#around", d)) $("#around", d).onclick = () => { close(); go("home"); tour(); }; $("#keys", d).onclick = () => { close(); help(); }; if ($("#sim2", d)) { $("#sim2", d).onclick = () => { close(); go("channels"); }; $("#five2", d).onclick = () => { close(); again(); go("home"); }; } $("#mypin", d).onclick = () => { close(); myPin(); }; $("#myapp", d).onclick = () => { close(); linkApp(S); };
     $("#snd", d).onclick = (e) => { mute(!muted()); e.target.textContent = muted() ? "Sound on" : "Sound off"; }; $("#bye", d).onclick = async () => { close(); await bye(); };
   });
 }

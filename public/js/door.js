@@ -86,13 +86,13 @@ function type(input, text, ms) {
 const phone = (whose, inner) => `<div class="cell"><p>${esc(whose)}’s phone <em>drawn for the demo</em></p><div class="cell-in"><time>${clock(Date.now()).replace(/ ?[ap]m/i, "")}</time><div class="ping"><header><img src="/icon.svg" alt="" width="20" height="20"><b>EduCRM</b><small>now</small></header>${inner}</div></div></div>`;
 const bar = (at, of) => `<ol class="stepbar" aria-label="Step ${at} of ${of}">${Array.from({ length: of }, (_, i) => `<li class="${i < at ? "on" : ""}"></li>`).join("")}</ol>`;
 function steps(me, boss, r, allow) {
-  const all = r.needsOk ? 3 : 2, first = (u) => u.name.split(" ")[0];
+  const all = r.needsOk ? 3 : 2, app = r.step === "app", first = (u) => u.name.split(" ")[0];
   return new Promise((done, fail) => {
     const code = async () => {
-      const box = await slide(`${bar(all, all)}<h1>Enter the code</h1><p>We sent six digits to your phone.</p><div class="boxes">${Array.from({ length: 6 }, (_, i) => `<input inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Digit ${i + 1}">`).join("")}</div>
-        ${phone(first(me), `<p>Your code is <b class="code">${[...r.demoCode].map((d) => `<i>${d}</i>`).join("")}</b></p><button type="button" class="btn main" id="digits">Fill it in</button>`)}`);
+      const box = await slide(`${bar(all, all)}<h1>Enter the code</h1><p>${app ? "Open the authenticator app on your phone and type the six digits it shows." : "We sent six digits to your phone."}</p><div class="boxes">${Array.from({ length: 6 }, (_, i) => `<input inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Digit ${i + 1}">`).join("")}</div>
+        ${app ? `<form id="lost" hidden><label class="fld">Spare code<input id="spare" required maxlength="11" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcde-12345"></label><button class="btn main wide">Sign in</button></form><p class="alone"><button type="button" class="link" id="nophone">I lost my phone</button></p>` : phone(first(me), `<p>Your code is <b class="code">${[...r.demoCode].map((d) => `<i>${d}</i>`).join("")}</b></p><button type="button" class="btn main" id="digits">Fill it in</button>`)}`);
       const boxes = $$(".boxes input", box); let sent = false;
-      const check = () => { const v = boxes.map((x) => x.value).join(""); if (v.length === 6 && !sent) { sent = true; if (v === r.demoCode) boxes.forEach((x, i) => setTimeout(() => x.classList.add("ok"), calm ? 0 : i * 35)); setTimeout(() => done(v), calm ? 0 : 320); } };
+      const check = () => { const v = boxes.map((x) => x.value).join(""); if (v.length === 6 && !sent) { sent = true; if (v === r.demoCode || app) boxes.forEach((x, i) => setTimeout(() => x.classList.add("ok"), calm ? 0 : i * 35)); setTimeout(() => done(v), calm ? 0 : 320); } };
       const put = (i, d) => { boxes[i].value = d; boxes[i].classList.add("in"); check(); };
       boxes.forEach((x, i) => {
         x.oninput = () => { x.value = x.value.replace(/\D/g, "").slice(-1); if (x.value) boxes[i + 1]?.focus(); check(); };
@@ -100,6 +100,11 @@ function steps(me, boss, r, allow) {
         x.onpaste = (e) => { const t = e.clipboardData.getData("text").replace(/\D/g, ""); if (t.length === 6) { e.preventDefault(); [...t].forEach((d, k) => put(k, d)); } };
       });
       boxes[0].focus({ preventScroll: true });
+      if (app) {
+        $("#nophone").onclick = (e) => { $(".boxes").hidden = true; e.currentTarget.parentElement.hidden = true; $("#lost").hidden = false; $("#spare").focus(); };
+        $("#lost").onsubmit = (e) => { e.preventDefault(); done($("#spare").value.trim()); };
+        return;
+      }
       // Each digit flies from the phone into its own box.
       $("#digits").onclick = (e) => { e.currentTarget.disabled = true; $$(".code i", box).forEach((d, i) => {
         if (calm) return put(i, r.demoCode[i]);
@@ -117,7 +122,7 @@ function steps(me, boss, r, allow) {
 
 function stranger(s) {
   page(`<h1>This device can’t open student data</h1>
-    <p>${s.device === "pending" ? "The manager has been told that this device tried to get in. If they approve it, this page opens by itself." : s.device === "revoked" ? "The manager removed this device." : "Only devices registered by the office can sign in, even with the right name and PIN."}</p>
+    <p>${s.device === "pending" ? `The manager has been told that this device tried to get in. Read them these four digits, so that they approve the right one. Then this page opens by itself.</p><p class="code4">${s.code}` : s.device === "revoked" ? "The manager removed this device." : "Only devices registered by the office can sign in, even with the right name and PIN."}</p>
     ${s.device === "unknown" ? `<button class="btn main wide" id="ask">Ask the manager to register it</button>` : ""}`, checked(false, s.network));
   const ask = $("#ask");
   if (ask) ask.onclick = async () => { ask.disabled = true; try { await A.register(); show(); } catch (e) { toast(e.message, "bad"); ask.disabled = false; } };

@@ -7,6 +7,7 @@ import * as providers from "./providers.js";
 import { FREE, ready, question, think, answer, writing, written } from "./brief.js";
 import { desk } from "./access.js";
 import { papers, MOST, TABLE as PAPERS, LOOKED } from "./papers.js";
+import { guard, KEEPS, match4 } from "./guard.js";
 import { story } from "../public/js/minds.js";
 import { template, blanks, PLACES } from "../public/js/templates.js";
 import { STAFF, STAGES, LOST, REASONS, COURSES, LANGS, INBOUND, TRY, DEMO_PIN, makeLeads } from "./seed.js";
@@ -96,6 +97,7 @@ export class Office extends DurableObject {
     if (this.m.size) this.sql.exec(`${HISTORY};${DESK};${SENT};${ALSO}`);
     if (this.m.size && this.m.get("id") !== "lobby") this.sql.exec(`${NAMES};${PAPERS};${OPENINGS}`); // the lobby has no students
     this.papers = papers(this, Refuse, LOOKS);
+    this.guard = guard(this, Refuse, LOOKS);
   }
 
   // Every table keeps one copy of each row and as few indexes as possible: the free plan counts each written copy.
@@ -261,12 +263,12 @@ export class Office extends DurableObject {
     }
   }
   bosses(a) { return a.role === "manager" || a.role === "lead"; }
-  staffRow(u) { return { id: u.id, name: u.name, username: handle(u.name), role: u.role, langs: JSON.parse(u.langs), focus: JSON.parse(u.focus), locked: u.locked, paused: u.lock_reason === OFFICE_LOCK, lock_reason: u.lock_reason, fails: u.fails, online: this.online(u.id) }; }
+  staffRow(u) { return { id: u.id, name: u.name, username: handle(u.name), role: u.role, langs: JSON.parse(u.langs), focus: JSON.parse(u.focus), app: this.guard.linked(u.id), locked: u.locked, paused: u.lock_reason === OFFICE_LOCK, lock_reason: u.lock_reason, fails: u.fails, online: this.online(u.id) }; }
   online(id, except) { return this.ctx.getWebSockets("u:" + id).some((w) => w !== except && !w.deserializeAttachment()?.shut); }
   get staffed() { return this.ctx.getWebSockets().some((w) => { const a = w !== this.closing && w.deserializeAttachment(); return a?.role && a.role !== "finance" && !a.shut; }); }
   tellStaff(id) { this.push(this.bosses, () => ({ t: "staff", u: this.staffRow(this.user(id)) })); }
   tellDevices() { this.push((a) => a.role === "manager", () => ({ t: "devices", devices: this.devices() })); }
-  devices() { return this.all("SELECT id,label,status,founder,net,created FROM devices").sort((a, b) => b.created - a.created).map((d) => ({ ...d, near: within(d.net, this.nets), seen: Number(this.meta("seen:" + d.id)) || 0 })); }
+  devices() { return this.all("SELECT id,label,status,founder,net,created FROM devices").sort((a, b) => b.created - a.created).map((d) => ({ ...d, code: match4(d.id), near: within(d.net, this.nets), seen: Number(this.meta("seen:" + d.id)) || 0 })); }
 
   recent(key, per) { const now = Date.now(), list = (this.hits.get(key) || []).filter((t) => now - t < per); this.hits.set(key, list); return list; }
   limit(key, max, per) {
@@ -331,18 +333,26 @@ export class Office extends DurableObject {
     if (this.meta("id")) throw new Refuse(409, "Already exists.");
     this.migrate();
     this.meta("id", id);
-    this.meta("roll", 0); this.meta("since", 1); this.meta("fee", 1); this.meta("via", 1); this.meta("docs", 1); // a new office has every column already
+    this.meta("roll", 0); this.meta("since", 1); this.meta("fee", 1); this.meta("via", 1); this.meta("docs", 1); this.meta("keep", 12); // a new office has every column already
     this.meta("nets", JSON.stringify([ctx.ip]));
     this.meta("bait", uid());
     const boot = token();
     this.meta("boot", sha(boot));
     const pin = this.demo ? this.seed() : this.firstManager(name);
-    if (this.days) await this.ctx.storage.setAlarm(Date.now() + this.days * DAY);
+    if (this.days) this.meta("ends", Date.now() + this.days * DAY);
+    await this.daily();
     return { id, boot, pin, username: handle(this.staff().find((u) => u.role === "manager").name) };
   }
   get days() { return Number(this.env.DEMO_DAYS ?? 14); } // how long a demo office lives; 0 keeps it for good
+  get stays() { return !this.days || (!!this.env.LIVE_OFFICE && this.env.LIVE_OFFICE === this.meta("id")); } // the office with real channels stays
+  // Once somebody chose how long quiet files are kept, the office looks for them once a day.
+  async daily() {
+    const s = this.ctx.storage; if (!this.stays && !this.meta("ends")) this.meta("ends", (await s.getAlarm()) || Date.now() + this.days * DAY); // opened before this was written down
+    if (this.guard.keep) await s.setAlarm(Math.min(Date.now() + DAY, this.stays ? Infinity : Number(this.meta("ends"))));
+    else if (!this.stays) await s.setAlarm(Number(this.meta("ends")));
+  }
   async alarm() {
-    if (!this.days || (this.env.LIVE_OFFICE && this.env.LIVE_OFFICE === this.meta("id"))) return; // the office with real channels stays
+    if (this.stays || Date.now() < Number(this.meta("ends") || 0)) { if (this.guard.keep) await this.guard.sweep(); return this.daily(); }
     this.ctx.getWebSockets().forEach((w) => w.close(1000, "Expired"));
     await this.ctx.storage.deleteAll();
     this.m.clear();
@@ -648,6 +658,9 @@ export class Office extends DurableObject {
   hangUp(ws) { this.send(ws, { t: "out" }); ws.close(4001, "Signed out"); }
   checkPin(pin) {
     if (!/^\d{6}$/.test(String(pin))) throw new Refuse(400, "A PIN needs 6 digits.");
+    // One digit six times, two or three digits over and over, or counting up or down: what everybody tries first.
+    const steps = [...String(pin)].slice(1).map((d, i) => d - String(pin)[i]);
+    if (/^(\d{1,3})\1+$/.test(String(pin)) || steps.every((x) => x === 1) || steps.every((x) => x === -1)) throw new Refuse(400, "This PIN is one of the first that people try. Choose another one.");
     if (!this.demo && String(pin) === DEMO_PIN) throw new Refuse(400, "Everyone knows this PIN. Choose another one.");
   }
   // A new PIN also ends every other login of that person.
@@ -723,13 +736,13 @@ export class Office extends DurableObject {
     const c = u.role === "counsellor", boss = u.role === "manager";
     const fin = u.role === "finance", leads = (c ? this.all("SELECT * FROM leads WHERE owner=? AND erased=0", u.id) : this.all("SELECT * FROM leads WHERE erased=0")).filter((l) => sees(u.role, u.id, l)).sort((a, b) => b.touched - a.touched);
     return {
-      me: { id: u.id, name: u.name, role: u.role, device }, leads: leads.map((l) => (fin ? this.feeRow(l) : this.safe(l, l.owner === u.id))),
+      me: { id: u.id, name: u.name, role: u.role, device, before: this.guard.before(u.id), app: this.guard.linked(u.id) }, leads: leads.map((l) => (fin ? this.feeRow(l) : this.safe(l, l.owner === u.id))),
       staff: this.staff().map((x) => (c || fin ? { id: x.id, name: x.name, role: x.role } : this.staffRow(x))),
       stages: STAGES, lost: LOST, reasons: REASONS, courses: COURSES, langs: LANGS, now: Date.now(), demo: this.demo, real: this.real, mail: fin ? "" : providers.mailbox(this.env, this.meta("id")), ai: this.ai,
       files: c ? [{ id: this.meta("bait"), name: "Student numbers backup", note: "Full list, 2026" }] : [],
       ...(boss && {
         ...this.recentLog(), auditTotal: this.tail?.seq || this.one("SELECT MAX(seq) n FROM audit").n,
-        devices: this.devices(), nets: this.nets, controls: { hours: this.hours, burst: this.burst }, two: this.demo, box: this.env.WHERE === "box", blocked: this.blocked, use: this.use, trap: JSON.parse(this.meta("sprung") || "null"),
+        devices: this.devices(), nets: this.nets, controls: { hours: this.hours, burst: this.burst, keep: this.guard.keep }, breach: this.guard.breach, two: this.demo, box: this.env.WHERE === "box", blocked: this.blocked, use: this.use, trap: JSON.parse(this.meta("sprung") || "null"),
       }),
     };
   }
@@ -776,7 +789,7 @@ export class Office extends DurableObject {
 
     if (method === "GET" && path.startsWith("/door/")) {
       const d = this.one("SELECT * FROM devices WHERE id=?", path.slice(6));
-      return { now, device: d?.status || "unknown", founder: !!d?.founder && this.demo && !this.fixedNets.length, network: this.onNetwork(ctx), // Only a demo office says who works here, so that visitors can try each role.
+      return { now, device: d?.status || "unknown", ...(d?.status === "pending" && { code: match4(d.id) }), founder: !!d?.founder && this.demo && !this.fixedNets.length, network: this.onNetwork(ctx), // Only a demo office says who works here, so that visitors can try each role.
         ...(d?.status === "approved" && this.demo ? { staff: this.staff().sort((a, b) => RANK.indexOf(a.role) - RANK.indexOf(b.role)).map((u) => ({ id: u.id, name: u.name, username: handle(u.name), role: u.role, locked: u.locked })), pin: DEMO_PIN } : { staff: [], pin: "" }) };
     }
     if (method === "POST" && path === "/device") {
@@ -819,7 +832,7 @@ export class Office extends DurableObject {
         this.log({ ...u, device: d.label }, "Blocked: outside office hours", "", "", "warn");
         throw new Refuse(403, this.shut_(u.role), { gate: "network" });
       }
-      if (u.fails >= 5) throw new Refuse(403, "Too many wrong PINs. Ask your manager to reset this account.");
+      if (u.fails >= 5) throw new Refuse(403, "Too many wrong tries. Ask your manager to reset this account.");
       if (!this.demo && str(b.pin) === DEMO_PIN) throw new Refuse(403, "The demo PIN does not work here. Ask your manager for a new one.");
       if (!same(u.pin, this.pinHash(u.id, str(b.pin)))) {
         this.run("UPDATE users SET fails=fails+1 WHERE id=?", u.id);
@@ -827,10 +840,14 @@ export class Office extends DurableObject {
         this.tellStaff(u.id);
         throw new Refuse(403, wrong);
       }
+      // Whoever linked an authenticator app types its code next. A wrong code counts like a wrong PIN.
+      const app = this.guard.linked(u.id);
+      if (app && !b.code) return { step: "app" };
+      if (app && !this.guard.enters(u, str(b.code, 20), d.label)) { this.run("UPDATE users SET fails=fails+1 WHERE id=?", u.id); this.tellStaff(u.id); throw new Refuse(403, "That code does not match. Wait for the next one and try again."); }
       if (u.fails) this.run("UPDATE users SET fails=0 WHERE id=?", u.id);
       // Demo offices ask for two more things after the PIN: a manager's Allow and a one-time code from a phone.
       // Both phones are drawn on the sign-in screen. The server checks them, so skipping the screen does not help.
-      if (this.demo) {
+      if (this.demo && !app) {
         const key = `two:${d.id}:${u.id}`;
         const p = JSON.parse(this.meta(key) || "null");
         if (b.allow) {
@@ -857,6 +874,7 @@ export class Office extends DurableObject {
       this.run("DELETE FROM sessions WHERE exp<?", now);
       this.insert("sessions", { hash: sha(t), user: u.id, device: d.id, net: ctx.ip, exp: now + SESSION_LIFE });
       this.meta("seen:" + d.id, now);
+      this.guard.came(u.id, d.label);
       this.log({ ...u, device: d.label }, "Signed in");
       return { token: t, user: { id: u.id, name: u.name, role: u.role } };
     }
@@ -927,6 +945,8 @@ export class Office extends DurableObject {
       this.log(me, "Changed their PIN");
       return;
     }
+    if (method === "POST" && path === "/app") return this.guard.link(me, str(b.code, 12).replace(/\D/g, ""));
+    if (method === "POST" && path === "/app/off") { this.need(me, "manager"); const u = this.user(str(b.user)); if (!u) throw new Refuse(404, "Unknown person."); return this.guard.unlink(me, u); }
     if (method === "POST" && path === "/mail" && this.demo) {
       // Somebody is testing real email: look in the inbox now, and hand what arrives to them.
       if (!this.real.email) throw new Refuse(404, "Email is not connected.");
@@ -1144,12 +1164,20 @@ export class Office extends DurableObject {
       this.need(me, "manager");
       const at = /^([01]\d|2[0-3]):[0-5]\d$/, h = b.hours || {};
       if (!at.test(h.from) || !at.test(h.to) || h.from >= h.to) throw new Refuse(400, "Choose an opening time before the closing time.");
-      if (!BURSTS.includes(Number(b.burst))) throw new Refuse(400, "Unknown limit.");
+      const keep = b.keep === undefined ? this.guard.keep : Number(b.keep);
+      if (!BURSTS.includes(Number(b.burst)) || !KEEPS.includes(keep)) throw new Refuse(400, "Unknown limit.");
       this.meta("hours", JSON.stringify({ on: h.on === true, from: h.from, to: h.to }));
       this.meta("burst", Number(b.burst));
+      this.meta("keep", keep); await this.daily();
       for (const u of this.staff()) if (this.shut_(u.role)) this.signOut(u.id, () => true);
-      this.log(me, "Changed the security controls", "", `${h.on === true ? `Office hours ${h.from} to ${h.to}` : "Office hours off"}, lock after ${Number(b.burst)} students a minute`, "warn");
-      return { hours: this.hours, burst: this.burst };
+      this.log(me, "Changed the security controls", "", `${h.on === true ? `Office hours ${h.from} to ${h.to}` : "Office hours off"}, lock after ${Number(b.burst)} students a minute, ${keep ? `quiet files erased after ${keep} months` : "quiet files stay"}`, "warn");
+      return { hours: this.hours, burst: this.burst, keep };
+    }
+    if (method === "POST" && path.startsWith("/breach")) {
+      this.need(me, "manager");
+      if (path === "/breach") return this.guard.opened(me, b);
+      if (path === "/breach/tell") return this.guard.told(me, b.ids, str(b.text, 1000));
+      if (path === "/breach/done") return this.guard.closed(me);
     }
     if (method === "POST" && path === "/verify") { this.need(me, "manager"); return this.verifyLog(b.seen); }
     if (method === "POST" && path === "/log") {

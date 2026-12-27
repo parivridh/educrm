@@ -88,6 +88,7 @@ export const relocate = () => proof("/relocate");
 // that signs in by itself (the tour, the ?as= shortcut) answers them straight away.
 export async function login(user, pin, steps) {
   let r = await proof("/login", { user, pin });
+  if (r.step === "app" && !steps) throw new Error("This account asks for a code from an app. Sign in here.");
   if (r.step) {
     const allow = () => proof("/login", { user, pin, allow: true });
     const code = steps ? await steps(r, allow) : (r.needsOk && (await allow()), r.demoCode);
