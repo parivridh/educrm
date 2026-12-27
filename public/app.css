@@ -1122,3 +1122,4 @@ dialog.ngbox{width:min(440px,calc(100vw - 24px))}.ng1{display:grid;gap:14px}.ng1
 @media(prefers-reduced-motion:reduce){.pt li.ok>.i{animation:none}}
 @media(max-width:700px){.pt li{gap:9px}.pt-top .btn{flex:1}.app .rule:has(.days1){flex-wrap:wrap}.rule:has(.days1)>span{flex:1 1 100%}}
 :root[data-theme=night] .days1 input:checked+span{color:#17142a}
+@media(max-width:700px){.pt-top>div{flex-basis:100%}.app .rule:has([type=time]){flex-wrap:wrap}.rule:has([type=time])>span{flex:1 1 100%}}

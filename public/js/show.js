@@ -27,7 +27,28 @@ const CAN = {
   "the accounts office": [["file", "Record fees", "Mark a fee as received, and every screen knows"], ["cap", "See fee-stage students", "Only those who have applied or joined"], ["lock", "Nothing else", "No chats, notes, numbers or towns are sent to them"], ["shield", "Leave a trail", "Any other try is refused and logged"]],
   "a manager": [["lock", "Lock a person out", "One press, on every screen they have open"], ["shield", "Read the log", "Every view, every try, in order"], ["check", "Check for tampering", "Proves nobody edited the log"], ["home", "Approve a device", "New computers wait for your yes"], ["clock", "Set office hours", "Nobody signs in at midnight"], ["people", "Add or remove staff", "Leavers take nothing with them"], ["file", "Bring in the old list", "Numbers are scrambled on the way in"], ["system", "Share students out", "By language and by course"]],
 };
-export const roles = () => `<div class="mi-pick"><span>What</span><select aria-label="Role">${Object.keys(CAN).map((r) => `<option>${r}</option>`).join("")}</select><span>can do</span></div><ul class="mi-skills"></ul>`;
+// A small moving picture for each kind of card. It moves only while its card is the one being shown.
+const ART = {
+  call: `<i class="a-ring"></i><i class="a-ring"></i><u class="a-dot">${icon("call")}</u>`,
+  whatsapp: `<p class="a-in"></p><p class="a-out"></p>`,
+  spark: `<p class="a-rough"></p><p class="a-neat"></p>`,
+  shield: `<p></p><p class="a-hit"></p><p></p><i class="a-scan"></i>`,
+  calendar: `<div class="a-days">${"<s></s>".repeat(10)}</div>`,
+  walkin: `<div class="a-code">${"<s></s>".repeat(16)}</div><i class="a-scan"></i>`,
+  pipeline: `<div class="a-cols"><s></s><s></s><s></s><u></u></div>`,
+  search: `<div class="a-find">${icon("search")}<b></b></div>`,
+  people: `<div class="a-ppl"><u>AR</u><u>FK</u><u>RM</u><u>+</u></div>`,
+  system: `<div class="a-swap"><u>AR</u><i></i><u>FK</u></div>`,
+  chart: `<div class="a-bars"><s></s><s></s><s></s><s></s><s></s></div>`,
+  clock: `<svg class="a-clock" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19"/><path class="h" d="M24 24h9"/><path class="m" d="M24 24V9"/></svg>`,
+  file: `<div class="a-file"><s></s><s></s><s></s></div>`,
+  check: `<div class="a-links"><u></u><i></i><u></u><i></i><u></u></div>`,
+  inbox: `<p class="a-in"></p><p class="a-out"></p>`,
+  cap: `<div class="a-ppl"><u>SK</u><u>NR</u></div>`,
+  lock: `<svg class="a-lock" viewBox="0 0 48 48"><path class="top" d="M15 23v-6a9 9 0 0 1 18 0v6"/><rect x="10" y="22" width="28" height="19" rx="5"/></svg>`,
+  home: `<div class="a-pc"><b></b><u>${icon("check")}</u></div>`,
+};
+export const roles = () => `<div class="mi-pick"><span>What</span><select aria-label="Role">${Object.keys(CAN).map((r) => `<option${r === "a manager" ? " selected" : ""}>${r}</option>`).join("")}</select><span>can do</span></div><ul class="mi-skills"></ul>`;
 
 const STEPS = [["spark", "Writes the reply", "Type it rough. AI turns it into a clear message, and nothing is sent until a person presses Send."], ["search", "Spots the worry", "Fees, hostel, a visit. It reads the chat and shows what still has no answer."], ["pipeline", "Picks the next move", "It says who is most likely to join and what to do for them now."], ["shield", "Never sees a number", "Names are swapped and numbers are taken out before the AI reads a word."]];
 const SCENES = [
@@ -58,8 +79,7 @@ export function show(root) {
 
   reel($(".mi-demo", root));
 
-  const list = $(".mi-skills", root), role = $(".mi-pick select", root);
-  (role.onchange = () => { list.innerHTML = CAN[role.value].map(([k, h, p]) => `<li>${icon(k)}<b>${h}</b><span>${p}</span></li>`).join(""); })();
+  skills($(".mi-skills", root), $(".mi-pick select", root));
 
   if (calm) return;
   addEventListener("pointermove", (e) => { for (const l of $$(".lk", root)) { const b = l.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) continue; const x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height * 0.6, d = Math.hypot(x, y) || 1, r = Math.min(7, d / 22); l.style.setProperty("--ex", (x / d) * r + "px"); l.style.setProperty("--ey", (y / d) * r + "px"); } }, { passive: true });
@@ -67,6 +87,28 @@ export function show(root) {
   const eye = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); eye.unobserve(e.target); } }), { threshold: 0.12 });
   glide($(".mi-stack", root));
   root.classList.add("moves"); $$(".rise,.mi-stack article", root).forEach((e) => eye.observe(e));
+}
+
+// What each role can do. One card after another comes alive, and after the last one the next role has its turn. A pointer or the
+// keyboard on a card takes over, and whoever picks a role keeps it. It rests while it is out of sight.
+function skills(list, role) {
+  const SHOW = 1900; let at = -1, timer = 0, seen = false, held = false, chosen = false;
+  const draw = () => { list.innerHTML = CAN[role.value].map(([k, h, p]) => `<li tabindex="-1"><div class="mi-art" aria-hidden="true">${ART[k]}</div>${icon(k)}<b>${h}</b><span>${p}</span></li>`).join(""); at = -1; };
+  const on = (i) => { at = i; [...list.children].forEach((li, n) => li.classList.toggle("on", n === i)); };
+  const next = () => {
+    clearTimeout(timer); if (!seen || held) return;
+    if (at + 1 < list.children.length) on(at + 1);
+    else if (chosen) on(0);
+    else { role.selectedIndex = (role.selectedIndex + 1) % role.options.length; role.classList.remove("turn"); void role.offsetWidth; role.classList.add("turn"); draw(); timer = setTimeout(next, 650); return; }
+    timer = setTimeout(next, SHOW);
+  };
+  draw(); role.onchange = () => { chosen = true; draw(); if (!calm) next(); };
+  if (calm) return;
+  const over = (e) => { const li = e.target.closest("li"); if (!li) return; held = true; clearTimeout(timer); const i = [...list.children].indexOf(li); if (i !== at) on(i); };
+  const out = () => { held = false; clearTimeout(timer); timer = setTimeout(next, 700); };
+  list.addEventListener("pointerover", (e) => e.pointerType === "mouse" && over(e)); list.addEventListener("pointerleave", out); list.addEventListener("click", over);
+  role.addEventListener("focus", () => { clearTimeout(timer); held = true; }); role.addEventListener("blur", out);
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) next(); else clearTimeout(timer); }, { threshold: 0.25 }).observe(list);
 }
 
 // Plays while it is on the screen and waits while it is not. With animations off it starts only when somebody presses play.
