@@ -39,6 +39,7 @@ Pick a person and press **Sign in**: **Vikram** (manager), **Ananya** (counsello
 | Every channel on one timeline, through one gateway | Calls, WhatsApp, SMS, email, web chat, video, walk-ins and the enquiry form. Each message must carry a valid signature; a forged one is refused before anyone reads it, and logged. |
 | Lead capture and allocation | Goes to someone at their desk, matched by language, course and workload. The screen says why each student went to each counsellor. An old Excel or CSV list can be brought in: its numbers are hidden on the way in, and cannot come back out. |
 | Counselling pipeline | Five stages, follow-up times, one suggested next step and ready replies. Students who are not joining are kept apart, with the reason. |
+| Everyday tools | A to-do list of your own, a call list with the most urgent first, a fee plan that goes straight into a message, monthly targets and a notice board. Anything a student asked can be dragged onto the next follow-up. |
 | Role views | Counsellor, team lead and manager. Only the manager records a fee. A manager adds staff, and closes an account the moment someone leaves: every screen signs out and the students are shared out. |
 
 ## What we added
