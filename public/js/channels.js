@@ -1,10 +1,10 @@
 // Every channel on one page: which of them really work, how much came through, and a test for each. On the right, the gateway
 // itself: each message as it passes, with its signature checked. A second part holds what a college puts on its website and walls.
 import { $, $$, esc, icon, modal, clock, calm, ago, CH } from "./ui.js";
-import { tiles } from "./today.js";
 import { span } from "./boss.js";
 import { topics, savedOf } from "./insights.js";
 import { sound } from "./sound.js";
+import { hub, pulse } from "./hub.js";
 import { enter } from "./anim.js";
 import { TEMPLATES, BLANKS, PRICE, PLACES, REPLIES } from "./templates.js";
 import * as A from "./api.js";
@@ -31,9 +31,9 @@ const TITLE = { ...CH, call: "Calls", walkin: "Walk-ins", form: "Enquiry form" }
 
 export function heard(m) {
   if (!data) return;
-  if (m.t === "refused") { data.refused++; data.flow.unshift({ ts: m.ts, id: "no" + m.ts, ch: m.ch, bad: 1 }); }
+  if (m.t === "refused") { data.refused++; data.flow.unshift({ ts: m.ts, id: "no" + m.ts, ch: m.ch, bad: 1 }); pulse(m.ch, "in", true); }
   for (const e of m.flow || []) if (!data.flow.some((x) => x.id === e.id)) {
-    data.flow.unshift({ ...e, lead: m.lead.id, name: m.lead.name, roll: m.lead.roll }); const c = data.channels[e.ch]; if (c) c[e.dir]++;
+    data.flow.unshift({ ...e, lead: m.lead.id, name: m.lead.name, roll: m.lead.roll }); const c = data.channels[e.ch]; if (c) c[e.dir]++; if (Date.now() - e.ts < 2e4) pulse(e.ch, e.dir);
   }
   data.flow.length = Math.min(data.flow.length, 40);
 }
@@ -54,28 +54,31 @@ export function drawChannels(host, S, tools, first) {
 // ---------- live ----------
 const n = (k, d) => (data ? data.channels[k][d] : "…"), total = (d) => (data ? Object.values(data.channels).reduce((s, c) => s + c[d], 0) : "…");
 const TEST = { walkin: ["Add one", "plus"], form: ["Open website", "form"], email: ["Send a real one", "email"] };
+let remeasure = () => {};
 function live(el, S, first) {
-  const waits = data && Object.values(data.channels).map((c) => c.wait).filter((x) => x != null).sort((a, b) => a - b);
-  if (!$(".cn-list", el)) {
-    el.innerHTML = `<div class="cn-top"></div><section class="bx cn-list"><header><h2>Every way a student can reach you</h2><span>Last 30 days</span></header><div class="cn-scroll"></div>
-        <div class="cn-more"><b>Also try</b><button type="button" class="btn line" data-also="forge">${icon("shield")}Forged message</button><button type="button" class="btn line" data-also="stop">${icon("close")}Student writes STOP</button><button type="button" class="btn line" data-also="night">${icon("moon")}Message at 11 at night</button><button type="button" class="btn line" data-also="missed">${icon("call")}Missed call</button></div></section>
-      <section class="bx cn-gate"><header><h2>The gateway</h2><span>Everything passes here first</span></header><div class="cn-steps" aria-live="polite"></div><ol class="cn-flow" aria-label="Newest messages"></ol></section>`;
+  const waits = data && Object.values(data.channels).map((c) => c.wait).filter((x) => x != null).sort((a, b) => a - b), list = LIST(S);
+  if (!$(".hub", el)) {
+    const side = (a) => `<div class="hub-side">${a.map(([k]) => `<article class="hub-c" data-ch="${k}"></article>`).join("")}</div>`;
+    el.innerHTML = `<section class="hub" aria-label="Every channel, one gateway"><canvas aria-hidden="true"></canvas>${side(list.slice(0, 4))}<div class="hub-mid"><div class="hub-orb">${icon("shield")}<b>Gateway</b></div><dl class="hub-n"></dl><div class="cn-steps" aria-live="polite"></div><ol class="cn-flow" aria-label="Newest messages"></ol></div>${side(list.slice(4))}</section>
+      <div class="cn-more"><b>Also try</b><button type="button" class="btn line" data-also="forge">${icon("shield")}Forged message</button><button type="button" class="btn line" data-also="stop">${icon("close")}Student writes STOP</button><button type="button" class="btn line" data-also="night">${icon("moon")}Message at 11 at night</button><button type="button" class="btn line" data-also="missed">${icon("call")}Missed call</button></div>`;
     $$("[data-also]", el).forEach((b) => (b.onclick = () => also(b.dataset.also)));
-    if (steps) $(".cn-steps", el).innerHTML = steps; wireSteps(el); if (!S.demo) $(".cn-more", el).remove();
+    if (steps) $(".cn-steps", el).innerHTML = steps; wireSteps(el); if (!S.demo) $(".cn-more", el).remove(); remeasure = null;
   }
-  $(".cn-top", el).innerHTML = tiles([["Came in", total("in"), "messages, calls and visits", "inbox", "h-blue"], ["Answered", total("out"), "by your team", "send", "h-violet"], ["Usual wait", waits ? span(waits[Math.floor(waits.length / 2)]) : "…", "for a first answer", "clock", "h-cyan"], ["Forged", data ? data.refused : "…", "refused at the gateway", "shield", "h-red"]]);
-  $(".cn-scroll", el).innerHTML = `<table><thead><tr><th>Channel</th><th></th><th class="num">In</th><th class="num">Out</th><th class="num">Usual wait</th>${S.demo ? "<th></th>" : ""}</tr></thead><tbody>${LIST(S).map(([k, on, says]) => {
+  $(".hub-n", el).innerHTML = [["Came in", total("in")], ["Answered", total("out")], ["Usual wait", waits ? span(waits[Math.floor(waits.length / 2)]) : "…"], ["Forged", data ? data.refused : "…"]].map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("");
+  for (const [k, on, says] of list) {
     const [text, pic] = (k !== "email" || S.mail) && TEST[k] ? TEST[k] : ["Send a test", "send"], w = data?.channels[k].wait;
-    return `<tr data-ch="${k}"><td><span class="cn-name">${icon(k)}<span><b>${TITLE[k]}</b><em>${says}</em></span></span></td><td><span class="tag ${on ? "here" : ""}">${on ? "Live" : "Test mode"}</span></td><td class="num">${n(k, "in")}</td><td class="num">${n(k, "out")}</td><td class="num">${w ? span(w) : "–"}</td>${S.demo ? `<td><button type="button" class="btn ${k === "email" && S.mail ? "main" : "line"}" data-test="${k}"${busy ? " disabled" : ""} aria-label="${text}: ${TITLE[k]}">${icon(pic)}<span>${text}</span></button></td>` : ""}</tr>`;
-  }).join("")}</tbody></table>`;
+    $(`.hub-c[data-ch="${k}"]`, el).innerHTML = `<i class="hub-i">${icon(k)}</i><div><h3>${TITLE[k]}<span class="tag ${on ? "here" : ""}">${on ? "Live" : "Test mode"}</span></h3><p>${says}</p></div>
+      <footer><span><b>${n(k, "in")}</b> in</span><span><b>${n(k, "out")}</b> out</span>${w ? `<span title="Usual wait for an answer"><b>${span(w)}</b> wait</span>` : ""}${S.demo ? `<button type="button" class="btn ${k === "email" && S.mail ? "main" : "line"}" data-test="${k}"${busy ? " disabled" : ""} aria-label="${text}: ${TITLE[k]}">${icon(pic)}${text}</button>` : ""}</footer>`;
+  }
   $$("[data-test]", el).forEach((b) => (b.onclick = () => one(b.dataset.test, S)));
-  flow($(".cn-flow", el)); if (first) enter([...$$(".tl>*", el), $(".cn-list", el), $(".cn-gate", el)], { y: 8, step: 30 });
+  flow($(".cn-flow", el)); if (first) enter([...$$(".hub-c", el), $(".hub-orb", el)], { y: 8, step: 34 });
+  remeasure ? remeasure() : (remeasure = hub($(".hub", el), () => data?.channels || {}));
 }
 const seen = new Set();
 function flow(el) {
   if (!data) return (el.innerHTML = `<li class="none">Reading the last messages…</li>`);
   const fresh = seen.size > 0;
-  el.innerHTML = data.flow.slice(0, 14).map((e) => (e.bad
+  el.innerHTML = data.flow.slice(0, 12).map((e) => (e.bad
     ? `<li class="bad" data-k="${e.id}">${icon(e.ch)}<span><b>Refused</b><em>${CH[e.ch]}, the signature did not match</em></span><time>${clock(e.ts)}</time></li>`
     : `<li data-k="${e.id}" data-ch="${e.ch}"><button type="button" data-lead="${e.lead}" title="Open the conversation">${icon(e.ch)}<span><b>${esc(e.name)}</b><em>${e.auto ? "Automatic reply" : e.dir === "in" ? `${TITLE[e.ch]}, came in` : `${TITLE[e.ch]}, went out`}${e.sim ? ", simulated" : ""}</em></span><time title="${new Date(e.ts).toLocaleString("en-IN")}">${Date.now() - e.ts < 864e5 ? clock(e.ts) : ago(e.ts)}</time>${icon("check")}</button></li>`)).join("") || `<li class="none">Nothing yet. The first message shows here by itself.</li>`;
   $$("[data-lead]", el).forEach((b) => (b.onclick = () => app.pick(b.dataset.lead)));
