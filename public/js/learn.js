@@ -1,4 +1,5 @@
 // Teaching the app: a welcome box on the front page, a short tour, and a "?" on each section for later.
+import { caution } from "./caution.js";
 import { $, $$, esc, icon, modal, calm } from "./ui.js";
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const put = (k, v, where = "localStorage") => { try { window[where].setItem(k, v); } catch { /* private window */ } };
@@ -42,9 +43,9 @@ function sprinkle(root) {
 }
 // Screens are redrawn often, so the buttons are put back whenever that happens.
 export function helpers(view) {
-  if (window.top !== window) return;
-  const page = view.parentElement; sprinkle(page);
-  new MutationObserver(() => sprinkle(page)).observe(view, { childList: true, subtree: true });
+  const page = view.parentElement, sign = () => { const h = page.querySelector("#ttl"); if (h?.textContent && !h.querySelector(".cau")) h.insertAdjacentHTML("beforeend", caution()); };
+  const all = () => { if (window.top === window) sprinkle(page); sign(); }; all();
+  new MutationObserver(all).observe(view, { childList: true, subtree: true });
 }
 
 // The tour: one bright box at a time, with two lines about it.

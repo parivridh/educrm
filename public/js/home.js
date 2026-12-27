@@ -4,8 +4,10 @@ import { pass, applied, invitation, typeCode } from "./apply.js";
 
 const createOffice = (name) => makeOffice(name, pass() || undefined);
 import { halftone } from "./halftone.js";
-import { show, screens, roles, helper, lock, shot, trial } from "./show.js";
+import { show, screens, roles, helper, lock, shot, loop, PICS } from "./show.js";
 import { hire } from "./hire.js";
+import { caution } from "./caution.js";
+import { pins } from "./pins.js";
 import { welcome } from "./learn.js";
 const JUMPS = [["how", "Product"], ["who", "Roles"], ["lock", "Security"], ["cost", "Cost"], ["faq", "Questions"]];
 const jumps = () => JUMPS.map(([k, n]) => `<button type="button" data-jump="${k}">${n}</button>`).join("");
@@ -16,7 +18,9 @@ const HOLD = [["home", "The office’s device", "Only a registered computer open
 const APPS = [["inbox", "Inbox", "Every message a student ever sent, in one list, whoever answered it.", ["whatsapp", "WhatsApp and SMS"], ["call", "Calls and video"], ["spark", "AI replies"], ["lock", "Numbers hidden"], "timeline", "One student’s conversation, with calls, WhatsApp and email in one list"], ["pipeline", "Pipeline", "See who is close to joining, where students drop out, and the best thing to do next.", ["people", "Drag and drop"], ["chart", "Chance of joining"], ["clock", "Overdue first"], ["spark", "Next move"], "pipeline", "The pipeline, from new enquiry to enrolled"], ["chart", "Map", "Every town your students come from, on one map of India. Counts only, never a name.", ["home", "Every town"], ["file", "Course by course"], ["people", "Who looks after them"], ["lock", "No names shown"], "towns", "A map of India with the towns students come from"]];
 const DARE = ["Sign in as a counsellor and press Export.", "Look for a box where staff can type a phone number.", "Type a phone number into a reply and send it.", "Open the file called “Student numbers backup”.", "Press “Pretend I’m at home” on the sign-in page.", "As the manager, change the log and press Check for tampering."];
 const FAQ = [["How does a counsellor call without the number?", "They press Call. The system connects them through the college’s channel, or straight to the student’s web page for free."], ["What if the internet goes down?", "The whole app can also run on one PC inside the college, with no cloud at all."], ["What happens when a counsellor leaves?", "One button closes their account and shares their students out. They take nothing with them."], ["What is simulated in this demo?", "SMS and ordinary phone lines. WhatsApp and Gmail work once the college connects its own accounts."]];
-const head = (h, p) => `<header class="mi-head rise"><h2>${lock("sm")}<em>${h}</em></h2><p>${p}</p></header>`;
+// Sample students for the live map: town, how many, how many enrolled.
+const TOWNS = [["Bengaluru", 9, 4], ["Mysuru", 6, 2], ["Hyderabad", 5, 2], ["Chennai", 5, 1], ["Kochi", 4, 2], ["Pune", 4, 1], ["Hubballi", 3, 1], ["Jaipur", 3, 1], ["Lucknow", 2, 0], ["Coimbatore", 2, 1]].flatMap(([city, n, won]) => Array.from({ length: n }, (_, i) => ({ city, course: "BBA", stage: i < won ? "Enrolled" : "New" })));
+const head = (h, p, sign = "") => `<header class="mi-head rise"><h2>${lock("sm")}<em>${h}</em>${sign}</h2><p>${p}</p></header>`;
 
 export function start() {
   $("#app").innerHTML = `<main class="home mi">
@@ -32,22 +36,22 @@ export function start() {
     ${screens()}
     <p class="mi-for rise">Built for the people in an admission office:<br><span>counsellors,</span> <span>team leads</span> and <span>managers.</span></p>
     <section class="mi-meet rise"><h2><b>Meet your</b><em>most watchful &amp; loyal</em><b>${lock("mid")}gatekeeper</b></h2><p>Eight ways in, one timeline</p><ul class="mi-ways">${ways(WAYS)}</ul></section>
-    <section class="mi-sec" id="how">${head("EduCRM does the boring parts", "Sharing students out, chasing follow-ups and watching the door all happen without anyone being asked.")}
-      <ul class="mi-cards rise">${AUTO.map(([k, hue, h, w, p]) => `<li><i class="ico ${hue}">${icon(k)}</i><h3>${h}</h3><small>${w}</small><p>${p}</p></li>`).join("")}</ul>
+    <section class="mi-sec" id="how">${head("EduCRM does the boring parts", "Sharing students out, chasing follow-ups and watching the door all happen without anyone being asked.", caution())}
+      <div class="mi-run" tabindex="0" role="group" aria-label="What EduCRM does by itself">${loop(AUTO.map(([k, hue, h, w, p], n) => `<li class="${hue}"><div class="mi-pic" aria-hidden="true">${PICS[n]}</div><h3>${h}</h3><small>${w}</small><p>${p}</p></li>`).join(""))}</div>
       <h3 class="mi-sub rise">Always on</h3><p class="mi-subp rise">Four checks that nobody can switch off by accident</p>
-      <ul class="mi-four rise">${HOLD.map(([k, h, p]) => `<li>${icon(k)}<h4>${h}</h4><p>${p}</p></li>`).join("")}</ul></section>
-    <section class="mi-sec">${head("AI helps, a person decides", "It writes, reads and suggests. It never sends a message by itself.")}<div class="rise">${helper()}</div></section>
+      <div class="mi-run back" tabindex="0" role="group" aria-label="Checks that are always on">${loop(HOLD.map(([k, h, p]) => `<li><i>${icon(k)}</i><h4>${h}</h4><p>${p}</p></li>`).join(""))}</div></section>
+    <section class="mi-sec">${head("AI helps, a person decides", "It writes, reads and suggests. It never sends a message by itself.")}${helper()}</section>
     <section class="mi-sec" id="who">${head("Everyone sees only their part", "Pick a role. Anything outside it is refused by the server, not only hidden on the screen.")}<div class="rise">${roles()}</div></section>
     <section class="mi-big rise"><h2><b>One admission desk</b><em>for the whole college</em></h2></section>
-    ${APPS.map(([k, h, p, a, b, c, d, pic, alt]) => `<section class="mi-app rise"><div>${icon(k)}<h2><em>${h}</em></h2><p>${p}</p><ul>${[a, b, c, d].map(([i, t]) => `<li>${icon(i)}${t}</li>`).join("")}</ul></div><div class="mi-paint">${shot(pic, alt)}</div></section>`).join("")}
+    ${APPS.map(([k, h, p, a, b, c, d, pic, alt]) => `<section class="mi-app rise"><div>${icon(k)}<h2><em>${h}</em></h2><p>${p}</p><ul>${[a, b, c, d].map(([i, t]) => `<li>${icon(i)}${t}</li>`).join("")}</ul></div><div class="mi-paint">${pic === "towns" ? `<div class="mi-map" id="towns"></div>` : shot(pic, alt)}${caution()}</div></section>`).join("")}
     <section class="mi-say"><blockquote class="rise"><p>“Can the manager see the numbers?”</p><p>No. Nobody can. They are scrambled where they are stored, and no screen ever receives them.</p></blockquote></section>
     <section class="mi-dots" id="dots"><h2 class="rise"><b>What a thief sees</b><em>Move over it to look with staff eyes</em></h2><div class="ht" id="ht"><span class="sr">The counsellor’s screen printed as dots. The real screen shows only under the pointer.</span></div></section>
-    <section class="mi-code" id="lock"><span class="mi-tag">Security</span><h2>Reach for the list<br>and the screen locks</h2><p>Export is a trap. This is what the manager sees one second later.</p><figure>${shot("alert", "The manager’s screen: Ananya Rao is blocked after trying to export the student list")}</figure>${trial()}
+    <section class="mi-code" id="lock"><span class="mi-tag">Security</span><h2>Reach for the list<br>and the screen locks</h2><p>Export is a trap. This is what the manager sees one second later.</p><figure>${shot("alert", "The manager’s screen: Ananya Rao is blocked after trying to export the student list")}${caution("manager")}</figure>
       <div id="break" hidden><h3>Try to break it</h3><ol>${DARE.map((t) => `<li>${t}</li>`).join("")}</ol></div><button type="button" class="btn" data-again hidden></button></section>
     <section class="mi-sec"><header class="mi-head rise"><h2><em>Built for a real office</em></h2><p>Not only a website. It keeps working the way a college does.</p></header>
       <div class="mi-bento rise">
         <article class="w7"><h3>One PC is enough</h3><p>The whole app can run on a computer inside the college, with no cloud at all.</p><div class="b-pc" aria-hidden="true"><span>${icon("people")}Counsellor</span><span>${icon("people")}Team lead</span><span>${icon("shield")}Manager</span><b>${icon("home")}Office PC</b></div></article>
-        <article class="w5"><h3>Every view is written down</h3><p>Change one line and the seal breaks.</p><ul class="b-log" aria-hidden="true"><li><b>Ananya</b>opened 26EDU-0006<i>10:42</i></li><li><b>Farah</b>called 26EDU-0027<i>10:44</i></li><li class="bad"><b>Ananya</b>tried to export<i>10:45</i></li></ul></article>
+        <article class="w5"><h3>Every view is written down ${caution()}</h3><p>Change one line and the seal breaks.</p><ul class="b-log" aria-hidden="true"><li><b>Ananya</b>opened 26EDU-0006<i>10:42</i></li><li><b>Farah</b>called 26EDU-0027<i>10:44</i></li><li class="bad"><b>Ananya</b>tried to export<i>10:45</i></li></ul></article>
         <article class="w3"><h3>Fast hands</h3><p>Find any student without the mouse.</p><div class="b-keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></div></article>
         <article class="w3"><h3>Leavers leave nothing</h3><p>One button closes the account and shares out the students.</p><div class="b-lock">${lock("mid")}</div></article>
         <article class="w5"><h3>Students need no app</h3><p>They write from their own phone, in their own language.</p><div class="b-lang" aria-hidden="true"><span>English</span><span>हिन्दी</span><span>ಕನ್ನಡ</span></div></article>
@@ -60,6 +64,7 @@ export function start() {
   // The small bar takes over once the top one has scrolled away.
   const bar = $(".mi-bar"); new IntersectionObserver(([e]) => { bar.classList.toggle("on", !e.isIntersecting); bar.inert = e.isIntersecting; }).observe($(".home-top"));
   hire($("#cost")); halftone($("#ht"), "/shots/hero.jpg"); show($(".mi"));
+  new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); pins($("#towns"), TOWNS, []); } }, { threshold: 0.2 }).observe($("#towns")); // drawn on arrival, so its lines are seen being drawn
   let open;
   invitation().then(() => fetch("/api/about")).then((r) => r.json()).then((a) => {
     if (a.gate && !pass()) return stranger();
