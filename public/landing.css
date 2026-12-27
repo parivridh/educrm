@@ -217,3 +217,12 @@
 .mi-pick select.turn{animation:sk-turn .5s var(--ease)}@keyframes sk-turn{from{opacity:0;translate:0 14px;rotate:x 70deg}}
 @media(max-width:620px){.home.mi .mi-art p{width:86px}.mi-art{height:80px;margin:-4px -2px 8px}.a-find{width:112px}}
 @media(prefers-reduced-motion:reduce){.mi-art *,.mi-skills li,.mi-skills li::after{animation:none!important;transition:none!important}}
+/* the Blossom look: evening behind the first screen, and the rest of the page in its colours */
+.mi-dusk{display:none}
+:root[data-theme=blossom] .mi{--paint:url(/shots/campus-night.jpg)}
+:root[data-theme=blossom] .mi-first{position:relative;isolation:isolate}
+:root[data-theme=blossom] .mi-dusk{display:block;position:absolute;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;-webkit-mask:linear-gradient(#000 82%,#0000);mask:linear-gradient(#000 82%,#0000)}
+:root[data-theme=blossom] .mi-skills li{--sk:#ff9cc8}:root[data-theme=blossom] .mi-skills li:nth-child(4n+2){--sk:#c79bff}:root[data-theme=blossom] .mi-skills li:nth-child(4n+3){--sk:#7ee0c6}:root[data-theme=blossom] .mi-skills li:nth-child(4n){--sk:#ffb48a}
+:root[data-theme=blossom] :is(.mi-eyes .ht,.mi-tip){visibility:hidden}
+:root[data-theme=blossom] .home.mi .mi-hello :is(h1 em,p){color:#fbe3f0}:root[data-theme=blossom] .home.mi .home-top .jumps{background:#2a1450b3}
+:root[data-theme=blossom] .home.mi .home-top,:root[data-theme=blossom] .mi .home-top::before,:root[data-theme=blossom] .mi .home-top .nav-brand{background:none!important}

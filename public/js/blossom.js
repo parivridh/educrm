@@ -52,5 +52,20 @@ export function dusk(g, w, h, t, { down = 0, moon = true } = {}) {
   const f = g.createLinearGradient(0, 0, 0, h); [[0, "#1c0b3d"], [0.42, "#47207a"], [0.74, "#9a4a97"], [1, "#ef9fb8"]].forEach(([at, c]) => f.addColorStop(at, c)); g.fillStyle = f; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,240,250,${(0.2 + 0.6 * Math.abs(Math.sin(t * 0.6 + i))) * (1 - rnd(i + 9) * 0.5)})`; g.fillRect(rnd(i) * w, rnd(i + 40) * h * 0.5 - down * 30, 1.3, 1.3); }
   if (moon) { const x = w * 0.3, y = h * 0.34 + down * h * 0.3, r = Math.min(74, h * 0.19), a = g.createRadialGradient(x, y, r * 0.5, x, y, r * 3.4); a.addColorStop(0, "rgba(255,226,238,.5)"); a.addColorStop(1, "rgba(255,200,226,0)"); g.fillStyle = a; g.fillRect(x - r * 4, y - r * 4, r * 8, r * 8); g.fillStyle = "#ffeef2"; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
-  [[0.8, 26, "rgba(92,38,118,.55)", 0.0052], [0.88, 20, "rgba(62,24,92,.8)", 0.0081], [0.95, 12, "rgba(38,14,64,.95)", 0.012]].forEach(([at, up, c, k], i) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 14) g.lineTo(x, h * at + Math.sin(x * k + i * 2.1) * up + Math.sin(x * k * 2.7 + i) * up * 0.4 - down * (i + 1) * 22); g.lineTo(w, h); g.fill(); });
+  [[0.8, 26, "rgba(92,38,118,.55)", 0.0052], [0.88, 20, "rgba(62,24,92,.8)", 0.0081], [0.95, 12, "rgba(38,14,64,.95)", 0.012]].forEach(([at, up, c, k], i) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w + 14; x += 14) g.lineTo(x, h * at + Math.sin(x * k + i * 2.1) * up + Math.sin(x * k * 2.7 + i) * up * 0.4 - down * (i + 1) * 22); g.lineTo(w, h); g.fill(); });
+}
+// The front page in the Blossom look: the evening behind the first screen. Scrolling sinks the moon, lifts the hills and sends a gust through
+// the petals. It draws only while it can be seen, and holds still for people who asked for less motion.
+export function evening(host) {
+  const c = document.createElement("canvas"), g = c.getContext("2d"), tree = blossom({ size: 1.25, count: innerWidth < 700 ? 26 : 60 }), m = { x: 0, y: 0, on: 0 }, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let w = 0, h = 0, q = 1, frame = 0, last = 0, seen = true, down = 0, y = scrollY; c.className = "mi-dusk"; c.setAttribute("aria-hidden", "true"); host.prepend(c);
+  const on = () => document.documentElement.dataset.theme === "blossom";
+  const size = () => { q = Math.min(1.5, devicePixelRatio || 1); w = host.clientWidth; h = host.clientHeight; c.width = w * q; c.height = h * q; };
+  const paint = (t, dt) => { g.setTransform(q, 0, 0, q, 0, 0); dusk(g, w, h, t, { down }); tree({ g, w, h, t, dt, m, dark: true, sharp: q }); };
+  const tick = (now) => { frame = 0; if (!c.isConnected) return; const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; down += (Math.min(1, Math.max(0, scrollY / h)) - down) * Math.min(1, dt * 7); paint(now / 1000, dt); wake(); };
+  const wake = () => { if (on() && seen && !still && !document.hidden) frame ||= requestAnimationFrame(tick); };
+  const set = () => { if (!on()) return; size(); paint(3, 0); wake(); };
+  addEventListener("scroll", () => { tree.gust((scrollY - y) * 0.012); y = scrollY; }, { passive: true }); addEventListener("resize", set); document.addEventListener("visibilitychange", wake);
+  host.addEventListener("pointermove", (e) => { const r = c.getBoundingClientRect(); m.x = e.clientX - r.left; m.y = e.clientY - r.top; m.on = 1; }, { passive: true }); host.addEventListener("pointerleave", () => (m.on = 0));
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; wake(); }).observe(host); new MutationObserver(set).observe(document.documentElement, { attributeFilter: ["data-theme"] }); set();
 }
